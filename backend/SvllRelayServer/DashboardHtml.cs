@@ -356,25 +356,33 @@ public static class DashboardHtml
     </div>
 
     <!-- Quick Deployment Box -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <div class="install-box" style="margin-bottom: 0;">
             <div class="install-info">
-                <h3>⚡ User Workstation One-Liner (User v8.0)</h3>
-                <p>Deploy on employee PCs (auto-reflects & installs MeshAgent):</p>
+                <h3>⚡ User Workstation 1-Click Install (v1.1)</h3>
+                <p>Deploy on client workstations (auto-provisions & links to IT Admin):</p>
             </div>
-            <div class="code-snippet">
-                <span id="clientCmd">irm https://tinyurl.com/svll-tool | iex</span>
+            <div class="code-snippet" style="margin-bottom: 8px;">
+                <span id="clientCmd">irm https://tinyurl.com/26lhu6kn | iex</span>
                 <button class="copy-btn" onclick="copyText('clientCmd')">Copy</button>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
+                <span>Direct Relay: <code id="userDirectRelay" style="color: #38bdf8;">irm https://authority-encourage-def-prints.trycloudflare.com/install.ps1 | iex</code></span>
+                <a href="/download/user-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">Direct .EXE</a>
             </div>
         </div>
         <div class="install-box" style="margin-bottom: 0;">
             <div class="install-info">
-                <h3>👑 Admin Console One-Liner (Admin v8.0)</h3>
-                <p>Deploy on your Admin PC for fleet control & remote management:</p>
+                <h3>👑 Admin Command Center 1-Click Install (v1.1)</h3>
+                <p>Deploy on IT Admin Workstation (Fleet Console, CCTV Wall & Remote Control):</p>
             </div>
-            <div class="code-snippet">
-                <span id="adminCmd">irm https://tinyurl.com/svll-admin | iex</span>
+            <div class="code-snippet" style="margin-bottom: 8px;">
+                <span id="adminCmd">irm https://tinyurl.com/2az5xe75 | iex</span>
                 <button class="copy-btn" onclick="copyText('adminCmd')">Copy</button>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
+                <span>Direct Relay: <code id="adminDirectRelay" style="color: #38bdf8;">irm https://authority-encourage-def-prints.trycloudflare.com/install-admin.ps1 | iex</code></span>
+                <a href="/download/admin-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">Direct .EXE</a>
             </div>
         </div>
     </div>
@@ -670,6 +678,15 @@ public static class DashboardHtml
                 return isoStr;
             }
         }
+
+        try {
+            if (window.location.origin && window.location.origin.startsWith('http')) {
+                const uRelay = document.getElementById('userDirectRelay');
+                if (uRelay) uRelay.innerText = 'irm ' + window.location.origin + '/install.ps1 | iex';
+                const aRelay = document.getElementById('adminDirectRelay');
+                if (aRelay) aRelay.innerText = 'irm ' + window.location.origin + '/install-admin.ps1 | iex';
+            }
+        } catch(e) {}
 
         setInterval(fetchData, 4000);
         fetchData();

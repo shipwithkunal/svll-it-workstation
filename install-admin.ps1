@@ -73,11 +73,12 @@ Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Pr
 Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
+    "$ServerUrl/download/admin-setup",
+    "$ServerUrl/api/agent/admin-setup",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-Setup.exe",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
-    "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-Admin-Setup.exe",
-    "$ServerUrl/api/agent/admin-setup"
+    "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-Admin-Setup.exe"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-v1.1-Setup.exe"
 

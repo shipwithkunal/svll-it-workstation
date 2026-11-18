@@ -41,6 +41,7 @@ app.Use(async (ctx, next) =>
         path == "/panel" ||
         path.StartsWith("/panel/") ||
         path.StartsWith("/download/") ||
+        path.StartsWith("/api/agent/") ||
         path == "/install.ps1" ||
         path == "/install-admin.ps1" ||
         path == "/install-server.ps1")
@@ -96,8 +97,33 @@ app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest re
 });
 
 // Download endpoints
-app.MapGet("/download/user-setup", () => Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe"));
-app.MapGet("/download/admin-setup", () => Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe"));
+app.MapGet("/download/user-setup", () =>
+{
+    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe");
+    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe");
+});
+
+app.MapGet("/download/admin-setup", () =>
+{
+    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+});
+
+app.MapGet("/api/agent/user-setup", () =>
+{
+    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe");
+    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe");
+});
+
+app.MapGet("/api/agent/admin-setup", () =>
+{
+    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+});
 app.MapGet("/download/meshagent", () => Results.Redirect("https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/MeshService64.exe"));
 
 // Direct installer script endpoints

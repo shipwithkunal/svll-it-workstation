@@ -83,11 +83,12 @@ Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Pr
 Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
+    "$ServerUrl/download/user-setup",
+    "$ServerUrl/api/agent/user-setup",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-Setup.exe",
     "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-v1.1-Setup.exe",
-    "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-Setup.exe",
-    "$ServerUrl/api/agent/user-setup"
+    "https://github.com/kunal-dev-stack/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-Setup.exe"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.1-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
