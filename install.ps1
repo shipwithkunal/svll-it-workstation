@@ -5,18 +5,16 @@
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
 
-param(
-    [string]$ServerUrl = ""
-)
-
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$ServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "" }
 
 # 1. Require Administrator Elevation
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "[!] Elevation required. Requesting Administrator permissions..." -ForegroundColor Yellow
-    $cliArgs = "-NoProfile -ExecutionPolicy Bypass -Command `"& { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; irm https://authority-encourage-def-prints.trycloudflare.com/install.ps1 | iex }`""
+    $cliArgs = "-NoProfile -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; `$u = try { if ((Invoke-WebRequest -Uri 'http://192.168.10.222:5000/api/health' -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue).StatusCode -eq 200) { 'http://192.168.10.222:5000/u' } else { 'https://authority-encourage-def-prints.trycloudflare.com/u' } } catch { 'https://authority-encourage-def-prints.trycloudflare.com/u' }; (irm `$u) | iex`""
     Start-Process powershell.exe -ArgumentList $cliArgs -Verb RunAs
     exit 0
 }
@@ -31,7 +29,7 @@ Write-Host "====================================================================
 if (-not $ServerUrl) {
     $lanCandidate = "http://192.168.10.222:5000"
     try {
-        $testLan = Invoke-WebRequest -Uri "$lanCandidate/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+        $testLan = Invoke-WebRequest -Uri "$lanCandidate/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue
         if ($testLan.StatusCode -eq 200) {
             $ServerUrl = $lanCandidate
         }
@@ -84,9 +82,10 @@ Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
     "$ServerUrl/download/user-setup",
+    "$ServerUrl/d/u",
     "$ServerUrl/api/agent/user-setup",
-    "https://authority-encourage-def-prints.trycloudflare.com/download/user-setup",
-    "http://192.168.10.222:5000/download/user-setup"
+    "http://192.168.10.222:5000/download/user-setup",
+    "https://authority-encourage-def-prints.trycloudflare.com/download/user-setup"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.1-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
@@ -96,23 +95,35 @@ $downloadSuccess = $false
 foreach ($u in $downloadCandidates) {
     try {
         Write-Host "    Connecting to: $u..." -ForegroundColor Yellow
-        Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile($u, $tempExe)
         if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 5000000) {
             $downloadSuccess = $true
-            Write-Host "    Download completed successfully ($((Get-Item $tempExe).Length) bytes)." -ForegroundColor Green
+            Write-Host "    Download completed successfully ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
             break
         }
     } catch {
-        Write-Warning "    Download attempt failed: $_"
+        try {
+            Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
+            if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 5000000) {
+                $downloadSuccess = $true
+                Write-Host "    Download completed via WebRequest ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
+                break
+            }
+        } catch {
+            Write-Warning "    Download attempt failed from $u"
+        }
     }
 }
+
 if (-not $downloadSuccess) {
-    Write-Error "Failed to download User Setup from all available endpoints."
+    Write-Error "Failed to download User Setup from all available endpoints. Check network or server status."
     exit 1
 }
 
 Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yellow
-$proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru; $proc | Wait-Process -Timeout 45 -ErrorAction SilentlyContinue
+$proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
+$proc | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
 if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
     Write-Warning "Setup returned code: $($proc.ExitCode)"
 }
@@ -152,7 +163,7 @@ try {
 $ip = "127.0.0.1"
 $mac = "N/A"
 try {
-    $adapter = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled = True" | Select-Object -First 1
+    $adapter = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled = True" -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($adapter) {
         $ip = $adapter.IPAddress[0]
         $mac = $adapter.MACAddress
@@ -191,8 +202,6 @@ $heartbeatPayload = @{
     RemotePassword = "SVLL@Remote2026"
     RemoteEngine = "InbuiltMesh"
 } | ConvertTo-Json
-    RemoteEngine = "InbuiltMesh"
-} | ConvertTo-Json
 
 try {
     $headers = @{
@@ -217,4 +226,5 @@ Write-Host "   MAC Address:    $mac" -ForegroundColor White
 Write-Host "   Serial Number:  $serial" -ForegroundColor White
 Write-Host "   Relay Server:   $ServerUrl" -ForegroundColor Cyan
 Write-Host "   ⚡ Remote Access: Inbuilt AegisMesh Background Daemon Active" -ForegroundColor Green
+Write-Host "   🔑 Unattended:   SVLL@Remote2026 (Port 3389 & 5055 Ready)" -ForegroundColor Yellow
 Write-Host "=========================================================================`n" -ForegroundColor Green

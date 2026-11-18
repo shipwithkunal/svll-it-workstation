@@ -41,7 +41,15 @@ app.Use(async (ctx, next) =>
         path == "/panel" ||
         path.StartsWith("/panel/") ||
         path.StartsWith("/download/") ||
+        path.StartsWith("/d/") ||
         path.StartsWith("/api/agent/") ||
+        path == "/u" ||
+        path == "/a" ||
+        path == "/user" ||
+        path == "/admin" ||
+        path == "/user.ps1" ||
+        path == "/admin.ps1" ||
+        path == "/install" ||
         path == "/install.ps1" ||
         path == "/install-user.ps1" ||
         path == "/install-admin.ps1" ||
@@ -98,41 +106,41 @@ app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest re
 });
 
 // Download endpoints (Direct from local downloads directory)
-app.MapMethods("/download/user-setup", new[] { "GET", "HEAD" }, () =>
+Func<IResult> userDownloadHandler = () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
+    if (!File.Exists(localPath)) localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe";
     if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe", enableRangeProcessing: true);
     return Results.NotFound();
-});
+};
 
-app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, () =>
+Func<IResult> adminDownloadHandler = () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
+    if (!File.Exists(localPath)) localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe";
     if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe", enableRangeProcessing: true);
     return Results.NotFound();
-});
+};
 
-app.MapMethods("/api/agent/user-setup", new[] { "GET", "HEAD" }, () =>
-{
-    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe", enableRangeProcessing: true);
-    return Results.NotFound();
-});
+app.MapMethods("/d/u", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/download/user", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/download/user-setup", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/api/agent/user-setup", new[] { "GET", "HEAD" }, userDownloadHandler);
 
-app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, () =>
-{
-    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe", enableRangeProcessing: true);
-    return Results.NotFound();
-});
+app.MapMethods("/d/a", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/download/admin", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
+
 app.MapGet("/download/meshagent", () => Results.Redirect("https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/MeshService64.exe"));
 
 // Direct installer script endpoints
-app.MapGet("/install.ps1", async (HttpContext ctx) =>
+Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>
 {
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
     if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
-    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
+    if (!File.Exists(scriptPath)) scriptPath = @"D:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
+    if (!File.Exists(scriptPath)) scriptPath = @"D:\SVLL-WORKSTATION\svll-it-workstation\install.ps1";
     if (File.Exists(scriptPath))
     {
         ctx.Response.ContentType = "text/plain; charset=utf-8";
@@ -141,31 +149,14 @@ app.MapGet("/install.ps1", async (HttpContext ctx) =>
     else
     {
         ctx.Response.StatusCode = 404;
-        await ctx.Response.WriteAsync("# Installer script not found on relay server.");
+        await ctx.Response.WriteAsync("# User installer script not found on relay server.");
     }
-});
+};
 
-app.MapGet("/install-user.ps1", async (HttpContext ctx) =>
-{
-    string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
-    if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
-    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
-    if (File.Exists(scriptPath))
-    {
-        ctx.Response.ContentType = "text/plain; charset=utf-8";
-        await ctx.Response.SendFileAsync(scriptPath);
-    }
-    else
-    {
-        ctx.Response.StatusCode = 404;
-        await ctx.Response.WriteAsync("# Installer script not found on relay server.");
-    }
-});
-
-app.MapGet("/install-admin.ps1", async (HttpContext ctx) =>
+Func<HttpContext, Task> adminScriptHandler = async (HttpContext ctx) =>
 {
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-admin.ps1");
-    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-admin.ps1";
+    if (!File.Exists(scriptPath)) scriptPath = @"D:\SVLL-WORKSTATION\svll-it-workstation\install-admin.ps1";
     if (File.Exists(scriptPath))
     {
         ctx.Response.ContentType = "text/plain; charset=utf-8";
@@ -176,7 +167,19 @@ app.MapGet("/install-admin.ps1", async (HttpContext ctx) =>
         ctx.Response.StatusCode = 404;
         await ctx.Response.WriteAsync("# Admin installer script not found on relay server.");
     }
-});
+};
+
+app.MapGet("/u", userScriptHandler);
+app.MapGet("/user", userScriptHandler);
+app.MapGet("/user.ps1", userScriptHandler);
+app.MapGet("/install", userScriptHandler);
+app.MapGet("/install.ps1", userScriptHandler);
+app.MapGet("/install-user.ps1", userScriptHandler);
+
+app.MapGet("/a", adminScriptHandler);
+app.MapGet("/admin", adminScriptHandler);
+app.MapGet("/admin.ps1", adminScriptHandler);
+app.MapGet("/install-admin.ps1", adminScriptHandler);
 
 app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 {

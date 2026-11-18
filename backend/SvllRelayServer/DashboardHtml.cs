@@ -356,33 +356,60 @@ public static class DashboardHtml
     </div>
 
     <!-- Quick Deployment Box -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; margin-bottom: 24px;">
-        <div class="install-box" style="margin-bottom: 0;">
-            <div class="install-info">
-                <h3>⚡ User Workstation 1-Click Install (v1.1)</h3>
-                <p>Deploy on client workstations (auto-provisions &amp; links to IT Admin):</p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 24px;">
+        <!-- User Workstation Card -->
+        <div class="install-box" style="margin-bottom: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <div class="install-info">
+                    <h3 style="display: flex; align-items: center; gap: 8px;">
+                        <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
+                        ⚡ Client Workstation 1-Click Setup (v1.1)
+                    </h3>
+                    <p>Deploys agent &amp; auto-configures Unattended Access (RDP 3389 &amp; AegisMesh 5055):</p>
+                </div>
+                <a href="/d/u" style="background: rgba(37,99,235,0.2); color: #60a5fa; border: 1px solid rgba(37,99,235,0.4); padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap;">📥 Direct .EXE (166 MB)</a>
             </div>
-            <div class="code-snippet" style="margin-bottom: 8px;">
-                <span id="clientCmd">irm https://authority-encourage-def-prints.trycloudflare.com/install.ps1 | iex</span>
-                <button class="copy-btn" onclick="copyText('clientCmd')">Copy</button>
-            </div>
-            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
-                <span>🏢 LAN: <code style="color: #38bdf8; cursor:pointer;" onclick="navigator.clipboard.writeText('irm http://192.168.10.222:5000/install.ps1 | iex');alert('Copied LAN command');">irm http://192.168.10.222:5000/install.ps1 | iex</code></span>
-                <a href="/download/user-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">📥 Direct User Setup .EXE</a>
+
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">🌐 Cloudflare / Internet Short Command:</div>
+                <div class="code-snippet">
+                    <span id="clientCmd">irm https://authority-encourage-def-prints.trycloudflare.com/u | iex</span>
+                    <button class="copy-btn" onclick="copyText('clientCmd')">Copy</button>
+                </div>
+
+                <div style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-top: 4px;">🏢 Office LAN Direct Command:</div>
+                <div class="code-snippet">
+                    <span id="clientLanCmd">irm http://192.168.10.222:5000/u | iex</span>
+                    <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
+                </div>
             </div>
         </div>
-        <div class="install-box" style="margin-bottom: 0;">
-            <div class="install-info">
-                <h3>👑 Admin Command Center 1-Click Install (v1.1)</h3>
-                <p>Deploy on IT Admin Workstation (Fleet Console, CCTV Wall &amp; Remote Control):</p>
+
+        <!-- Admin Command Center Card -->
+        <div class="install-box" style="margin-bottom: 0; display: flex; flex-direction: column; align-items: stretch; gap: 12px; background: linear-gradient(135deg, rgba(147, 51, 234, 0.1), rgba(37, 99, 235, 0.1)); border-color: rgba(147, 51, 234, 0.3);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <div class="install-info">
+                    <h3 style="color: #c084fc; display: flex; align-items: center; gap: 8px;">
+                        <span style="background: #9333ea; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
+                        👑 IT Admin Command Center Setup (v1.1)
+                    </h3>
+                    <p>Fleet Console, 60 FPS Inbuilt AegisMesh Remote, CCTV Wall &amp; Tools:</p>
+                </div>
+                <a href="/d/a" style="background: rgba(147, 51, 234, 0.2); color: #c084fc; border: 1px solid rgba(147, 51, 234, 0.4); padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap;">📥 Direct .EXE (166 MB)</a>
             </div>
-            <div class="code-snippet" style="margin-bottom: 8px;">
-                <span id="adminCmd">irm https://authority-encourage-def-prints.trycloudflare.com/install-admin.ps1 | iex</span>
-                <button class="copy-btn" onclick="copyText('adminCmd')">Copy</button>
-            </div>
-            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
-                <span>🏢 LAN: <code style="color: #38bdf8; cursor:pointer;" onclick="navigator.clipboard.writeText('irm http://192.168.10.222:5000/install-admin.ps1 | iex');alert('Copied LAN command');">irm http://192.168.10.222:5000/install-admin.ps1 | iex</code></span>
-                <a href="/download/admin-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">📥 Direct Admin Setup .EXE</a>
+
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">🌐 Cloudflare / Internet Short Command:</div>
+                <div class="code-snippet">
+                    <span id="adminCmd">irm https://authority-encourage-def-prints.trycloudflare.com/a | iex</span>
+                    <button class="copy-btn" onclick="copyText('adminCmd')">Copy</button>
+                </div>
+
+                <div style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-top: 4px;">🏢 Office LAN Direct Command:</div>
+                <div class="code-snippet">
+                    <span id="adminLanCmd">irm http://192.168.10.222:5000/a | iex</span>
+                    <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
+                </div>
             </div>
         </div>
     </div>
@@ -690,13 +717,9 @@ public static class DashboardHtml
             if (window.location.origin && window.location.origin.startsWith('http')) {
                 const curOrigin = window.location.origin;
                 const cCmd = document.getElementById('clientCmd');
-                if (cCmd) cCmd.innerText = 'irm ' + curOrigin + '/install.ps1 | iex';
+                if (cCmd) cCmd.innerText = 'irm ' + curOrigin + '/u | iex';
                 const aCmd = document.getElementById('adminCmd');
-                if (aCmd) aCmd.innerText = 'irm ' + curOrigin + '/install-admin.ps1 | iex';
-                const uRelay = document.getElementById('userDirectRelay');
-                if (uRelay) uRelay.innerText = 'irm ' + curOrigin + '/install.ps1 | iex';
-                const aRelay = document.getElementById('adminDirectRelay');
-                if (aRelay) aRelay.innerText = 'irm ' + curOrigin + '/install-admin.ps1 | iex';
+                if (aCmd) aCmd.innerText = 'irm ' + curOrigin + '/a | iex';
             }
         } catch(e) {}
 
