@@ -43,6 +43,7 @@ app.Use(async (ctx, next) =>
         path.StartsWith("/download/") ||
         path.StartsWith("/api/agent/") ||
         path == "/install.ps1" ||
+        path == "/install-user.ps1" ||
         path == "/install-admin.ps1" ||
         path == "/install-server.ps1")
     {
@@ -61,8 +62,8 @@ app.Use(async (ctx, next) =>
 });
 
 // ── Web Dashboard Panel & Public Routes ───────────────────────────────────────
-app.MapGet("/", () => Results.Content(DashboardHtml.Render(), "text/html"));
-app.MapGet("/panel", () => Results.Content(DashboardHtml.Render(), "text/html"));
+app.MapGet("/", () => Results.Content(DashboardHtml.Render(), "text/html; charset=utf-8"));
+app.MapGet("/panel", () => Results.Content(DashboardHtml.Render(), "text/html; charset=utf-8"));
 
 app.MapGet("/panel/api/fleet", (DatabaseService db) =>
 {
@@ -96,78 +97,100 @@ app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest re
     return ok ? Results.Ok(new { updated = true }) : Results.NotFound();
 });
 
-// Download endpoints
-app.MapGet("/download/user-setup", () =>
+// Download endpoints (Direct from local downloads directory)
+app.MapMethods("/download/user-setup", new[] { "GET", "HEAD" }, () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe");
-    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe");
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe", enableRangeProcessing: true);
+    return Results.NotFound();
 });
 
-app.MapGet("/download/admin-setup", () =>
+app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
-    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe", enableRangeProcessing: true);
+    return Results.NotFound();
 });
 
-app.MapGet("/api/agent/user-setup", () =>
+app.MapMethods("/api/agent/user-setup", new[] { "GET", "HEAD" }, () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe");
-    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe");
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe", enableRangeProcessing: true);
+    return Results.NotFound();
 });
 
-app.MapGet("/api/agent/admin-setup", () =>
+app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, () =>
 {
     string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
-    return Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe");
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe", enableRangeProcessing: true);
+    return Results.NotFound();
 });
 app.MapGet("/download/meshagent", () => Results.Redirect("https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/MeshService64.exe"));
 
 // Direct installer script endpoints
 app.MapGet("/install.ps1", async (HttpContext ctx) =>
 {
-    string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-client.ps1");
-    if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
+    string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
     if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
     if (File.Exists(scriptPath))
     {
-        ctx.Response.ContentType = "text/plain";
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
         await ctx.Response.SendFileAsync(scriptPath);
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-user.ps1");
+        ctx.Response.StatusCode = 404;
+        await ctx.Response.WriteAsync("# Installer script not found on relay server.");
+    }
+});
+
+app.MapGet("/install-user.ps1", async (HttpContext ctx) =>
+{
+    string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
+    if (File.Exists(scriptPath))
+    {
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
+        await ctx.Response.SendFileAsync(scriptPath);
+    }
+    else
+    {
+        ctx.Response.StatusCode = 404;
+        await ctx.Response.WriteAsync("# Installer script not found on relay server.");
     }
 });
 
 app.MapGet("/install-admin.ps1", async (HttpContext ctx) =>
 {
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-admin.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-admin.ps1";
     if (File.Exists(scriptPath))
     {
-        ctx.Response.ContentType = "text/plain";
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
         await ctx.Response.SendFileAsync(scriptPath);
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-admin.ps1");
+        ctx.Response.StatusCode = 404;
+        await ctx.Response.WriteAsync("# Admin installer script not found on relay server.");
     }
 });
 
 app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 {
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-server.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = @"d:\SVLL-WORKSTATION\svll-it-workstation\install-server.ps1";
     if (File.Exists(scriptPath))
     {
-        ctx.Response.ContentType = "text/plain";
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
         await ctx.Response.SendFileAsync(scriptPath);
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-server.ps1");
+        ctx.Response.StatusCode = 404;
+        await ctx.Response.WriteAsync("# Server installer script not found on relay server.");
     }
 });
 

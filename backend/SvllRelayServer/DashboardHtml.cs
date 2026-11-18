@@ -356,33 +356,33 @@ public static class DashboardHtml
     </div>
 
     <!-- Quick Deployment Box -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <div class="install-box" style="margin-bottom: 0;">
             <div class="install-info">
                 <h3>⚡ User Workstation 1-Click Install (v1.1)</h3>
-                <p>Deploy on client workstations (auto-provisions & links to IT Admin):</p>
+                <p>Deploy on client workstations (auto-provisions &amp; links to IT Admin):</p>
             </div>
             <div class="code-snippet" style="margin-bottom: 8px;">
-                <span id="clientCmd">irm https://tinyurl.com/26lhu6kn | iex</span>
+                <span id="clientCmd">irm https://authority-encourage-def-prints.trycloudflare.com/install.ps1 | iex</span>
                 <button class="copy-btn" onclick="copyText('clientCmd')">Copy</button>
             </div>
-            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
-                <span>Direct Relay: <code id="userDirectRelay" style="color: #38bdf8;">irm https://authority-encourage-def-prints.trycloudflare.com/install.ps1 | iex</code></span>
-                <a href="/download/user-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">Direct .EXE</a>
+            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+                <span>🏢 LAN: <code style="color: #38bdf8; cursor:pointer;" onclick="navigator.clipboard.writeText('irm http://192.168.10.222:5000/install.ps1 | iex');alert('Copied LAN command');">irm http://192.168.10.222:5000/install.ps1 | iex</code></span>
+                <a href="/download/user-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">📥 Direct User Setup .EXE</a>
             </div>
         </div>
         <div class="install-box" style="margin-bottom: 0;">
             <div class="install-info">
                 <h3>👑 Admin Command Center 1-Click Install (v1.1)</h3>
-                <p>Deploy on IT Admin Workstation (Fleet Console, CCTV Wall & Remote Control):</p>
+                <p>Deploy on IT Admin Workstation (Fleet Console, CCTV Wall &amp; Remote Control):</p>
             </div>
             <div class="code-snippet" style="margin-bottom: 8px;">
-                <span id="adminCmd">irm https://tinyurl.com/2az5xe75 | iex</span>
+                <span id="adminCmd">irm https://authority-encourage-def-prints.trycloudflare.com/install-admin.ps1 | iex</span>
                 <button class="copy-btn" onclick="copyText('adminCmd')">Copy</button>
             </div>
-            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
-                <span>Direct Relay: <code id="adminDirectRelay" style="color: #38bdf8;">irm https://authority-encourage-def-prints.trycloudflare.com/install-admin.ps1 | iex</code></span>
-                <a href="/download/admin-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">Direct .EXE</a>
+            <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+                <span>🏢 LAN: <code style="color: #38bdf8; cursor:pointer;" onclick="navigator.clipboard.writeText('irm http://192.168.10.222:5000/install-admin.ps1 | iex');alert('Copied LAN command');">irm http://192.168.10.222:5000/install-admin.ps1 | iex</code></span>
+                <a href="/download/admin-setup" style="color: #60a5fa; text-decoration: none; font-weight: 600;">📥 Direct Admin Setup .EXE</a>
             </div>
         </div>
     </div>
@@ -427,7 +427,7 @@ public static class DashboardHtml
                     <th>Serial Number</th>
                     <th>OS &amp; Build</th>
                     <th>CPU / RAM</th>
-                    <th>⚡ Ultra Remote / Access</th>
+                    <th>⚡ Remote Access (Mesh / RDP / Tools)</th>
                     <th>Last Heartbeat</th>
                 </tr>
             </thead>
@@ -563,14 +563,21 @@ public static class DashboardHtml
 
                 const anydesk = d.anyDeskId
                     ? `<a href="anydesk:${d.anyDeskId}" class="anydesk-link">${d.anyDeskId}</a>`
-                    : '<span style="color:var(--text-muted);">-</span>';
+                    : null;
 
-                let ultraRemoteHtml = '';
-                if (d.remoteId) {
-                    const cleanId = d.remoteId.replace(/ /g, '');
-                    ultraRemoteHtml = `<div><strong style="color:#34d399;">⚡ Ultra:</strong> <code style="color:#6ee7b7; cursor:pointer;" onclick="navigator.clipboard.writeText('${cleanId}');alert('Copied Ultra ID: ${d.remoteId}');" title="Click to copy Ultra ID">${d.remoteId}</code></div><div style="font-size:10px; color:#94a3b8;">🔑 <code>${d.remotePassword || 'SVLL@Remote2026'}</code></div>`;
-                } else if (isOnline) {
-                    ultraRemoteHtml = `<div style="font-size:10px; color:#fbbf24; font-style:italic;">⚡ Initializing...</div>`;
+                const cleanId = (d.remoteId || d.hostname || '').replace(/ /g, '');
+                const rdpTarget = d.ipAddress || d.hostname;
+                let remoteAccessHtml = `
+                    <div style="margin-bottom:3px;">
+                        <strong style="color:#38bdf8;">⚡ AegisMesh:</strong> <code style="color:#6ee7b7; cursor:pointer;" onclick="navigator.clipboard.writeText('${cleanId}');alert('Copied AegisMesh ID: ${cleanId}');" title="Click to copy Mesh ID">${cleanId}</code>
+                        <span style="font-size:10px; color:#94a3b8; margin-left:4px;">🔑 <code>${d.remotePassword || 'SVLL@Remote2026'}</code></span>
+                    </div>
+                    <div style="font-size:11px; margin-bottom:2px;">
+                        <span style="color:#a78bfa; font-weight:600;">🖥️ RDP:</span> <code style="color:#c4b5fd; cursor:pointer;" onclick="navigator.clipboard.writeText('mstsc /v:${rdpTarget}');alert('Copied: mstsc /v:${rdpTarget}');" title="Click to copy mstsc command">mstsc /v:${rdpTarget}</code>
+                    </div>
+                `;
+                if (anydesk) {
+                    remoteAccessHtml += `<div style="font-size:11px; color:#f87171; margin-top:2px;">🔴 AnyDesk: ${anydesk}</div>`;
                 }
 
                 return `
@@ -585,7 +592,7 @@ public static class DashboardHtml
                             <div><div class="progress-mini"><div class="progress-bar" style="width:${d.cpuLoadPercent}%; background:${cpuBarColor};"></div></div><small>CPU ${d.cpuLoadPercent}%</small></div>
                             <div><div class="progress-mini"><div class="progress-bar" style="width:${d.ramUsagePercent}%; background:${ramBarColor};"></div></div><small>RAM ${d.ramUsagePercent}%</small></div>
                         </td>
-                        <td>${ultraRemoteHtml}${anydesk !== '<span style="color:var(--text-muted);">-</span>' ? '<div style="font-size:10px; margin-top:2px;">AnyDesk: ' + anydesk + '</div>' : ''}${meshBadge}</td>
+                        <td>${remoteAccessHtml}<div style="margin-top:2px;">${meshBadge}</div></td>
                         <td style="color:var(--text-muted); font-size:12px;">${formatDate(d.lastSeen)}</td>
                     </tr>
                 `;
@@ -681,10 +688,15 @@ public static class DashboardHtml
 
         try {
             if (window.location.origin && window.location.origin.startsWith('http')) {
+                const curOrigin = window.location.origin;
+                const cCmd = document.getElementById('clientCmd');
+                if (cCmd) cCmd.innerText = 'irm ' + curOrigin + '/install.ps1 | iex';
+                const aCmd = document.getElementById('adminCmd');
+                if (aCmd) aCmd.innerText = 'irm ' + curOrigin + '/install-admin.ps1 | iex';
                 const uRelay = document.getElementById('userDirectRelay');
-                if (uRelay) uRelay.innerText = 'irm ' + window.location.origin + '/install.ps1 | iex';
+                if (uRelay) uRelay.innerText = 'irm ' + curOrigin + '/install.ps1 | iex';
                 const aRelay = document.getElementById('adminDirectRelay');
-                if (aRelay) aRelay.innerText = 'irm ' + window.location.origin + '/install-admin.ps1 | iex';
+                if (aRelay) aRelay.innerText = 'irm ' + curOrigin + '/install-admin.ps1 | iex';
             }
         } catch(e) {}
 

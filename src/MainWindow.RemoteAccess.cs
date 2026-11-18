@@ -302,21 +302,24 @@ public partial class MainWindow
         var ultraActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var btnInstallDaemon = new Button
         {
-            Content = "🛠️ Auto-Repair Agent",
-            ToolTip = "Re-registers the elevated Scheduled Task and auto-start keys",
+            Content = "🛡️ Enable Unattended Access",
+            ToolTip = "Provisions Windows RDP Port 3389, AegisMesh Port 5055, and Boot/Logon daemons for 100% unattended remote access",
             FontSize = 10.5,
-            FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(10, 6, 10, 6),
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = BgBtn,
-            Foreground = TextDark,
-            BorderBrush = BorderMuted,
+            Background = SuccessBg,
+            Foreground = SuccessText,
+            BorderBrush = SuccessBorder,
             Cursor = Cursors.Hand
         };
         btnInstallDaemon.Click += (s, e) =>
         {
-            bool ok = SvllMeshAgentService.EnsureAutoStartInstalled();
-            MessageBox.Show(ok ? "✔ Inbuilt AegisMesh Agent background auto-start successfully re-installed & configured!" : "⚠️ Administrative privileges required to configure system auto-start task.", "Agent Configuration", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            bool ok = SvllMeshAgentService.ConfigureUnattendedAccess();
+            MessageBox.Show(ok 
+                ? "✔ Full Unattended Remote Access successfully configured!\n\n• Windows Remote Desktop (Port 3389): Enabled\n• AegisMesh Inbuilt 60 FPS (Port 5055): Active\n• Unattended Password: SVLL@Remote2026\n• System Boot & Logon Daemons: Registered\n• Telemetry: Synced with IT Admin Console" 
+                : "⚠️ Administrative privileges required to configure system unattended remote access.", 
+                "Unattended Access Configuration", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
         };
         ultraActions.Children.Add(btnInstallDaemon);
 

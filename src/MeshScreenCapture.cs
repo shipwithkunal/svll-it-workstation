@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -73,15 +73,12 @@ public static class MeshScreenCapture
                 }
             }
 
-            if (!IsBitmapBlank(bmp))
+            if (outW != w || outH != h)
             {
-                if (outW != w || outH != h)
-                {
-                    using var scaledBmp = new Bitmap(bmp, new Size(outW, outH));
-                    return EncodeJpeg(scaledBmp, quality);
-                }
-                return EncodeJpeg(bmp, quality);
+                using var scaledBmp = new Bitmap(bmp, new Size(outW, outH));
+                return EncodeJpeg(scaledBmp, quality);
             }
+            return EncodeJpeg(bmp, quality);
         }
         catch { }
 
@@ -101,15 +98,17 @@ public static class MeshScreenCapture
                 }
                 ReleaseDC(hDesktop, hdcSrc);
 
-                if (!IsBitmapBlank(bmp))
+                if (outW != w || outH != h)
                 {
-                    return EncodeJpeg(bmp, quality);
+                    using var scaledBmp = new Bitmap(bmp, new Size(outW, outH));
+                    return EncodeJpeg(scaledBmp, quality);
                 }
+                return EncodeJpeg(bmp, quality);
             }
         }
         catch { }
 
-        // Diagnostic frame if locked or headless
+        // Diagnostic frame if locked, session 0, or headless display
         return GenerateDiagnosticDesktopFrame(outW, outH, quality);
     }
 

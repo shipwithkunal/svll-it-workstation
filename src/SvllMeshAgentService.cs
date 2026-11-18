@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v1.1 — SVLL Inbuilt Mesh Agent Service
 // Lightweight background agent running on User Edition workstations.
 // Connects back to Admin Workstation (Hub 7 Inbuilt Listener on port 5055).
@@ -58,12 +58,20 @@ public class SvllMeshAgentService
         EnsureAutoStartInstalled();
 
         Task.Run(() => AgentWorkerLoopAsync(_cts.Token));
+
+        // On User Edition, also start a direct peer-to-peer TCP listener on port 5055
+        // so Admin can connect directly over LAN even if User hasn't dialed out yet.
+        if (!BuildConstants.IsAdminBuild)
+        {
+            Task.Run(() => StartDirectInboundListenerAsync(_cts.Token));
+        }
     }
 
     public void Stop()
     {
         _isRunning = false;
         _cts?.Cancel();
+        try { _inboundListener?.Stop(); } catch { }
         IsConnected = false;
         ConnectionStatusChanged?.Invoke(false);
     }
@@ -82,7 +90,13 @@ public class SvllMeshAgentService
 
             if (Uri.TryCreate(relayUrl, UriKind.Absolute, out var uri))
             {
-                return uri.Host;
+                // Cloudflare HTTP tunnels cannot proxy raw TCP sockets like port 5055.
+                // Always fall back to the corporate LAN Admin IP for TCP Mesh.
+                if (!uri.Host.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase) &&
+                    !uri.Host.Contains("cloudflare", StringComparison.OrdinalIgnoreCase))
+                {
+                    return uri.Host;
+                }
             }
         }
         catch { }
@@ -97,13 +111,53 @@ public class SvllMeshAgentService
             TcpClient? client = null;
             try
             {
-                string host = !string.IsNullOrEmpty(_targetAdminHost) ? _targetAdminHost : ResolveAdminHost();
-                client = new TcpClient();
-                client.ReceiveTimeout = 45000;
-                client.SendTimeout = 15000;
+                var candidateHosts = new List<string>();
+                if (!string.IsNullOrEmpty(_targetAdminHost) &&
+                    !_targetAdminHost.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    candidateHosts.Add(_targetAdminHost);
+                }
+                candidateHosts.Add("192.168.10.222"); // Primary Corporate IT Admin IP
 
-                // Attempt to connect to Admin Command Center listener
-                await client.ConnectAsync(host, _targetAdminPort, ct);
+                string resolved = ResolveAdminHost();
+                if (!candidateHosts.Contains(resolved, StringComparer.OrdinalIgnoreCase))
+                {
+                    candidateHosts.Add(resolved);
+                }
+
+                bool connected = false;
+                foreach (var h in candidateHosts)
+                {
+                    if (string.IsNullOrEmpty(h)) continue;
+                    try
+                    {
+                        var c = new TcpClient();
+                        c.ReceiveTimeout = 45000;
+                        c.SendTimeout = 15000;
+                        using var timeoutCts = new CancellationTokenSource(3500);
+                        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+                        await c.ConnectAsync(h, _targetAdminPort, linked.Token);
+                        if (c.Connected)
+                        {
+                            client = c;
+                            connected = true;
+                            break;
+                        }
+                        c.Dispose();
+                    }
+                    catch
+                    {
+                        // Try next candidate host
+                    }
+                }
+
+                if (!connected || client == null)
+                {
+                    IsConnected = false;
+                    ConnectionStatusChanged?.Invoke(false);
+                    await Task.Delay(4000, ct);
+                    continue;
+                }
 
                 IsConnected = true;
                 ConnectionStatusChanged?.Invoke(true);
@@ -445,20 +499,212 @@ public class SvllMeshAgentService
         });
     }
 
+    private TcpListener? _inboundListener;
+
+    private async Task StartDirectInboundListenerAsync(CancellationToken ct)
+    {
+        try
+        {
+            _inboundListener = new TcpListener(IPAddress.Any, 5055);
+            _inboundListener.Start(10);
+            while (!ct.IsCancellationRequested && _isRunning)
+            {
+                var tcpClient = await _inboundListener.AcceptTcpClientAsync(ct);
+                _ = Task.Run(() => HandleInboundConnectionAsync(tcpClient, ct), ct);
+            }
+        }
+        catch { }
+        finally
+        {
+            try { _inboundListener?.Stop(); } catch { }
+        }
+    }
+
+    private async Task HandleInboundConnectionAsync(TcpClient client, CancellationToken ct)
+    {
+        try
+        {
+            using (client)
+            using (var stream = client.GetStream())
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            using (var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true })
+            {
+                // Send immediate handshake packet
+                string handshake = BuildTelemetryPacket("handshake");
+                await writer.WriteLineAsync(handshake);
+
+                while (!ct.IsCancellationRequested && client.Connected)
+                {
+                    string? line = await reader.ReadLineAsync(ct);
+                    if (line == null) break;
+                    line = line.Trim();
+                    if (string.IsNullOrEmpty(line)) continue;
+                    await ProcessAdminCommandAsync(line, writer);
+                }
+            }
+        }
+        catch { }
+    }
+
     private static void EnsureFirewallRule()
     {
         try
         {
-            using var proc = Process.Start(new ProcessStartInfo
+            using var proc1 = Process.Start(new ProcessStartInfo
             {
                 FileName = "netsh.exe",
                 Arguments = "advfirewall firewall add rule name=\"SvllMeshAgentOut5055\" dir=out action=allow protocol=TCP remoteport=5055 enable=yes",
                 UseShellExecute = false,
                 CreateNoWindow = true
             });
-            proc?.WaitForExit(2000);
+            proc1?.WaitForExit(1500);
+
+            using var proc2 = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"SvllMeshAgentIn5055\" dir=in action=allow protocol=TCP localport=5055 enable=yes",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            proc2?.WaitForExit(1500);
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Installs and provisions 100% unattended remote access on this workstation:
+    /// 1. Enables Windows Remote Desktop (RDP) on Port 3389 without denial
+    /// 2. Configures Windows Firewall for RDP (3389) and AegisMesh (5055)
+    /// 3. Registers elevated background daemon tasks for both Boot and Logon
+    /// 4. Transmits instant registration heartbeat to Central IT Relay
+    /// </summary>
+    public static bool ConfigureUnattendedAccess()
+    {
+        bool success = false;
+        try
+        {
+            string exe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
+
+            // 1. Enable Windows Remote Desktop (RDP) in Registry
+            try
+            {
+                using var tsKey = Registry.LocalMachine.OpenSubKey(@"System\CurrentControlSet\Control\Terminal Server", true);
+                if (tsKey != null)
+                {
+                    tsKey.SetValue("fDenyTSConnections", 0, RegistryValueKind.DWord);
+                }
+
+                using var rdpTcpKey = Registry.LocalMachine.OpenSubKey(@"System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp", true);
+                if (rdpTcpKey != null)
+                {
+                    rdpTcpKey.SetValue("UserAuthentication", 0, RegistryValueKind.DWord);
+                }
+            }
+            catch { }
+
+            // 2. Enable Remote Desktop Service (TermService)
+            try
+            {
+                using var procService = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "sc.exe",
+                    Arguments = "config TermService start= auto",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                procService?.WaitForExit(2000);
+
+                using var procStart = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "net.exe",
+                    Arguments = "start TermService",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                procStart?.WaitForExit(2000);
+            }
+            catch { }
+
+            // 3. Configure Windows Firewall Rules for Unattended Ports
+            try
+            {
+                using var pFw1 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall set rule group=\"remote desktop\" new enable=Yes",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw1?.WaitForExit(1500);
+
+                using var pFw2 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL_RDP_3389_In\" dir=in action=allow protocol=TCP localport=3389 enable=yes",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw2?.WaitForExit(1500);
+
+                using var pFw3 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL_Mesh_5055_In\" dir=in action=allow protocol=TCP localport=5055 enable=yes",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw3?.WaitForExit(1500);
+            }
+            catch { }
+
+            // 4. Configure Elevated Auto-Start Tasks (On Logon and On System Boot)
+            try
+            {
+                // Logon Task (Interactive session)
+                using var pTaskLogon = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = $"/Create /TN \"SVLL-MeshAgent\" /TR \"\\\"{exe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pTaskLogon?.WaitForExit(3000);
+
+                // Boot Task (System service level daemon before user login)
+                using var pTaskBoot = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = $"/Create /TN \"SVLL-MeshAgent-Boot\" /TR \"\\\"{exe}\\\" --daemon\" /SC ONSTART /RU SYSTEM /RL HIGHEST /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pTaskBoot?.WaitForExit(3000);
+
+                // CurrentUser Registry Run Key fallback
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
+                if (key != null)
+                {
+                    key.SetValue("SVLL-IT-Workstation-Agent", $"\"{exe}\" --minimized");
+                }
+
+                success = true;
+            }
+            catch { }
+
+            // 5. Send Immediate Registration Heartbeat to Central IT Relay
+            Task.Run(async () =>
+            {
+                try
+                {
+                    await CloudSyncService.Instance.SendHeartbeatAsync();
+                }
+                catch { }
+            });
+        }
+        catch { }
+
+        return success;
     }
 
     /// <summary>
@@ -467,39 +713,7 @@ public class SvllMeshAgentService
     /// </summary>
     public static bool EnsureAutoStartInstalled()
     {
-        bool success = false;
-        try
-        {
-            string exe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
-            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
-
-            // 1. Configure CurrentUser Run key
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
-            if (key != null)
-            {
-                key.SetValue("SVLL-IT-Workstation-Agent", $"\"{exe}\" --minimized");
-                success = true;
-            }
-
-            // 2. Configure Windows Task Scheduler for elevated auto-start on logon
-            try
-            {
-                var psi = new ProcessStartInfo
-                {
-                    FileName = "schtasks.exe",
-                    Arguments = $"/Create /TN \"SVLL-MeshAgent\" /TR \"\\\"{exe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                using var proc = Process.Start(psi);
-                proc?.WaitForExit(3000);
-                if (proc?.ExitCode == 0) success = true;
-            }
-            catch { }
-        }
-        catch { }
-
-        return success;
+        return ConfigureUnattendedAccess();
     }
 
     public static bool IsAutoStartConfigured()

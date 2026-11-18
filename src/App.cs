@@ -9,10 +9,19 @@ public class App : Application
     [STAThread]
     public static void Main(string[] args)
     {
-        if (args != null && args.Length > 0 && Array.Exists(args, a => a.Equals("--install-daemon", StringComparison.OrdinalIgnoreCase)))
+        if (args != null && args.Length > 0 && Array.Exists(args, a =>
+            a.Equals("--install-daemon", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--install-unattended", StringComparison.OrdinalIgnoreCase)))
         {
-            SvllMeshAgentService.EnsureAutoStartInstalled();
+            SvllMeshAgentService.ConfigureUnattendedAccess();
             return;
+        }
+
+        if (args != null && args.Length > 0 && Array.Exists(args, a => a.Equals("--daemon", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Headless unattended background daemon (System service / Boot-time)
+            SvllMeshAgentService.Instance.Start();
+            while (true) Thread.Sleep(30000);
         }
 
         AppDomain.CurrentDomain.UnhandledException += (object sender, UnhandledExceptionEventArgs e) =>

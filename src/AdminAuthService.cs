@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -29,10 +29,28 @@ public class AdminAuthService
         LoadConfig();
     }
 
+    public void ReloadConfig() => LoadConfig();
+
     private void LoadConfig()
     {
         try
         {
+            // First check ProgramData (configured system-wide or by installer)
+            string commonPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SVLL-IT-Workstation", "admin_security.json");
+            if (File.Exists(commonPath))
+            {
+                try
+                {
+                    string commonJson = File.ReadAllText(commonPath);
+                    var commonLoaded = JsonSerializer.Deserialize<AdminSecurityConfig>(commonJson);
+                    if (commonLoaded != null && !string.IsNullOrEmpty(commonLoaded.RelayServerUrl))
+                    {
+                        _config.RelayServerUrl = commonLoaded.RelayServerUrl;
+                    }
+                }
+                catch { }
+            }
+
             if (!Directory.Exists(MainWindow.AuditLogDirectory))
             {
                 Directory.CreateDirectory(MainWindow.AuditLogDirectory);
@@ -42,9 +60,16 @@ public class AdminAuthService
             {
                 string json = File.ReadAllText(_configFilePath);
                 var loaded = JsonSerializer.Deserialize<AdminSecurityConfig>(json);
-                if (loaded != null && !string.IsNullOrEmpty(loaded.PasswordHash))
+                if (loaded != null)
                 {
-                    _config = loaded;
+                    if (!string.IsNullOrEmpty(loaded.PasswordHash))
+                        _config.PasswordHash = loaded.PasswordHash;
+                    if (!string.IsNullOrEmpty(loaded.PasswordSalt))
+                        _config.PasswordSalt = loaded.PasswordSalt;
+                    if (!string.IsNullOrEmpty(loaded.RelayServerUrl))
+                        _config.RelayServerUrl = loaded.RelayServerUrl;
+                    if (!string.IsNullOrEmpty(loaded.MeshCentralUrl))
+                        _config.MeshCentralUrl = loaded.MeshCentralUrl;
                     return;
                 }
             }
@@ -143,6 +168,15 @@ public class AdminAuthService
         SaveConfig();
     }
 
-    public string GetRelayServerUrl() => !string.IsNullOrEmpty(_config.RelayServerUrl) ? _config.RelayServerUrl : BuildConstants.DefaultRelayUrl;
+    public string GetRelayServerUrl()
+    {
+        if (!string.IsNullOrEmpty(_config.RelayServerUrl))
+            return _config.RelayServerUrl;
+
+        if (BuildConstants.IsAdminBuild)
+            return "http://192.168.10.222:5000";
+
+        return BuildConstants.DefaultRelayUrl;
+    }
     public string GetMeshCentralUrl() => !string.IsNullOrEmpty(_config.MeshCentralUrl) ? _config.MeshCentralUrl : BuildConstants.DefaultMeshCentralUrl;
 }

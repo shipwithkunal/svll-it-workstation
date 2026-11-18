@@ -3425,7 +3425,14 @@ public partial class MainWindow
         {
             foreach (var mp in players)
             {
-                try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); } catch { }
+                try
+                {
+                    if (mp != null && mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                    {
+                        mp.Stop();
+                    }
+                }
+                catch { }
             }
         });
     }

@@ -333,6 +333,7 @@ public partial class MainWindow
             btnRetry.IsEnabled = false;
             await Task.Run(async () =>
             {
+                AdminAuthService.Instance.ReloadConfig();
                 CloudSyncService.Instance.Stop();
                 CloudSyncService.Instance.Start(AdminAuthService.Instance.GetRelayServerUrl());
                 await Task.Delay(2500);
@@ -656,21 +657,52 @@ public partial class MainWindow
 
         leftControls.Children.Add(row2);
 
-        // 3. Primary Action Button: "⚡ TAKE REMOTE CONTROL NOW"
+        // 3. Dual Primary Action Buttons: AegisMesh 60 FPS & Windows Native Unattended RDP
+        var actionBtnGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
+        actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
         var btnTakeRemote = new Button
         {
-            Content = "⚡ TAKE REMOTE CONTROL NOW",
-            FontSize = 14,
+            Content = "⚡ 60 FPS INBUILT REMOTE",
+            FontSize = 13.5,
             FontWeight = FontWeights.ExtraBold,
             Height = 42,
             Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)), // Emerald-500
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, 0, 10)
+            Margin = new Thickness(0, 0, 8, 0)
         };
         btnTakeRemote.Click += (s, e) => LaunchTakeRemoteAction();
-        leftControls.Children.Add(btnTakeRemote);
+        Grid.SetColumn(btnTakeRemote, 0);
+        actionBtnGrid.Children.Add(btnTakeRemote);
+
+        var btnUnattendedRdp = new Button
+        {
+            Content = "🚀 UNATTENDED RDP",
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Height = 42,
+            Background = new SolidColorBrush(Color.FromRgb(37, 99, 235)), // Blue-600
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnUnattendedRdp.Click += (s, e) =>
+        {
+            string target = GetCurrentTargetIpOrHost();
+            if (string.IsNullOrEmpty(target))
+            {
+                MessageBox.Show("Please select a target workstation or enter an IP address first.", "Target Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            FleetRegistryService.LaunchRdp(target);
+        };
+        Grid.SetColumn(btnUnattendedRdp, 1);
+        actionBtnGrid.Children.Add(btnUnattendedRdp);
+
+        leftControls.Children.Add(actionBtnGrid);
 
         // 4. Quick Utilities Toolbar
         var utilRow = new StackPanel { Orientation = Orientation.Horizontal };

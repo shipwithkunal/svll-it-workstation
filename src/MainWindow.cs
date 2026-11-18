@@ -66,34 +66,34 @@ public partial class MainWindow : Window
 
     public const string CurrentVersion = "1.1";
 
-    // Corporate Color Palette (Shree Vasu Logistics Limited)
-    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(26, 75, 178));
-    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(37, 99, 235));
-    public static readonly SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(225, 45, 45));
-    public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));
-    public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-    public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-    public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240));
-    public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-    public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));
-    public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
-    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
-    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
-    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
-    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
-    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
-    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
-    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
-    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
-    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
-    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
+    // Corporate Color Palette (Shree Vasu Logistics Limited) - Cyber-NOC Theme Defaults
+    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(37, 99, 235));
+    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(56, 189, 248));
+    public static readonly SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+    public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(11, 15, 25));       // Deep Obsidian #0B0F19
+    public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(15, 23, 42));   // Slate 900 #0F172A
+    public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(19, 28, 49));      // Deep Navy Card #131C31
+    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(24, 34, 60));   // Dark Slate Alt #18223C
+    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(30, 41, 59));       // Slate Button
+    public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(36, 50, 82)); // Subdued Cyber Border
+    public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(248, 250, 252)); // Crisp White
+    public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(148, 163, 184));// Slate Muted
+    public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(9, 14, 26));
+    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(6, 44, 28));
+    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(20, 83, 45));
+    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(110, 231, 183));
+    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(45, 35, 10));
+    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(113, 63, 18));
+    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(253, 224, 71));
+    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(45, 15, 18));
+    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(127, 29, 29));
+    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(252, 165, 165));
+    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
+    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(30, 64, 175));
+    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(147, 197, 253));
 
-    // Dark Mode Theme Engine & Telemetry Accessors
-    public static bool IsDarkMode { get; private set; } = false;
+    // Dark Mode Theme Engine & Telemetry Accessors (Default to Cyber Dark)
+    public static bool IsDarkMode { get; private set; } = true;
     public static double LastCpuPercentage { get; set; } = 0.0;
     public static bool GetMemoryStatus(MEMORYSTATUSEX mem) => GlobalMemoryStatusEx(mem);
 
@@ -330,19 +330,17 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        // Load Dark Mode Preference
+        // Load Theme Preference (Default to Cyber Dark)
         try
         {
             string prefPath = System.IO.Path.Combine(AuditLogDirectory, "theme.pref");
-            if (File.Exists(prefPath) && File.ReadAllText(prefPath).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase))
+            if (File.Exists(prefPath) && File.ReadAllText(prefPath).Trim().Equals("light", StringComparison.OrdinalIgnoreCase))
             {
-                IsDarkMode = true;
-                BgApp.Color = Color.FromRgb(15, 23, 42);
-                BgSidebar.Color = Color.FromRgb(30, 41, 59);
-                BgCard.Color = Color.FromRgb(30, 41, 59);
-                BorderMuted.Color = Color.FromRgb(51, 65, 85);
-                TextDark.Color = Color.FromRgb(248, 250, 252);
-                TextSubtle.Color = Color.FromRgb(148, 163, 184);
+                ApplyTheme(false);
+            }
+            else
+            {
+                ApplyTheme(true);
             }
         }
         catch { }

@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v1.1 — Inbuilt Mesh Listener Service
 // Embedded TCP & Telemetry Listener running inside Admin Edition (Hub 7).
 // Listens on Port 5055 for live connections from SVLL Mesh Agents on User PCs.
@@ -79,9 +79,13 @@ public class SvllMeshListener
         if (_clients.TryGetValue(hostnameOrIp, out var client))
             return client;
 
+        string stripped = hostnameOrIp.Replace("SVLL-", "", StringComparison.OrdinalIgnoreCase).Trim();
+
         return _clients.Values.FirstOrDefault(c =>
             c.Hostname.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase) ||
-            c.IpAddress.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase));
+            c.IpAddress.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrEmpty(c.RemoteId) && c.RemoteId.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase)) ||
+            c.Hostname.Equals(stripped, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
