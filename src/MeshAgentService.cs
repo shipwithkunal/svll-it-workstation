@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v8.0 - MeshCentral Agent Service
 // Detects if MeshAgent is installed and running, reads the node ID,
 // and provides the Admin build with a direct launch URL.

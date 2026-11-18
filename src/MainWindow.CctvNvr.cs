@@ -1,9 +1,8 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v8.5 — CCTV & NVR Surveillance Center
 // Smooth Hardware-Accelerated RTSP Streaming (LibVLC 30 FPS) & NVR Playback Studio
 // Supports Hikvision, CP PLUS, Dahua, Uniview, and Generic ONVIF/RTSP Hardware.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -5205,4 +5204,3 @@ public partial class MainWindow
         return btn;
     }
 }
-#endif

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -63,8 +63,8 @@ public partial class MainWindow
         });
         titleRow.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8, 2, 8, 2),
@@ -112,8 +112,8 @@ public partial class MainWindow
         // 2. Active Beacon Banner (Visible when Support is Requested)
         _bannerSupportBeacon = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(252, 165, 165)),
+            Background = DangerBg,
+            BorderBrush = DangerBorder,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 12, 16, 12),
@@ -148,7 +148,8 @@ public partial class MainWindow
             Content = "Cancel Request",
             FontSize = 11,
             Padding = new Thickness(12, 4, 12, 4),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center
@@ -168,8 +169,8 @@ public partial class MainWindow
         // Active Admin Session Banner
         var bannerAdminSession = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 10, 16, 10),
@@ -182,7 +183,7 @@ public partial class MainWindow
             Text = "🟢 IT ADMIN ACTIVE SESSION IN PROGRESS",
             FontSize = 12.5,
             FontWeight = FontWeights.ExtraBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105))
+            Foreground = SuccessText
         });
         var lblAdminSessionText = new TextBlock
         {
@@ -237,8 +238,8 @@ public partial class MainWindow
         // ⚡ Inbuilt AegisMesh Status Box
         var ultraBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 12, 16, 12),
@@ -254,7 +255,7 @@ public partial class MainWindow
             Text = "INBUILT AEGIS-MESH AGENT STATUS",
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52))
+            Foreground = SuccessText
         });
 
         string localUltraId = UltraRemoteService.GetRemoteId();
@@ -266,7 +267,7 @@ public partial class MainWindow
             FontSize = 22,
             FontWeight = FontWeights.Black,
             FontFamily = new FontFamily("Consolas, Courier New"),
-            Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105)),
+            Foreground = SuccessText,
             Margin = new Thickness(0, 2, 0, 0)
         };
         ultraStack.Children.Add(lblUltraId);
@@ -277,12 +278,12 @@ public partial class MainWindow
             Text = SvllMeshAgentService.Instance.IsConnected ? "🟢 Active & Linked to IT Admin Command Center" : "🟡 Reconnecting / Standby (Port 5055)",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Foreground = SvllMeshAgentService.Instance.IsConnected ? new SolidColorBrush(Color.FromRgb(22, 101, 52)) : new SolidColorBrush(Color.FromRgb(180, 83, 9))
+            Foreground = SvllMeshAgentService.Instance.IsConnected ? SuccessText : WarningText
         };
         SvllMeshAgentService.Instance.ConnectionStatusChanged += (connected) => Dispatcher.Invoke(() =>
         {
             lblAgentConnection.Text = connected ? "🟢 Active & Linked to IT Admin Command Center" : "🟡 Reconnecting / Standby (Port 5055)";
-            lblAgentConnection.Foreground = connected ? new SolidColorBrush(Color.FromRgb(22, 101, 52)) : new SolidColorBrush(Color.FromRgb(180, 83, 9));
+            lblAgentConnection.Foreground = connected ? SuccessText : WarningText;
         });
         statusRow.Children.Add(lblAgentConnection);
         ultraStack.Children.Add(statusRow);
@@ -307,7 +308,8 @@ public partial class MainWindow
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -324,7 +326,8 @@ public partial class MainWindow
             ToolTip = "Trigger manual reconnect to IT Admin Hub",
             FontSize = 10.5,
             Padding = new Thickness(8, 6, 8, 6),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -343,7 +346,8 @@ public partial class MainWindow
             FontSize = 10.5,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -360,7 +364,8 @@ public partial class MainWindow
             ToolTip = "Refresh Ultra Remote ID",
             FontSize = 12,
             Padding = new Thickness(8, 6, 8, 6),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -393,8 +398,8 @@ public partial class MainWindow
         // AnyDesk ID Big Display Box
         var idBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+            Background = BgCardAlt,
+            BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 12, 16, 12),
@@ -430,7 +435,7 @@ public partial class MainWindow
             Text = FleetRegistryService.Instance.LocalDevice.AnyDeskInstalled ? "🟢 AnyDesk Service Active & Ready" : "⚠️ AnyDesk Not Detected in Default Directory",
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = FleetRegistryService.Instance.LocalDevice.AnyDeskInstalled ? new SolidColorBrush(Color.FromRgb(22, 101, 52)) : new SolidColorBrush(Color.FromRgb(180, 83, 9)),
+            Foreground = FleetRegistryService.Instance.LocalDevice.AnyDeskInstalled ? SuccessText : WarningText,
             Margin = new Thickness(0, 4, 0, 0)
         };
         idStack.Children.Add(_lblLocalAnyDeskStatus);
@@ -445,7 +450,8 @@ public partial class MainWindow
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -462,7 +468,8 @@ public partial class MainWindow
             ToolTip = "Re-check AnyDesk config",
             FontSize = 12,
             Padding = new Thickness(8, 6, 8, 6),
-            Background = Brushes.White,
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -498,7 +505,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 8, 8),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -517,7 +525,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 8, 8),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgBtn,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -550,7 +559,7 @@ public partial class MainWindow
         // System Vitals Snapshot Card
         var vitalsBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
@@ -624,7 +633,8 @@ public partial class MainWindow
             Padding = new Thickness(8),
             FontSize = 11.5,
             BorderBrush = BorderMuted,
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             Margin = new Thickness(0, 0, 0, 12),
             Text = "Thermal barcode printer skipping labels during dispatch run."
         };
@@ -646,7 +656,8 @@ public partial class MainWindow
                 FontSize = 10,
                 Padding = new Thickness(8, 3, 8, 3),
                 Margin = new Thickness(0, 0, 6, 6),
-                Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+                Background = BgBtn,
+                Foreground = TextDark,
                 BorderBrush = BorderMuted,
                 Cursor = Cursors.Hand
             };

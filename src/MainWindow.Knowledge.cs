@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -525,7 +525,7 @@ public partial class MainWindow
 
         var btnClearSearch = new Button
         {
-            Content = "âœ•",
+            Content = "✕",
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Width = 22,

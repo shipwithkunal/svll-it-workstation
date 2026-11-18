@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v1.1 — Inbuilt AegisMesh Remote Desktop Window
 // Hardware-accelerated WPF Remote Desktop Viewer for Admin Command Center.
 // Direct LAN & WAN Mesh control: 60 FPS streaming, mouse & keyboard injection,

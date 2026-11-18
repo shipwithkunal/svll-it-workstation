@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -73,10 +73,24 @@ public partial class MainWindow : Window
     public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));
     public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));
     public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));
+    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));
     public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240));
     public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));
     public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));
     public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
+    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
+    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
+    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
+    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
+    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
+    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
+    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
+    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
+    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
 
     // Dark Mode Theme Engine & Telemetry Accessors
     public static bool IsDarkMode { get; private set; } = false;
@@ -236,20 +250,18 @@ public partial class MainWindow : Window
                 ("CertHealthInspector", "SSL/TLS & Domain Health", "🌐")
             }
         },
-#if BUILD_ADMIN
         new HubInfo
         {
-            Id = "Hub_AdminCenter",
-            Title = "ADMIN COMMAND CENTER",
-            Subtitle = "Live Fleet Monitor, 1-Click Remote Access & CCTV Surveillance",
-            Glyph = "\uEC09",
+            Id = "Hub_Cctv",
+            Title = "CCTV & NVR SURVEILLANCE",
+            Subtitle = "Live 46 NVR Video Wall, Playback & Subnet Camera Diagnostics",
+            Glyph = "\uE714",
             SubTools = new()
             {
-                ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
-                ("CctvNvrMonitor", "CCTV & NVR Monitor", "📹"),
+                ("CctvNvrMonitor", "Live Video Wall & Playback", "📹"),
+                ("CctvDiagnostics", "CCTV Diagnostic & Health Studio", "🩺")
             }
         },
-#endif
         new HubInfo
         {
             Id = "Hub_Helpdesk",
@@ -266,7 +278,20 @@ public partial class MainWindow : Window
                 ("AiComplaintBot", "AI IT Copilot", "🤖"),
                 ("BarcodeScanner", "Barcode Scanner / Generator", "🏷️")
             }
+        },
+#if BUILD_ADMIN
+        new HubInfo
+        {
+            Id = "Hub_AdminCenter",
+            Title = "ADMIN COMMAND CENTER",
+            Subtitle = "Live Fleet Monitor, 1-Click Remote Access & Real-Time Vitals",
+            Glyph = "\uEC09",
+            SubTools = new()
+            {
+                ("AdminCommandCenter", "Fleet & Remote Control", "👑")
+            }
         }
+#endif
     };
 
     private readonly Dictionary<string, (Border Container, ContentControl Host, Dictionary<string, Button> SubButtons, string ActiveSubTag)> _hubViews 
@@ -1516,18 +1541,54 @@ public partial class MainWindow : Window
             BgApp.Color = Color.FromRgb(15, 23, 42);          // Slate 900 #0F172A
             BgSidebar.Color = Color.FromRgb(30, 41, 59);      // Slate 800 #1E293B
             BgCard.Color = Color.FromRgb(30, 41, 59);         // Slate 800 #1E293B
+            BgCardAlt.Color = Color.FromRgb(40, 53, 72);      // Slate 750
+            BgBtn.Color = Color.FromRgb(51, 65, 85);          // Slate 700
             BorderMuted.Color = Color.FromRgb(51, 65, 85);    // Slate 700 #334155
             TextDark.Color = Color.FromRgb(248, 250, 252);    // Slate 50 #F8FAFC
             TextSubtle.Color = Color.FromRgb(148, 163, 184);  // Slate 400 #94A3B8
+
+            SuccessBg.Color = Color.FromRgb(6, 44, 28);
+            SuccessBorder.Color = Color.FromRgb(20, 83, 45);
+            SuccessText.Color = Color.FromRgb(110, 231, 183);
+
+            WarningBg.Color = Color.FromRgb(45, 35, 10);
+            WarningBorder.Color = Color.FromRgb(113, 63, 18);
+            WarningText.Color = Color.FromRgb(253, 224, 71);
+
+            DangerBg.Color = Color.FromRgb(45, 15, 18);
+            DangerBorder.Color = Color.FromRgb(127, 29, 29);
+            DangerText.Color = Color.FromRgb(252, 165, 165);
+
+            InfoBg.Color = Color.FromRgb(15, 23, 42);
+            InfoBorder.Color = Color.FromRgb(30, 64, 175);
+            InfoText.Color = Color.FromRgb(147, 197, 253);
         }
         else
         {
             BgApp.Color = Color.FromRgb(248, 250, 252);       // #F8FAFC
             BgSidebar.Color = Color.FromRgb(255, 255, 255);   // White
             BgCard.Color = Color.FromRgb(255, 255, 255);      // White
+            BgCardAlt.Color = Color.FromRgb(241, 245, 249);
+            BgBtn.Color = Color.FromRgb(255, 255, 255);
             BorderMuted.Color = Color.FromRgb(226, 232, 240); // Slate 200 #E2E8F0
             TextDark.Color = Color.FromRgb(15, 23, 42);       // Slate 900 #0F172A
             TextSubtle.Color = Color.FromRgb(100, 116, 139);  // Slate 500 #64748B
+
+            SuccessBg.Color = Color.FromRgb(240, 253, 244);
+            SuccessBorder.Color = Color.FromRgb(187, 247, 208);
+            SuccessText.Color = Color.FromRgb(22, 101, 52);
+
+            WarningBg.Color = Color.FromRgb(254, 252, 232);
+            WarningBorder.Color = Color.FromRgb(254, 240, 138);
+            WarningText.Color = Color.FromRgb(161, 98, 7);
+
+            DangerBg.Color = Color.FromRgb(254, 242, 242);
+            DangerBorder.Color = Color.FromRgb(254, 202, 202);
+            DangerText.Color = Color.FromRgb(185, 28, 28);
+
+            InfoBg.Color = Color.FromRgb(239, 246, 255);
+            InfoBorder.Color = Color.FromRgb(191, 219, 254);
+            InfoText.Color = Color.FromRgb(29, 78, 216);
         }
         Background = BgApp;
 
@@ -1600,10 +1661,11 @@ public partial class MainWindow : Window
             "SubmitComplaint" => BuildSubmitComplaintView(),
             "MyTickets" => BuildMyTicketsView(),
             "AiComplaintBot" => BuildAiComplaintBotView(),
+            "CctvNvrMonitor" => BuildCctvNvrMonitorView(),
+            "CctvDiagnostics" => BuildCctvDiagnosticView(),
 #if BUILD_ADMIN
             "FleetAdminConsole" => BuildAdminCommandCenterView(), // legacy redirect
             "AdminCommandCenter" => BuildAdminCommandCenterView(),
-            "CctvNvrMonitor" => BuildCctvNvrMonitorView(),
             "AdminTickets" => BuildTicketAdminDeskView(),
 #endif
             "ProcessShield" => BuildProcessShieldView(),

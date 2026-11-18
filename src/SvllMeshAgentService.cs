@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v1.1 — SVLL Inbuilt Mesh Agent Service
 // Lightweight background agent running on User Edition workstations.
 // Connects back to Admin Workstation (Hub 7 Inbuilt Listener on port 5055).

@@ -1,8 +1,7 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation — CCTV & NVR Diagnostic, Troubleshooting & Health Studio
 // Enterprise Camera Matrix, SLA Audits, Automated Health Reporting & Subnet Discovery
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -1964,4 +1963,3 @@ public partial class MainWindow
     }
 }
 
-#endif

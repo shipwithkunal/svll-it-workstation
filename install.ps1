@@ -1,4 +1,4 @@
-# =========================================================================
+﻿# =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
 # Target: SVLL IT Support Workstation (User Edition v1.1)
 # Developed by: Kunal Turkar
@@ -29,7 +29,7 @@ Write-Host "====================================================================
 
 # 2. Dynamic Server Discovery (LAN direct with Cloudflare Internet Fallback)
 if (-not $ServerUrl) {
-    $lanCandidate = "http://192.168.10.11:5000"
+    $lanCandidate = "http://192.168.10.222:5000"
     try {
         $testLan = Invoke-WebRequest -Uri "$lanCandidate/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
         if ($testLan.StatusCode -eq 200) {

@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v8.4 — AegisMesh Enterprise Remote Service
 // Pure AegisMesh zero-touch remote management and remote desktop engine.
 // Replaces third-party tools with zero licensing limits and zero nag screens.

@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v1.1 — Inbuilt Remote Process Manager Dialog
 // Inspects and terminates processes on remote User PC via AegisMesh socket.
 // =============================================================================

@@ -130,14 +130,9 @@ flowchart TD
 * **Incident Forensics Collector**: Emergency forensic acquisition tool capturing volatile RAM artifacts, network state, and recent process histories.
 * **SSL/TLS & Domain Health**: Certificate inspector verifying HTTPS validity, expiration dates, and cipher security for logistics web portals.
 
-### Hub 7: Admin Command Center (`Hub_AdminCenter`) — *Admin Exclusive 👑*
-* **Fleet & Remote Control**:
-  - Live Fleet Telemetry Deck tracking all connected User workstations.
-  - **⚡ Take Remote**: Launches the hardware-accelerated **60 FPS AegisMesh Remote Desktop** window with coordinate-normalized mouse forwarding, full keyboard input, fullscreen mode, and latency counter.
-  - **Interactive Remote Terminal**: Direct streaming PowerShell and CMD terminal into remote workstations without interrupting the user.
-  - **Remote Task & Process Manager**: Inspect remote processes, memory load, and terminate hung tasks remotely with one click.
-  - **1-Click Remote Quick Actions**: Spooler restart, DNS flush, temp purge, RAM boost, screen lock, and system reboot.
-* **CCTV & NVR Surveillance Wall**: LibVLC GPU-accelerated video wall monitoring 46 enterprise NVR nodes and 450+ cameras across SVLL depots.
+### Hub 7: CCTV & NVR Surveillance (`Hub_Cctv`) — *Dual Edition & PIN-Protected*
+* **Live 46 NVR Video Wall & Playback**: Hardware-accelerated (LibVLC) multi-grid surveillance video wall monitoring 46 enterprise NVR nodes across SVLL campuses. Supports 1x1, 2x2, 3x3, 4x4 matrix, PTZ controls, live snapshots, and timeline playback.
+* **CCTV Diagnostic & Health Studio**: Subnet camera discovery, SLA health grading, packet loss and jitter diagnostics, RTSP response latency verification, and audit report generation.
 
 ### Hub 8: IT Helpdesk & Logistics (`Hub_Helpdesk`)
 * **Active Helpdesk Tickets** (*Admin Exclusive*): Enterprise NOC ticketing board with ticket assignment, resolution tracking, and direct toast alerts to user screens.
@@ -145,6 +140,55 @@ flowchart TD
 * **My Support Tickets**: Live ticket status tracker showing pending, in-progress, and resolved tickets with IT remarks.
 * **AI IT Copilot**: Intelligent support chatbot providing automated self-healing solutions for common printing, network, and application issues.
 * **Barcode Scanner / Generator**: Logistics barcode generator and camera-based barcode/QR code reader for warehouse inventory.
+
+### Hub 9: Admin Command Center (`Hub_AdminCenter`) — *Admin Exclusive 👑*
+* **Fleet & Remote Control**:
+  - Live Fleet Telemetry Deck tracking all connected User workstations in real time.
+  - **⚡ Take Remote**: Launches the hardware-accelerated **60 FPS AegisMesh Remote Desktop** window with coordinate-normalized mouse forwarding, full keyboard input, fullscreen mode, and latency counter.
+  - **Interactive Remote Terminal**: Direct streaming PowerShell and CMD terminal into remote workstations without interrupting the user.
+  - **Remote Task & Process Manager**: Inspect remote processes, memory load, and terminate hung tasks remotely with one click.
+  - **1-Click Remote Quick Actions**: Spooler restart, DNS flush, temp purge, RAM boost, screen lock, and system reboot.
+
+---
+
+## 🌐 Setting Up Mesh Agent & Cloudflare Tunnel on Admin Host (`192.168.10.222`)
+
+To allow client workstations from remote branch offices or home networks to connect to the Admin Hub at `192.168.10.222`:
+
+### 1. Install Cloudflare Tunnel (`cloudflared`) on `192.168.10.222`
+Open PowerShell as Administrator on `192.168.10.222`:
+```powershell
+winget install --id Cloudflare.cloudflared -e
+```
+
+### 2. Expose the SVLL Workstation Gateway & Mesh Socket
+If using a Cloudflare Quick Tunnel (Free, instantaneous zero-config public HTTPS URL):
+```powershell
+cloudflared tunnel --url http://192.168.10.222:5000
+```
+This generates a live public URL (e.g., `https://svll-mesh-relay.trycloudflare.com`) that tunnels client heartbeats and ticket submissions directly to `192.168.10.222`.
+
+For permanent Named Cloudflare Tunnels (e.g. `relay.shreevasulogistics.com`):
+```powershell
+cloudflared tunnel login
+cloudflared tunnel create svll-it-relay
+cloudflared tunnel route dns svll-it-relay relay.shreevasulogistics.com
+cloudflared tunnel run --url http://192.168.10.222:5000 svll-it-relay
+```
+
+### 3. Open Windows Firewall on `192.168.10.222`
+To allow all internal LAN workstations to connect to the Admin Inbuilt Mesh Listener:
+```powershell
+New-NetFirewallRule -DisplayName "SVLL AegisMesh Direct TCP" -Direction Inbound -LocalPort 5055 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "SVLL Gateway Relay HTTP" -Direction Inbound -LocalPort 5000 -Protocol TCP -Action Allow
+```
+
+### 4. Client Auto-Enrollment
+On any user workstation on the corporate network, simply execute:
+```powershell
+irm http://192.168.10.222:5000/install.ps1 | iex
+```
+The workstation will automatically install, register with the central registry, and link directly to `192.168.10.222:5055`.
 
 ---
 

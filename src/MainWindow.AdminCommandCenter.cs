@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // SVLL IT Workstation v8.3 — Admin Command Center (Hub 7 Rebuilt)
 // Centralized Executive NOC Deck: 1-Click "Take Remote" + Live Connected Fleet
 // Inbuilt SVLL Mesh Agent Listener, Direct LAN Port 21118, and Real-time Vitals.
@@ -1223,7 +1223,7 @@ public partial class MainWindow
             {
                 foreach (var child in sp.Children.OfType<Button>())
                 {
-                    child.Background = Brushes.White;
+                    child.Background = BgBtn;
                     child.Foreground = TextSubtle;
                 }
             }
@@ -1278,7 +1278,7 @@ public partial class MainWindow
         {
             _hub7DeviceListPanel.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                Background = BgCardAlt,
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
@@ -1318,11 +1318,11 @@ public partial class MainWindow
         var card = new Border
         {
             Background = isAlert
-                ? new SolidColorBrush(Color.FromRgb(255, 250, 250))
-                : (isSelected ? new SolidColorBrush(Color.FromRgb(240, 253, 250)) : BgCard),
+                ? DangerBg
+                : (isSelected ? SuccessBg : BgCard),
             BorderBrush = isAlert
-                ? SvllRed
-                : (isSelected ? new SolidColorBrush(Color.FromRgb(16, 185, 129)) : BorderMuted),
+                ? DangerBorder
+                : (isSelected ? SuccessBorder : BorderMuted),
             BorderThickness = new Thickness(isSelected ? 2 : 1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 10, 14, 10),
@@ -1687,7 +1687,7 @@ public partial class MainWindow
             {
                 var row = new Border
                 {
-                    Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                    Background = BgCardAlt,
                     BorderBrush = BorderMuted,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
@@ -1763,12 +1763,18 @@ public partial class MainWindow
 
     private static Border Hub7Badge(string text, Color fg, Color bg) => new Border
     {
-        Background = new SolidColorBrush(bg),
+        Background = new SolidColorBrush(IsDarkMode ? Color.FromArgb(70, fg.R, fg.G, fg.B) : bg),
         CornerRadius = new CornerRadius(4),
         Padding = new Thickness(6, 2, 6, 2),
         Margin = new Thickness(6, 0, 0, 0),
         VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = text, FontSize = 9, FontWeight = FontWeights.ExtraBold, Foreground = new SolidColorBrush(fg) }
+        Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 9,
+            FontWeight = FontWeights.ExtraBold,
+            Foreground = new SolidColorBrush(IsDarkMode ? Color.FromRgb((byte)Math.Min(255, fg.R + 70), (byte)Math.Min(255, fg.G + 70), (byte)Math.Min(255, fg.B + 70)) : fg)
+        }
     };
 }
 #endif
