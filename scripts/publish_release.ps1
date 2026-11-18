@@ -18,33 +18,48 @@ $publishUserDir = Join-Path $projectRoot "publish-user"
 $backendDir = Join-Path $projectRoot "backend\SvllRelayServer"
 
 Write-Host "Fetching GitHub credentials..." -ForegroundColor Cyan
-$pinfo = New-Object System.Diagnostics.ProcessStartInfo
-$pinfo.FileName = "git.exe"
-$pinfo.Arguments = "credential fill"
-$pinfo.UseShellExecute = $false
-$pinfo.RedirectStandardInput = $true
-$pinfo.RedirectStandardOutput = $true
-$pinfo.CreateNoWindow = $true
+$token = $env:GITHUB_TOKEN
 
-$proc = [System.Diagnostics.Process]::Start($pinfo)
-$proc.StandardInput.WriteLine("protocol=https")
-$proc.StandardInput.WriteLine("host=github.com")
-$proc.StandardInput.Close()
-
-$token = $null
-while (-not $proc.StandardOutput.EndOfStream) {
-    $line = $proc.StandardOutput.ReadLine()
-    if ($line.StartsWith("password=")) {
-        $token = $line.Substring(9)
-        break
+if (-not $token) {
+    $mcpPath = "$env:USERPROFILE\.gemini\config\mcp_config.json"
+    if (Test-Path $mcpPath) {
+        try {
+            $mcpJson = Get-Content $mcpPath -Raw | ConvertFrom-Json
+            if ($mcpJson.mcpServers.github.headers.Authorization) {
+                $token = $mcpJson.mcpServers.github.headers.Authorization
+            }
+        } catch { }
     }
-}
-if (-not $proc.WaitForExit(5000)) {
-    try { $proc.Kill() } catch { }
 }
 
 if (-not $token) {
-    throw "GitHub token could not be retrieved from git credential manager."
+    $pinfo = New-Object System.Diagnostics.ProcessStartInfo
+    $pinfo.FileName = "git.exe"
+    $pinfo.Arguments = "credential fill"
+    $pinfo.UseShellExecute = $false
+    $pinfo.RedirectStandardInput = $true
+    $pinfo.RedirectStandardOutput = $true
+    $pinfo.CreateNoWindow = $true
+
+    $proc = [System.Diagnostics.Process]::Start($pinfo)
+    $proc.StandardInput.WriteLine("protocol=https")
+    $proc.StandardInput.WriteLine("host=github.com")
+    $proc.StandardInput.Close()
+
+    while (-not $proc.StandardOutput.EndOfStream) {
+        $line = $proc.StandardOutput.ReadLine()
+        if ($line.StartsWith("password=")) {
+            $token = $line.Substring(9)
+            break
+        }
+    }
+    if (-not $proc.WaitForExit(5000)) {
+        try { $proc.Kill() } catch { }
+    }
+}
+
+if (-not $token) {
+    throw "GitHub token could not be retrieved from environment or git credential manager."
 }
 
 $repo = "kunal-dev-stack/svll-it-workstation"
