@@ -1,0 +1,26 @@
+bin/
+obj/
+*.user
+*.suo
+publish/
+publish-admin/
+publish-user/
+publish-server/
+release/*.exe
+release/*.zip
+*.db
+!installer/app_transparent.ico
+
+node_modules/
+*.log
+*.tmp
+
+# Android & Gradle
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml

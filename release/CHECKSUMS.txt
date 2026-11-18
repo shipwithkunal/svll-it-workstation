@@ -1,0 +1,4 @@
+﻿5c981259ebca5f5730ee663b7c68359689a633e7379bd01906cb33cc6d3be3d2  RELEASE_NOTES_v1.1.md
+79445f63aa2e629f48d38082e9ffddd7b66c47cef22e7610ff0b6e42570865b1  SVLL-IT-Workstation-Admin-v1.1-Setup.exe
+f2fa3f1019fe4912ad28416696e53e50cc58aa642912e2d49ccbd85fcf79d24c  SVLL-IT-Workstation-User-v1.1-Setup.exe
+f2fa3f1019fe4912ad28416696e53e50cc58aa642912e2d49ccbd85fcf79d24c  SVLL-IT-Workstation-v1.1-Setup.exe

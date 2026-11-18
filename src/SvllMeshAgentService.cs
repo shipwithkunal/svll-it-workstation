@@ -1,0 +1,573 @@
+// =============================================================================
+// SVLL IT Workstation v1.1 — SVLL Inbuilt Mesh Agent Service
+// Lightweight background agent running on User Edition workstations.
+// Connects back to Admin Workstation (Hub 7 Inbuilt Listener on port 5055).
+// Auto-registers on boot, pushes vitals telemetry, streams screen frames,
+// executes remote commands, and handles zero-touch IT assistance.
+// =============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Management;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace SVLL_IT_Workstation;
+
+public class SvllMeshAgentService
+{
+    private static SvllMeshAgentService? _instance;
+    public static SvllMeshAgentService Instance => _instance ??= new SvllMeshAgentService();
+
+    private CancellationTokenSource? _cts;
+    private bool _isRunning = false;
+    private string _targetAdminHost = "";
+    private int _targetAdminPort = SvllMeshListener.DefaultPort;
+
+    public bool IsConnected { get; private set; } = false;
+    public DateTime? LastSuccessfulSync { get; private set; }
+    public string ActiveAdminHost => _targetAdminHost;
+
+    public event Action<bool>? ConnectionStatusChanged;
+    public event Action<string, string>? AdminMessageReceived;
+    public event Action<bool, string>? AdminSessionStateChanged;
+
+    /// <summary>
+    /// Starts the background mesh agent worker.
+    /// </summary>
+    public void Start(string? adminHost = null, int port = SvllMeshListener.DefaultPort)
+    {
+        if (_isRunning) return;
+
+        _targetAdminPort = port;
+        _targetAdminHost = !string.IsNullOrEmpty(adminHost) ? adminHost : ResolveAdminHost();
+
+        _cts = new CancellationTokenSource();
+        _isRunning = true;
+
+        EnsureFirewallRule();
+        EnsureAutoStartInstalled();
+
+        Task.Run(() => AgentWorkerLoopAsync(_cts.Token));
+    }
+
+    public void Stop()
+    {
+        _isRunning = false;
+        _cts?.Cancel();
+        IsConnected = false;
+        ConnectionStatusChanged?.Invoke(false);
+    }
+
+    public void SetAdminHost(string host)
+    {
+        _targetAdminHost = host.Trim();
+    }
+
+    private string ResolveAdminHost()
+    {
+        try
+        {
+            string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
+            if (string.IsNullOrEmpty(relayUrl)) relayUrl = BuildConstants.DefaultRelayUrl;
+
+            if (Uri.TryCreate(relayUrl, UriKind.Absolute, out var uri))
+            {
+                return uri.Host;
+            }
+        }
+        catch { }
+
+        return "192.168.10.222";
+    }
+
+    private async Task AgentWorkerLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested && _isRunning)
+        {
+            TcpClient? client = null;
+            try
+            {
+                string host = !string.IsNullOrEmpty(_targetAdminHost) ? _targetAdminHost : ResolveAdminHost();
+                client = new TcpClient();
+                client.ReceiveTimeout = 45000;
+                client.SendTimeout = 15000;
+
+                // Attempt to connect to Admin Command Center listener
+                await client.ConnectAsync(host, _targetAdminPort, ct);
+
+                IsConnected = true;
+                ConnectionStatusChanged?.Invoke(true);
+
+                using var stream = client.GetStream();
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                using var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+
+                // 1. Send Handshake
+                string handshake = BuildTelemetryPacket("handshake");
+                await writer.WriteLineAsync(handshake);
+
+                // Start periodic telemetry heartbeat loop
+                var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var heartbeatTask = Task.Run(async () =>
+                {
+                    while (!heartbeatCts.Token.IsCancellationRequested)
+                    {
+                        try
+                        {
+                            await Task.Delay(15000, heartbeatCts.Token);
+                            string hb = BuildTelemetryPacket("heartbeat");
+                            await writer.WriteLineAsync(hb);
+                            LastSuccessfulSync = DateTime.Now;
+                        }
+                        catch { break; }
+                    }
+                }, heartbeatCts.Token);
+
+                // Listen for incoming Admin commands
+                while (!ct.IsCancellationRequested && client.Connected)
+                {
+                    string? line = await reader.ReadLineAsync(ct);
+                    if (line == null) break;
+
+                    line = line.Trim();
+                    if (string.IsNullOrEmpty(line)) continue;
+
+                    await ProcessAdminCommandAsync(line, writer);
+                }
+
+                heartbeatCts.Cancel();
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception)
+            {
+                IsConnected = false;
+                ConnectionStatusChanged?.Invoke(false);
+            }
+            finally
+            {
+                try { client?.Close(); } catch { }
+                IsConnected = false;
+                ConnectionStatusChanged?.Invoke(false);
+            }
+
+            // Retry backoff
+            await Task.Delay(5000, ct);
+        }
+    }
+
+    public string BuildTelemetryPacket(string type)
+    {
+        var local = FleetRegistryService.Instance.LocalDevice;
+        string remoteId = UltraRemoteService.GetRemoteId();
+        double cpu = GetCpuLoad();
+        double ram = GetRamUsage();
+        double disk = GetCDriveFreePercent();
+
+        var packet = new
+        {
+            type = type,
+            hostname = Environment.MachineName,
+            user = Environment.UserName,
+            ip = local.IpAddress,
+            os = local.OsVersion,
+            serial = GetBiosSerial(),
+            cpu = cpu,
+            ram = ram,
+            disk = disk,
+            remoteId = remoteId,
+            remotePassword = BuildConstants.DefaultRemotePassword,
+            version = BuildConstants.AppVersion,
+            supportRequested = local.Status == "SupportRequested",
+            supportNote = local.SupportRequestMessage ?? ""
+        };
+
+        return JsonSerializer.Serialize(packet);
+    }
+
+    private async Task ProcessAdminCommandAsync(string json, StreamWriter writer)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            string action = root.TryGetProperty("action", out var aElem) ? aElem.GetString() ?? "" : "";
+
+            if (action == "screen_frame")
+            {
+                // Capture and stream desktop frame
+                long quality = root.TryGetProperty("quality", out var qElem) ? qElem.GetInt64() : 55;
+                int maxW = root.TryGetProperty("maxTargetWidth", out var wElem) ? wElem.GetInt32() : 1600;
+
+                byte[] jpeg = MeshScreenCapture.CaptureDesktopJpeg(quality, maxW);
+                string b64 = Convert.ToBase64String(jpeg);
+
+                var reply = new
+                {
+                    type = "screen_frame_reply",
+                    hostname = Environment.MachineName,
+                    width = MeshScreenCapture.ScreenWidth,
+                    height = MeshScreenCapture.ScreenHeight,
+                    data = b64
+                };
+                await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+            }
+            else if (action == "mouse_event")
+            {
+                // Inject mouse input
+                if (root.TryGetProperty("event", out var evElem))
+                {
+                    string evType = evElem.GetString() ?? "move";
+                    double nx = root.TryGetProperty("normX", out var xElem) ? xElem.GetDouble() : 0;
+                    double ny = root.TryGetProperty("normY", out var yElem) ? yElem.GetDouble() : 0;
+                    int btn = root.TryGetProperty("button", out var bElem) ? bElem.GetInt32() : 0;
+                    int delta = root.TryGetProperty("delta", out var dElem) ? dElem.GetInt32() : 0;
+
+                    if (evType == "move") MeshInputInjector.InjectMouseMove(nx, ny);
+                    else if (evType == "down") MeshInputInjector.InjectMouseDown(btn);
+                    else if (evType == "up") MeshInputInjector.InjectMouseUp(btn);
+                    else if (evType == "wheel") MeshInputInjector.InjectMouseWheel(delta);
+                }
+            }
+            else if (action == "key_event")
+            {
+                // Inject key event
+                if (root.TryGetProperty("keyCode", out var kElem))
+                {
+                    ushort vk = (ushort)kElem.GetInt32();
+                    string evType = root.TryGetProperty("event", out var evElem) ? evElem.GetString() ?? "press" : "press";
+
+                    if (evType == "down") MeshInputInjector.InjectKeyDown(vk);
+                    else if (evType == "up") MeshInputInjector.InjectKeyUp(vk);
+                    else MeshInputInjector.SendKeyPress(vk);
+                }
+            }
+            else if (action == "exec_cmd")
+            {
+                // Run PowerShell or CMD command
+                string cmdId = root.TryGetProperty("cmdId", out var cElem) ? cElem.GetString() ?? "" : Guid.NewGuid().ToString("N");
+                string command = root.TryGetProperty("command", out var cmdElem) ? cmdElem.GetString() ?? "" : "";
+                string shell = root.TryGetProperty("shell", out var sElem) ? sElem.GetString() ?? "powershell" : "powershell";
+
+                var res = await MeshCommandExecutor.ExecuteAsync(cmdId, command, shell);
+                var reply = new
+                {
+                    type = "exec_reply",
+                    cmdId = res.CommandId,
+                    stdout = res.Stdout,
+                    stderr = res.Stderr,
+                    exitCode = res.ExitCode
+                };
+                await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+            }
+            else if (action == "process_list")
+            {
+                // List running processes
+                var pList = Process.GetProcesses().Select(p =>
+                {
+                    try
+                    {
+                        return new
+                        {
+                            pid = p.Id,
+                            name = p.ProcessName,
+                            memMb = Math.Round(p.WorkingSet64 / (1024.0 * 1024.0), 1),
+                            responding = p.Responding
+                        };
+                    }
+                    catch
+                    {
+                        return new { pid = p.Id, name = p.ProcessName, memMb = 0.0, responding = true };
+                    }
+                }).OrderByDescending(x => x.memMb).Take(150).ToList();
+
+                var reply = new
+                {
+                    type = "process_list_reply",
+                    hostname = Environment.MachineName,
+                    processes = pList
+                };
+                await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+            }
+            else if (action == "kill_process")
+            {
+                if (root.TryGetProperty("pid", out var pidElem))
+                {
+                    int pid = pidElem.GetInt32();
+                    try
+                    {
+                        var proc = Process.GetProcessById(pid);
+                        proc.Kill(true);
+                        await writer.WriteLineAsync($"{{\"type\":\"kill_reply\",\"pid\":{pid},\"success\":true}}");
+                    }
+                    catch (Exception ex)
+                    {
+                        await writer.WriteLineAsync($"{{\"type\":\"kill_reply\",\"pid\":{pid},\"success\":false,\"error\":\"{ex.Message}\"}}");
+                    }
+                }
+            }
+            else if (action == "quick_fix")
+            {
+                string fixType = root.TryGetProperty("fixType", out var fElem) ? fElem.GetString() ?? "" : "";
+                string status = await ExecuteQuickFixAsync(fixType);
+                await writer.WriteLineAsync($"{{\"type\":\"quick_fix_reply\",\"fixType\":\"{fixType}\",\"status\":\"{status}\"}}");
+            }
+            else if (action == "toast")
+            {
+                string title = "SVLL IT Support Notification";
+                string body = "An IT administrator has connected to your workstation.";
+
+                if (root.TryGetProperty("payload", out var pElem))
+                {
+                    if (pElem.TryGetProperty("title", out var tElem)) title = tElem.GetString() ?? title;
+                    if (pElem.TryGetProperty("body", out var bElem)) body = bElem.GetString() ?? body;
+                }
+
+                ShowWindowsNotification(title, body);
+                AdminMessageReceived?.Invoke(title, body);
+            }
+            else if (action == "session_banner")
+            {
+                bool active = root.TryGetProperty("active", out var actElem) && actElem.GetBoolean();
+                string adminName = root.TryGetProperty("adminName", out var admElem) ? admElem.GetString() ?? "IT Support" : "IT Support";
+                AdminSessionStateChanged?.Invoke(active, adminName);
+            }
+            else if (action == "ping")
+            {
+                await writer.WriteLineAsync("{\"type\":\"msg_reply\",\"hostname\":\"" + Environment.MachineName + "\",\"text\":\"pong\"}");
+            }
+        }
+        catch { }
+    }
+
+    private async Task<string> ExecuteQuickFixAsync(string fixType)
+    {
+        return await Task.Run(() =>
+        {
+            try
+            {
+                switch (fixType.ToLower())
+                {
+                    case "spooler":
+                        using (var p = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "cmd.exe",
+                            Arguments = "/c net stop spooler & del /Q /F /S \"%systemroot%\\System32\\Spool\\Printers\\*.*\" & net start spooler",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        }))
+                        {
+                            p?.WaitForExit(8000);
+                        }
+                        return "Print Spooler restarted & queue purged.";
+
+                    case "dns":
+                    case "network":
+                        using (var p = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "cmd.exe",
+                            Arguments = "/c ipconfig /flushdns & netsh winsock reset",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        }))
+                        {
+                            p?.WaitForExit(8000);
+                        }
+                        return "DNS flushed & Winsock reset completed.";
+
+                    case "ram":
+                        foreach (var proc in Process.GetProcesses())
+                        {
+                            try
+                            {
+                                MainWindow.EmptyWorkingSet(proc.Handle);
+                            }
+                            catch { }
+                        }
+                        GC.Collect();
+                        return "Physical RAM working sets trimmed & reclaimed.";
+
+                    case "temp":
+                        try
+                        {
+                            string tempPath = Path.GetTempPath();
+                            foreach (var f in Directory.GetFiles(tempPath))
+                            {
+                                try { File.Delete(f); } catch { }
+                            }
+                        }
+                        catch { }
+                        return "Temporary files purged.";
+
+                    case "lock":
+                        Process.Start("rundll32.exe", "user32.dll,LockWorkStation");
+                        return "Workstation locked successfully.";
+
+                    case "reboot":
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "shutdown.exe",
+                            Arguments = "/r /t 10 /c \"Reboot initiated by SVLL Central IT Admin\"",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                        return "Workstation reboot sequence initiated (10s delay).";
+
+                    default:
+                        return $"Unknown fix type: {fixType}";
+                }
+            }
+            catch (Exception ex)
+            {
+                return $"Error executing fix: {ex.Message}";
+            }
+        });
+    }
+
+    private static void ShowWindowsNotification(string title, string body)
+    {
+        Application.Current?.Dispatcher.Invoke(() =>
+        {
+            try
+            {
+                MessageBox.Show(body, title, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch { }
+        });
+    }
+
+    private static void EnsureFirewallRule()
+    {
+        try
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"SvllMeshAgentOut5055\" dir=out action=allow protocol=TCP remoteport=5055 enable=yes",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            proc?.WaitForExit(2000);
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// Installs persistent auto-start via Windows Task Scheduler (SYSTEM / Highest) and Registry Run key.
+    /// This fulfills: "make a tool inbuilt in software where user version can automatically install it on system".
+    /// </summary>
+    public static bool EnsureAutoStartInstalled()
+    {
+        bool success = false;
+        try
+        {
+            string exe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
+
+            // 1. Configure CurrentUser Run key
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
+            if (key != null)
+            {
+                key.SetValue("SVLL-IT-Workstation-Agent", $"\"{exe}\" --minimized");
+                success = true;
+            }
+
+            // 2. Configure Windows Task Scheduler for elevated auto-start on logon
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = $"/Create /TN \"SVLL-MeshAgent\" /TR \"\\\"{exe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = Process.Start(psi);
+                proc?.WaitForExit(3000);
+                if (proc?.ExitCode == 0) success = true;
+            }
+            catch { }
+        }
+        catch { }
+
+        return success;
+    }
+
+    public static bool IsAutoStartConfigured()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false);
+            return key?.GetValue("SVLL-IT-Workstation-Agent") != null;
+        }
+        catch { return false; }
+    }
+
+    private static string GetBiosSerial()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT SerialNumber FROM Win32_BIOS");
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                string? s = obj["SerialNumber"]?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(s)) return s;
+            }
+        }
+        catch { }
+        return "N/A";
+    }
+
+    private static double GetCpuLoad()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT LoadPercentage FROM Win32_Processor");
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                if (ushort.TryParse(obj["LoadPercentage"]?.ToString(), out ushort p)) return p;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private static double GetRamUsage()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem");
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                double total = Convert.ToDouble(obj["TotalVisibleMemorySize"]);
+                double free = Convert.ToDouble(obj["FreePhysicalMemory"]);
+                if (total > 0) return Math.Round(((total - free) / total) * 100, 1);
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private static double GetCDriveFreePercent()
+    {
+        try
+        {
+            var drive = new DriveInfo("C");
+            if (drive.IsReady && drive.TotalSize > 0)
+            {
+                return Math.Round(((double)drive.TotalFreeSpace / drive.TotalSize) * 100, 1);
+            }
+        }
+        catch { }
+        return 0;
+    }
+}

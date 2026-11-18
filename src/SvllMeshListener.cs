@@ -1,0 +1,460 @@
+// =============================================================================
+// SVLL IT Workstation v1.1 — Inbuilt Mesh Listener Service
+// Embedded TCP & Telemetry Listener running inside Admin Edition (Hub 7).
+// Listens on Port 5055 for live connections from SVLL Mesh Agents on User PCs.
+// Provides live 60 FPS remote desktop streaming, remote interactive terminal,
+// process manager, 1-click auto-repairs, acoustic downtime chimes, and fleet vitals.
+// =============================================================================
+
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Media;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using SVLL_IT_Workstation.Models;
+
+namespace SVLL_IT_Workstation;
+
+public class ConnectedMeshClient
+{
+    public string Hostname { get; set; } = "";
+    public string IpAddress { get; set; } = "";
+    public string LoggedInUser { get; set; } = "";
+    public string OsVersion { get; set; } = "";
+    public string SerialNumber { get; set; } = "";
+    public double CpuLoad { get; set; } = 0.0;
+    public double RamUsage { get; set; } = 0.0;
+    public double DiskFree { get; set; } = 0.0;
+    public string RemoteId { get; set; } = "";
+    public string RemotePassword { get; set; } = BuildConstants.DefaultRemotePassword;
+    public bool SupportRequested { get; set; } = false;
+    public string SupportNote { get; set; } = "";
+    public DateTime ConnectedAt { get; set; } = DateTime.Now;
+    public DateTime LastHeartbeat { get; set; } = DateTime.Now;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TcpClient? Socket { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public StreamWriter? Writer { get; set; }
+}
+
+public class SvllMeshListener
+{
+    private static SvllMeshListener? _instance;
+    public static SvllMeshListener Instance => _instance ??= new SvllMeshListener();
+
+    public const int DefaultPort = 5055;
+    private TcpListener? _listener;
+    private CancellationTokenSource? _cts;
+    private readonly ConcurrentDictionary<string, ConnectedMeshClient> _clients = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsRunning { get; private set; } = false;
+    public int ActivePort { get; private set; } = DefaultPort;
+
+    public event Action<ConnectedMeshClient>? ClientConnected;
+    public event Action<string>? ClientDisconnected;
+    public event Action<ConnectedMeshClient>? ClientTelemetryUpdated;
+    public event Action<string, string>? MessageReceived;
+    public event Action<string, string>? SupportBeaconTriggered;
+    public event Action<string, int, int, string>? ScreenFrameReceived;
+    public event Action<string, string, string, int>? CommandOutputReceived;
+    public event Action<string, string>? ProcessListReceived;
+    public event Action<string, string, string>? QuickFixReported;
+
+    public int ConnectedCount => _clients.Count;
+    public ConnectedMeshClient[] GetAllClients() => _clients.Values.ToArray();
+
+    public ConnectedMeshClient? GetClient(string hostnameOrIp)
+    {
+        if (string.IsNullOrEmpty(hostnameOrIp)) return null;
+
+        if (_clients.TryGetValue(hostnameOrIp, out var client))
+            return client;
+
+        return _clients.Values.FirstOrDefault(c =>
+            c.Hostname.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase) ||
+            c.IpAddress.Equals(hostnameOrIp, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Starts the Inbuilt Mesh Listener on the specified port.
+    /// Opens the Windows Firewall rule automatically if elevated.
+    /// </summary>
+    public bool Start(int port = DefaultPort)
+    {
+        if (IsRunning) return true;
+
+        try
+        {
+            ActivePort = port;
+            EnsureFirewallRuleOpen(port);
+
+            _listener = new TcpListener(IPAddress.Any, port);
+            _listener.Start(100);
+            _cts = new CancellationTokenSource();
+            IsRunning = true;
+
+            Task.Run(() => ListenLoopAsync(_listener, _cts.Token));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[SvllMeshListener] Start failed: {ex.Message}");
+            IsRunning = false;
+            return false;
+        }
+    }
+
+    public void Stop()
+    {
+        if (!IsRunning) return;
+
+        IsRunning = false;
+        _cts?.Cancel();
+
+        try { _listener?.Stop(); } catch { }
+        _listener = null;
+
+        foreach (var c in _clients.Values)
+        {
+            try { c.Writer?.Dispose(); } catch { }
+            try { c.Socket?.Close(); } catch { }
+        }
+        _clients.Clear();
+    }
+
+    private async Task ListenLoopAsync(TcpListener listener, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested && IsRunning)
+        {
+            try
+            {
+                var socket = await listener.AcceptTcpClientAsync(ct);
+                _ = Task.Run(() => HandleClientAsync(socket, ct), ct);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex)
+            {
+                if (!IsRunning) break;
+                Debug.WriteLine($"[SvllMeshListener] Accept error: {ex.Message}");
+                await Task.Delay(500, ct);
+            }
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient socket, CancellationToken ct)
+    {
+        string clientIp = (socket.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
+        string registeredHostname = "";
+        ConnectedMeshClient? meshClient = null;
+
+        try
+        {
+            var stream = socket.GetStream();
+            var reader = new StreamReader(stream, Encoding.UTF8);
+            var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+
+            while (!ct.IsCancellationRequested && socket.Connected)
+            {
+                string? line = await reader.ReadLineAsync(ct);
+                if (line == null) break;
+
+                line = line.Trim();
+                if (string.IsNullOrEmpty(line)) continue;
+
+                try
+                {
+                    using var doc = JsonDocument.Parse(line);
+                    var root = doc.RootElement;
+                    string type = root.TryGetProperty("type", out var tElem) ? tElem.GetString() ?? "" : "";
+
+                    if (type == "handshake" || type == "heartbeat")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? "" : "";
+                        if (string.IsNullOrEmpty(host)) host = clientIp;
+
+                        registeredHostname = host;
+
+                        bool isNew = meshClient == null;
+                        if (isNew)
+                        {
+                            meshClient = new ConnectedMeshClient
+                            {
+                                Hostname = host,
+                                IpAddress = !string.IsNullOrEmpty(clientIp) ? clientIp : (root.TryGetProperty("ip", out var ipElem) ? ipElem.GetString() ?? "" : ""),
+                                LoggedInUser = root.TryGetProperty("user", out var uElem) ? uElem.GetString() ?? "" : "",
+                                OsVersion = root.TryGetProperty("os", out var osElem) ? osElem.GetString() ?? "" : "",
+                                SerialNumber = root.TryGetProperty("serial", out var sElem) ? sElem.GetString() ?? "" : "",
+                                RemoteId = root.TryGetProperty("remoteId", out var rElem) ? rElem.GetString() ?? "" : "",
+                                RemotePassword = root.TryGetProperty("remotePassword", out var pElem) ? pElem.GetString() ?? BuildConstants.DefaultRemotePassword : BuildConstants.DefaultRemotePassword,
+                                ConnectedAt = DateTime.Now,
+                                LastHeartbeat = DateTime.Now,
+                                Socket = socket,
+                                Writer = writer
+                            };
+                            _clients[host] = meshClient;
+                        }
+
+                        if (meshClient != null)
+                        {
+                            meshClient.LastHeartbeat = DateTime.Now;
+                            if (root.TryGetProperty("cpu", out var cpuElem)) meshClient.CpuLoad = cpuElem.GetDouble();
+                            if (root.TryGetProperty("ram", out var ramElem)) meshClient.RamUsage = ramElem.GetDouble();
+                            if (root.TryGetProperty("disk", out var diskElem)) meshClient.DiskFree = diskElem.GetDouble();
+                            if (root.TryGetProperty("remoteId", out var rElem)) meshClient.RemoteId = rElem.GetString() ?? meshClient.RemoteId;
+
+                            bool prevBeacon = meshClient.SupportRequested;
+                            if (root.TryGetProperty("supportRequested", out var reqElem)) meshClient.SupportRequested = reqElem.GetBoolean();
+                            if (root.TryGetProperty("supportNote", out var noteElem)) meshClient.SupportNote = noteElem.GetString() ?? "";
+
+                            // If beacon newly requested, trigger chime!
+                            if (!prevBeacon && meshClient.SupportRequested)
+                            {
+                                PlaySupportChime();
+                                SupportBeaconTriggered?.Invoke(host, meshClient.SupportNote);
+                            }
+
+                            UpdateFleetRegistry(meshClient);
+
+                            if (isNew)
+                            {
+                                ClientConnected?.Invoke(meshClient);
+                                await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"registered\",\"serverTime\":\"" + DateTime.UtcNow.ToString("O") + "\"}");
+                            }
+                            else
+                            {
+                                ClientTelemetryUpdated?.Invoke(meshClient);
+                                await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"pong\"}");
+                            }
+                        }
+                    }
+                    else if (type == "screen_frame_reply")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        int w = root.TryGetProperty("width", out var wElem) ? wElem.GetInt32() : 1920;
+                        int h = root.TryGetProperty("height", out var hgElem) ? hgElem.GetInt32() : 1080;
+                        string b64 = root.TryGetProperty("data", out var dElem) ? dElem.GetString() ?? "" : "";
+                        ScreenFrameReceived?.Invoke(host, w, h, b64);
+                    }
+                    else if (type == "exec_reply")
+                    {
+                        string cmdId = root.TryGetProperty("cmdId", out var cElem) ? cElem.GetString() ?? "" : "";
+                        string stdout = root.TryGetProperty("stdout", out var oElem) ? oElem.GetString() ?? "" : "";
+                        string stderr = root.TryGetProperty("stderr", out var eElem) ? eElem.GetString() ?? "" : "";
+                        int exitCode = root.TryGetProperty("exitCode", out var xElem) ? xElem.GetInt32() : 0;
+                        CommandOutputReceived?.Invoke(cmdId, stdout, stderr, exitCode);
+                    }
+                    else if (type == "process_list_reply")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        string rawJson = root.GetRawText();
+                        ProcessListReceived?.Invoke(host, rawJson);
+                    }
+                    else if (type == "quick_fix_reply")
+                    {
+                        string fix = root.TryGetProperty("fixType", out var fElem) ? fElem.GetString() ?? "" : "";
+                        string status = root.TryGetProperty("status", out var sElem) ? sElem.GetString() ?? "" : "";
+                        QuickFixReported?.Invoke(registeredHostname, fix, status);
+                    }
+                    else if (type == "msg_reply")
+                    {
+                        string sender = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        string text = root.TryGetProperty("text", out var txtElem) ? txtElem.GetString() ?? "" : "";
+                        MessageReceived?.Invoke(sender, text);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[SvllMeshListener] JSON parse error: {ex.Message}");
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            if (!string.IsNullOrEmpty(registeredHostname))
+            {
+                _clients.TryRemove(registeredHostname, out _);
+                ClientDisconnected?.Invoke(registeredHostname);
+            }
+            try { socket.Close(); } catch { }
+        }
+    }
+
+    private void PlaySupportChime()
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                Console.Beep(1318, 180);
+                Thread.Sleep(80);
+                Console.Beep(1760, 250);
+            }
+            catch
+            {
+                try { SystemSounds.Exclamation.Play(); } catch { }
+            }
+        });
+    }
+
+    private void UpdateFleetRegistry(ConnectedMeshClient c)
+    {
+        try
+        {
+            var item = new RemoteDeviceItem
+            {
+                Hostname = c.Hostname,
+                IpAddress = c.IpAddress,
+                LoggedInUser = c.LoggedInUser,
+                OsVersion = c.OsVersion,
+                SerialNumber = c.SerialNumber,
+                RemoteId = c.RemoteId,
+                RemotePassword = c.RemotePassword,
+                RemoteEngine = "InbuiltMesh",
+                CpuLoadPercent = c.CpuLoad,
+                RamUsagePercent = c.RamUsage,
+                DiskFreePercent = c.DiskFree,
+                Status = c.SupportRequested ? "SupportRequested" : "Online",
+                SupportRequestMessage = c.SupportNote,
+                MeshAgentRunning = true,
+                LastSeen = DateTime.Now
+            };
+            FleetRegistryService.Instance.RegisterOrUpdateDevice(item);
+        }
+        catch { }
+    }
+
+    public async Task<bool> SendRawCommandAsync(string hostnameOrIp, object packet)
+    {
+        var client = GetClient(hostnameOrIp);
+        if (client?.Writer == null || client.Socket == null || !client.Socket.Connected)
+            return false;
+
+        try
+        {
+            string json = JsonSerializer.Serialize(packet);
+            await client.Writer.WriteLineAsync(json);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    public async Task<bool> RequestScreenFrameAsync(string hostnameOrIp, long quality = 55, int maxTargetWidth = 1600)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "screen_frame",
+            quality = quality,
+            maxTargetWidth = maxTargetWidth
+        });
+    }
+
+    public async Task<bool> SendMouseEventAsync(string hostnameOrIp, string evType, double normX, double normY, int button = 0, int delta = 0)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "mouse_event",
+            @event = evType,
+            normX = normX,
+            normY = normY,
+            button = button,
+            delta = delta
+        });
+    }
+
+    public async Task<bool> SendKeyEventAsync(string hostnameOrIp, string evType, ushort keyCode)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "key_event",
+            @event = evType,
+            keyCode = (int)keyCode
+        });
+    }
+
+    public async Task<bool> ExecuteRemoteCommandAsync(string hostnameOrIp, string cmdId, string command, string shell = "powershell")
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "exec_cmd",
+            cmdId = cmdId,
+            command = command,
+            shell = shell
+        });
+    }
+
+    public async Task<bool> RequestProcessListAsync(string hostnameOrIp)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "process_list"
+        });
+    }
+
+    public async Task<bool> KillRemoteProcessAsync(string hostnameOrIp, int pid)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "kill_process",
+            pid = pid
+        });
+    }
+
+    public async Task<bool> ExecuteQuickFixAsync(string hostnameOrIp, string fixType)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "quick_fix",
+            fixType = fixType
+        });
+    }
+
+    public async Task<bool> SendToastAsync(string hostnameOrIp, string title, string body)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "toast",
+            payload = new { title = title, body = body }
+        });
+    }
+
+    public async Task<bool> SendMessageToUserAsync(string hostnameOrIp, string title, string message)
+    {
+        return await SendToastAsync(hostnameOrIp, title, message);
+    }
+
+    public async Task<bool> SetSessionBannerAsync(string hostnameOrIp, bool active, string adminName)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new
+        {
+            action = "session_banner",
+            active = active,
+            adminName = adminName
+        });
+    }
+
+    private static void EnsureFirewallRuleOpen(int port)
+    {
+        try
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = $"advfirewall firewall add rule name=\"SvllMeshListenerPort{port}\" dir=in action=allow protocol=TCP localport={port} enable=yes",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            proc?.WaitForExit(2000);
+        }
+        catch { }
+    }
+}
