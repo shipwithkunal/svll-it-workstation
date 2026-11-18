@@ -39,7 +39,7 @@ if (-not $ServerUrl) {
 }
 
 if (-not $ServerUrl) {
-    $ServerUrl = "https://roberts-basis-early-likewise.trycloudflare.com"
+    $ServerUrl = "https://authority-encourage-def-prints.trycloudflare.com"
 }
 $ServerUrl = $ServerUrl.TrimEnd('/')
 Write-Host "[+] Connecting Admin Console to Gateway: $ServerUrl" -ForegroundColor Green

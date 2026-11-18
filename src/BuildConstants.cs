@@ -23,8 +23,8 @@ public static class BuildConstants
     public const string RelayApiKey = "SVLL-RELAY-KEY-2026-KUNAL";  // shared secret, same in both builds
 
     /// <summary>Default corporate server IP for Shree Vasu Logistics</summary>
-    public const string DefaultRelayUrl = "https://roberts-basis-early-likewise.trycloudflare.com";
-    public const string DefaultMeshCentralUrl = "https://roberts-basis-early-likewise.trycloudflare.com";
+    public const string DefaultRelayUrl = "https://authority-encourage-def-prints.trycloudflare.com";
+    public const string DefaultMeshCentralUrl = "https://authority-encourage-def-prints.trycloudflare.com";
 
     /// <summary>Corporate unattended access password for 1-click zero-password remote control via AnyDesk</summary>
     public const string DefaultRemotePassword = "SVLL@Remote2026";

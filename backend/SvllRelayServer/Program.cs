@@ -96,13 +96,15 @@ app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest re
 });
 
 // Download endpoints
-app.MapGet("/download/user-setup", () => Results.Redirect("https://github.com/kunal-dev-stack/svll-workstation/releases/download/v8.0/SVLL-IT-Workstation-User-v8.0-Setup.exe"));
+app.MapGet("/download/user-setup", () => Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-User-v1.1-Setup.exe"));
+app.MapGet("/download/admin-setup", () => Results.Redirect("https://github.com/kunal-dev-stack/svll-it-workstation/releases/download/v1.1/SVLL-IT-Workstation-Admin-v1.1-Setup.exe"));
 app.MapGet("/download/meshagent", () => Results.Redirect("https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/MeshService64.exe"));
 
 // Direct installer script endpoints
 app.MapGet("/install.ps1", async (HttpContext ctx) =>
 {
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-client.ps1");
+    if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
     if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
     if (File.Exists(scriptPath))
     {
@@ -111,7 +113,7 @@ app.MapGet("/install.ps1", async (HttpContext ctx) =>
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-workstation/main/install.ps1");
+        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-user.ps1");
     }
 });
 
@@ -125,7 +127,7 @@ app.MapGet("/install-admin.ps1", async (HttpContext ctx) =>
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-workstation/main/install-admin.ps1");
+        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-admin.ps1");
     }
 });
 
@@ -139,7 +141,7 @@ app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
     }
     else
     {
-        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-workstation/main/install-server.ps1");
+        ctx.Response.Redirect("https://raw.githubusercontent.com/kunal-dev-stack/svll-it-workstation/main/install-server.ps1");
     }
 });
 
