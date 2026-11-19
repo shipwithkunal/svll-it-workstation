@@ -207,6 +207,31 @@ flowchart LR
 - **Hikvision NVRs**: `rtsp://<user>:<pass>@<ip>:554/Streaming/Channels/<channel>01` (Main Stream) or `<channel>02` (Sub Stream)
 - **CP Plus NVRs**: `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=<channel>&subtype=0` (Main) or `1` (Sub)
 
+### Live Video Wall Zoom Controls (Bidirectional Zoom In & Zoom Out)
+- **Double-Click Feed / Header**:
+  - If digitally zoomed (> 1.0x), double-clicking immediately resets digital zoom back to 1.0x Fit.
+  - If at 1.0x Fit, double-clicking toggles between 1x1 Focus view and multi-grid (2x2 Quad, 3x3 Multi, 4x4 Wall).
+- **Right-Click**: Quick-resets digital magnification back to 1.0x, or returns from 1x1 Focus back to Multi-Grid.
+- **Mouse Wheel**:
+  - Scroll Up: Smooth digital zoom magnification (up to 8.0x) centered on cursor position.
+  - Scroll Down: Steps zoom down to 1.0x Fit; when reaching 1.0x while in 1x1 Focus mode, scrolling down automatically restores Multi-Grid view.
+- **Top Toolbar `[◀ Back to Multi-Grid]`**: Persistent, unobscured button displayed in Row 0 (both standard window and fullscreen mode) outside the Win32 HWND video airspace.
+- **Cell Footer Buttons**:
+  - `[🔄 Fit / Out]`: Resets digital zoom if magnified, or exits 1x1 Focus view.
+  - `[⛶ Focus / ◀ Multi-Grid]`: Context-aware button toggling between 1x1 maximized single camera and the previous grid layout.
+
+### Playback Studio 1-Minute Evidence Clip Extraction
+- **1-Click Capture Button (`[🎬 Capture 1-Min Clip]`)**: Located directly on the 24-hour playback transport bar next to *Snap Evidence Frame*.
+- **Exact Timestamp Extraction**: Captures starting from the exact current scrubber position on the 24-hour timeline (`startTime` to `startTime + 60s`).
+- **Flexible Duration Selector**: Offers 30 Seconds, 1 Minute (Standard), 2 Minutes, and 5 Minutes evidence extraction chips.
+- **Dedicated Capture Studio Dialog**:
+  - Shows real-time progress bar (0% to 100%) and elapsed timer (`00:15 / 01:00`).
+  - Native lossless RTSP stream capture via LibVLC headless pipeline to MP4 (`.mp4`).
+  - `[⏹ Stop & Save Now]`: Allows early stop and save if an incident ends sooner.
+  - `[▶ Play Clip]`: 1-click launch in default media player for immediate review.
+  - `[📂 Open Folder]`: Opens Windows File Explorer highlighting the saved clip file.
+  - **Save Path**: `%USERPROFILE%\Videos\SVLL_CCTV_Clips\SVLL_Clip_{DeviceName}_Ch{Channel}_{Timestamp}_{Duration}s.mp4`.
+
 ---
 
 ## 7. Zero-Touch Unattended Remote Access System
