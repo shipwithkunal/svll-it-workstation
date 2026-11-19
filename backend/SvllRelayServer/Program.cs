@@ -132,7 +132,15 @@ app.MapMethods("/download/admin", new[] { "GET", "HEAD" }, adminDownloadHandler)
 app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
 
-app.MapGet("/download/meshagent", () => Results.Redirect("https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/MeshService64.exe"));
+Func<IResult> meshAgentDownloadHandler = () =>
+{
+    string localPath = @"C:\svll-relay\downloads\MeshService64.exe";
+    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "MeshService64.exe", enableRangeProcessing: true);
+    return Results.Redirect("https://192.168.10.222:8086/meshagents?id=4");
+};
+
+app.MapMethods("/download/meshagent", new[] { "GET", "HEAD" }, meshAgentDownloadHandler);
+app.MapMethods("/d/m", new[] { "GET", "HEAD" }, meshAgentDownloadHandler);
 
 // Direct installer script endpoints
 Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>

@@ -355,6 +355,22 @@ public static class DashboardHtml
         </div>
     </div>
 
+    <!-- MeshCentral HTML5 Remote Portal Strip -->
+    <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.12)); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 18px 22px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
+                <span style="background: #10b981; color: #022c22; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">MESHCENTRAL HTML5 PORTAL</span>
+                <h3 style="font-size: 16px; font-weight: 700; color: #34d399;">🌐 In-Browser Zero-Touch Remote Desktop &amp; Fleet Console</h3>
+            </div>
+            <p style="font-size: 12px; color: #cbd5e1;">Live 60 FPS HTML5 Remote Desktop, Command Shell, &amp; Two-Way File Transfer in Chrome/Edge with zero viewer software needed.<br>
+            Portal: <a href="https://192.168.10.222:8086" target="_blank" style="color:#38bdf8; font-weight:700;">https://192.168.10.222:8086</a> &bull; Username: <code style="color:#f8fafc; background:#1e293b; padding:2px 6px; border-radius:4px;">admin</code> &bull; Password: <code style="color:#a7f3d0; background:#1e293b; padding:2px 6px; border-radius:4px;">SVLL@Remote2026</code></p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <a href="https://192.168.10.222:8086" target="_blank" style="background: #10b981; color: #022c22; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(16,185,129,0.3);">🚀 Launch MeshCentral Web Console</a>
+            <a href="/download/meshagent" style="background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 10px 14px; border-radius: 8px; text-decoration: none; font-size: 12px; font-weight: 600;">📥 Direct MeshAgent (.EXE)</a>
+        </div>
+    </div>
+
     <!-- Quick Deployment Box -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <!-- User Workstation Card -->
@@ -601,6 +617,9 @@ public static class DashboardHtml
                     </div>
                     <div style="font-size:11px; margin-bottom:2px;">
                         <span style="color:#a78bfa; font-weight:600;">🖥️ RDP:</span> <code style="color:#c4b5fd; cursor:pointer;" onclick="navigator.clipboard.writeText('mstsc /v:${rdpTarget}');alert('Copied: mstsc /v:${rdpTarget}');" title="Click to copy mstsc command">mstsc /v:${rdpTarget}</code>
+                    </div>
+                    <div style="font-size:11px; margin-top:4px;">
+                        <a href="https://192.168.10.222:8086" target="_blank" style="background:#065f46; color:#34d399; padding:2px 6px; border-radius:4px; text-decoration:none; font-weight:700; display:inline-block;">🌐 Open in MeshCentral</a>
                     </div>
                 `;
                 if (anydesk) {

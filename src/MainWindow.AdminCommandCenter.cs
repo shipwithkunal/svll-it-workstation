@@ -560,12 +560,11 @@ public partial class MainWindow
             Foreground = TextDark,
             VerticalContentAlignment = VerticalAlignment.Center
         };
+        _trModeCombo.Items.Add("🌐 MeshCentral HTML5 Remote Portal (Browser)");
         _trModeCombo.Items.Add("⚡ AegisMesh Remote Desktop (Direct 60 FPS)");
-        _trModeCombo.Items.Add("🌐 AegisMesh Cloudflare Gateway (Cross-WAN)");
-        _trModeCombo.Items.Add("🛰️ AegisMesh Web Management Console");
-        _trModeCombo.Items.Add("🪟 Windows RDP (MSTSC)");
+        _trModeCombo.Items.Add("🪟 Windows RDP (MSTSC Port 3389)");
         _trModeCombo.Items.Add("🔴 AnyDesk Fallback");
-        _trModeCombo.SelectedIndex = 0; // Default to AegisMesh Desktop
+        _trModeCombo.SelectedIndex = 0; // Default to MeshCentral Portal
         modeStack.Children.Add(_trModeCombo);
         Grid.SetColumn(modeStack, 0);
         row2.Children.Add(modeStack);
@@ -657,31 +656,59 @@ public partial class MainWindow
 
         leftControls.Children.Add(row2);
 
-        // 3. Dual Primary Action Buttons: AegisMesh 60 FPS & Windows Native Unattended RDP
+        // 3. Primary Action Buttons: MeshCentral HTML5, AegisMesh 60 FPS, & Windows Unattended RDP
         var actionBtnGrid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
-        actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
+        actionBtnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) });
 
-        var btnTakeRemote = new Button
+        var btnMeshCentral = new Button
         {
-            Content = "⚡ 60 FPS INBUILT REMOTE",
-            FontSize = 13.5,
+            Content = "🌐 MESHCENTRAL HTML5",
+            FontSize = 12.5,
             FontWeight = FontWeights.ExtraBold,
             Height = 42,
             Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)), // Emerald-500
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, 8, 0)
+            Margin = new Thickness(0, 0, 6, 0)
         };
-        btnTakeRemote.Click += (s, e) => LaunchTakeRemoteAction();
-        Grid.SetColumn(btnTakeRemote, 0);
+        btnMeshCentral.Click += (s, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
+        };
+        Grid.SetColumn(btnMeshCentral, 0);
+        actionBtnGrid.Children.Add(btnMeshCentral);
+
+        var btnTakeRemote = new Button
+        {
+            Content = "⚡ 60 FPS INBUILT",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Height = 42,
+            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)), // Slate-800
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 6, 0)
+        };
+        btnTakeRemote.Click += (s, e) =>
+        {
+            string cleanTarget = (GetCurrentTargetIpOrHost() ?? "").Replace(" ", "");
+            string host = _selectedFleetDevice?.Hostname ?? cleanTarget;
+            string ip = _selectedFleetDevice?.IpAddress ?? cleanTarget;
+            string user = _selectedFleetDevice?.LoggedInUser ?? "User";
+            try { var rd = new MeshRemoteDesktopWindow(host, ip, user); rd.Owner = this; rd.Show(); } catch { }
+        };
+        Grid.SetColumn(btnTakeRemote, 1);
         actionBtnGrid.Children.Add(btnTakeRemote);
 
         var btnUnattendedRdp = new Button
         {
-            Content = "🚀 UNATTENDED RDP",
-            FontSize = 13,
+            Content = "🚀 RDP (3389)",
+            FontSize = 12,
             FontWeight = FontWeights.Bold,
             Height = 42,
             Background = new SolidColorBrush(Color.FromRgb(37, 99, 235)), // Blue-600
@@ -699,7 +726,7 @@ public partial class MainWindow
             }
             FleetRegistryService.LaunchRdp(target);
         };
-        Grid.SetColumn(btnUnattendedRdp, 1);
+        Grid.SetColumn(btnUnattendedRdp, 2);
         actionBtnGrid.Children.Add(btnUnattendedRdp);
 
         leftControls.Children.Add(actionBtnGrid);
@@ -793,7 +820,18 @@ public partial class MainWindow
 
         switch (modeIndex)
         {
-            case 0: // Inbuilt AegisMesh Remote Desktop (Direct 60 FPS)
+            case 0: // MeshCentral HTML5 Remote Portal (Browser)
+                try
+                {
+                    Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Could not open MeshCentral: {ex.Message}", "MeshCentral", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                break;
+
+            case 1: // Inbuilt AegisMesh Remote Desktop (Direct 60 FPS)
                 string host = _selectedFleetDevice?.Hostname ?? cleanTarget;
                 string ip = _selectedFleetDevice?.IpAddress ?? cleanTarget;
                 string user = _selectedFleetDevice?.LoggedInUser ?? "User";
@@ -809,30 +847,12 @@ public partial class MainWindow
                 }
                 break;
 
-            case 1: // AegisMesh Cloudflare Gateway (Cross-WAN)
-                string rTarget = _selectedFleetDevice?.RemoteId ?? cleanTarget;
-                UltraRemoteService.LaunchRemoteConnection(rTarget, password, _selectedFleetDevice?.IpAddress);
-                break;
-
-            case 2: // AegisMesh Web Management Console
-                string consoleUrl = AdminAuthService.Instance.GetRelayServerUrl();
-                if (string.IsNullOrEmpty(consoleUrl)) consoleUrl = BuildConstants.DefaultRelayUrl;
-                try
-                {
-                    Process.Start(new ProcessStartInfo { FileName = consoleUrl, UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"Could not open Web Console: {ex.Message}", "Web Console", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-                break;
-
-            case 3: // Windows RDP
+            case 2: // Windows RDP
                 string rdpTarget = _selectedFleetDevice?.IpAddress ?? target;
                 FleetRegistryService.LaunchRdp(rdpTarget);
                 break;
 
-            case 4: // AnyDesk Fallback
+            case 3: // AnyDesk Fallback
                 string adId = _selectedFleetDevice?.AnyDeskId ?? target;
                 FleetRegistryService.LaunchAnyDesk(adId, true);
                 break;

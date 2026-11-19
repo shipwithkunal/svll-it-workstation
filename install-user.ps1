@@ -129,8 +129,31 @@ if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
 }
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
-# 6. Configure Unattended System Remote Access (RDP 3389 + AegisMesh 5055)
-Write-Host "`n[3/3] Configuring Inbuilt Unattended System Remote Access..." -ForegroundColor Cyan
+# 6. Configure Unattended System Remote Access (MeshCentral HTML5 Agent + RDP 3389)
+Write-Host "`n[3/3] Deploying MeshCentral Unattended Remote Access Agent..." -ForegroundColor Cyan
+
+$meshCandidates = @(
+    "$ServerUrl/download/meshagent",
+    "http://192.168.10.222:5000/download/meshagent",
+    "https://192.168.10.222:8086/meshagents?id=4&meshid=nYHR2zzlTvHM1K36qkQtihANtj8DP91W@EZlXfS`$CFJbeEAm0WOkXwwq`$73`$mid3"
+)
+$meshTemp = Join-Path $env:TEMP "MeshService64.exe"
+Remove-Item $meshTemp -Force -ErrorAction SilentlyContinue
+
+foreach ($mu in $meshCandidates) {
+    try {
+        Write-Host "    Fetching MeshCentral agent from $mu..." -ForegroundColor Yellow
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile($mu, $meshTemp)
+        if ((Test-Path $meshTemp) -and (Get-Item $meshTemp).Length -gt 1000000) {
+            Write-Host "    Installing MeshAgent background service..." -ForegroundColor Green
+            $mproc = Start-Process -FilePath $meshTemp -ArgumentList "-fullinstall" -PassThru -WindowStyle Hidden
+            $mproc | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+            Write-Host "[+] MeshCentral Unattended Remote Agent successfully registered as 24/7 Windows Service!" -ForegroundColor Green
+            break
+        }
+    } catch { }
+}
 
 try {
     Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0 -Force -ErrorAction SilentlyContinue
