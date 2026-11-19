@@ -63,7 +63,8 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- |
 | **Relay Server & Web Panel** | HTTP | `5000` | `http://192.168.10.222:5000/` | `https://authority-encourage-def-prints.trycloudflare.com/` |
 | **MeshCentral Web Console** | HTTPS / WSS | `8086` | `https://192.168.10.222:8086/` | Port Forwarded / LAN SSL |
-| **AegisMesh Direct Peer Socket**| TCP Raw | `5055` | `tcp://192.168.10.222:5055` | LAN Only |
+| **AegisMesh Direct Peer Socket**| TCP Raw | `5055` | `tcp://192.168.10.222:5055` | LAN Only (Remote Shell, Telemetry & File Explorer) |
+| **Turbo LAN File Share** | TCP Raw | `5056` | `tcp://192.168.10.xxx:5056` | LAN High-Speed Binary File Streaming (512KB chunks) |
 | **Windows Remote Desktop** | RDP / TCP | `3389` | `mstsc /v:192.168.10.xxx` | LAN / Tailscale |
 | **CCTV RTSP Video Streams** | RTSP / TCP | `554` | `rtsp://<camera-ip>:554/...` | Direct Subnet Routing |
 | **NVR Web Dashboards** | HTTP | `80` / `85` | `http://<nvr-ip>:80/` | Branch Subnet |
@@ -333,3 +334,43 @@ Start-Process node -ArgumentList "./node_modules/meshcentral" -WindowStyle Hidde
 - **Admin Installation Directory**: `C:\Program Files\ShreeVasuLogistics\ITWorkstationAdmin`
 - **Mesh Agent Service Directory**: `C:\Program Files\Mesh Agent`
 - **Relay SQLite Database**: `C:\svll-relay\svll_relay.db`
+
+---
+
+## 11. Version 1.2 Enterprise Feature Additions
+
+### 1. CCTV Selective Zoom & 1-Click Zoom Reset
+- **Instant Reset Button**: Live camera feed headers dynamically display a prominent crimson `✕ Reset Zoom (Xx)` button whenever a region is zoom-selected (`Zoom > 1.01x`). Clicking immediately snaps back to full 1.0x frame.
+- **Keyboard Shortcuts**: Hitting `Escape` or `Backspace` instantly resets zoom in both live camera matrix and Playback Studio.
+- **1-Minute Playback Clip Extraction**: In CCTV Playback Studio, clicking **"✂️ Capture 1-Min Clip"** extracts the active 60-second window directly into MP4 format via LibVLC with timestamp overlay.
+
+### 2. AegisMesh Remote File Explorer (Port 5055)
+- **Direct P2P File System Access**: Built on raw TCP port 5055 sockets (`SvllMeshAgentService.cs` & `SvllMeshListener.cs`), providing full remote directory navigation across drives (`C:\`, `D:\`, etc.).
+- **Operations Console**: Download remote files, upload local packages, delete remote files/directories, and create folders without needing RDP or user interruption.
+
+### 3. Turbo LAN High-Speed File Share (Port 5056)
+- **High-Throughput Socket Engine**: Direct raw binary streaming socket on dedicated TCP port 5056 with 512 KB chunk buffers, `Socket.NoDelay = true`, and zero-copy streams.
+- **Full UI Integration in Hub 5**: Automatic peer target discovery (AegisMesh & Fleet Registry), instant folder-to-ZIP compression, real-time MB/s speedometer, ETA calculation, and transfer history audit log.
+
+### 4. 62+ Package WinGet + cURL Resilient Software Library
+- **Dual-Engine Auto-Fallback**: Smart dual-mode attempts `winget install --silent`, and upon failure automatically switches to direct official vendor installer downloads via `curl.exe -fSL --progress-bar`.
+- **10 Core Categories**: Covers Web Browsers, Remote Management, Office & PDF, Compression & Utilities, Media & Graphics, Communication & Teamwork, Hardware Diagnostics, Network Engineering, Development & Scripting, and Security/Malware Analysis.
+
+### 5. Executive Operations Dashboard Modernization
+- **5 High-Visibility KPI Cards**: Fleet Endpoints, AegisMesh Port 5055 status, CCTV Surveillance Channels, Security Health Index, and Turbo Share status.
+- **Dynamic Waveform Theme Adaptation**: Real-time CPU, RAM, and Network vitals waveforms render cleanly on dark slate backgrounds (`#0F172A`) and light themes.
+
+### 6. Deep OS & System Repair Studio (Admin Edition Exclusive)
+- **Comprehensive IT Repair Suite in Hub 7**:
+  - DISM Health Check & Component Store Online Restore (`dism.exe /Online /Cleanup-Image /RestoreHealth`).
+  - System File Integrity Scans (`sfc /scannow`).
+  - Windows Update Cache Nuclear Reset (purges `SoftwareDistribution` and `catroot2`, re-registers BITS & WUAENG).
+  - Network Stack Total Reset (Winsock reset, TCP/IP re-stack, DNS flush, ARP wipe).
+  - Print Spooler Emergency Flush (purges stuck queue files in `%SystemRoot%\System32\spool\PRINTERS`).
+  - Defender Antivirus Force Sync & Quick Scan (`MpCmdRun.exe`).
+  - BSOD Minidump & Crash Analysis (`%SystemRoot%\Minidump`).
+  - SSD / NVMe Force TRIM Optimization (`Optimize-Volume -ReTrim`).
+
+### 7. Modern UI Overhaul & Dark Mode Contrast Fix
+- **Deep Slate Palette**: Polished `#0F172A` background with `#1E293B` cards, `#334155` borders, and high-contrast typography.
+- **Organized Tool Layout**: Logical multi-hub categorization across Operations, CCTV, Playbooks, Automation, and Security.
