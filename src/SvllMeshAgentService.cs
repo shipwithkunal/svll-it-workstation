@@ -573,6 +573,7 @@ public class SvllMeshAgentService
 
     /// <summary>
     /// Installs and provisions 100% unattended remote access on this workstation:
+    /// 0. Installs & starts MeshCentral Agent (MeshService64.exe) Windows Service under SYSTEM
     /// 1. Enables Windows Remote Desktop (RDP) on Port 3389 without denial
     /// 2. Configures Windows Firewall for RDP (3389) and AegisMesh (5055)
     /// 3. Registers elevated background daemon tasks for both Boot and Logon
@@ -585,6 +586,39 @@ public class SvllMeshAgentService
         {
             string exe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
             if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
+
+            // 0. Auto-install and start MeshCentral Agent Windows Service under SYSTEM
+            try
+            {
+                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                string meshExe = Path.Combine(appDir, "tools", "MeshService64.exe");
+                if (!File.Exists(meshExe))
+                {
+                    meshExe = Path.Combine(appDir, "MeshService64.exe");
+                }
+
+                if (File.Exists(meshExe))
+                {
+                    using var pMesh = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = meshExe,
+                        Arguments = "-fullinstall",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                    pMesh?.WaitForExit(6000);
+
+                    using var pStartMesh = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "net.exe",
+                        Arguments = "start \"Mesh Agent\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                    pStartMesh?.WaitForExit(3000);
+                }
+            }
+            catch { }
 
             // 1. Enable Windows Remote Desktop (RDP) in Registry
             try

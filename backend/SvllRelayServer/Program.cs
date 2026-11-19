@@ -105,20 +105,55 @@ app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest re
     return ok ? Results.Ok(new { updated = true }) : Results.NotFound();
 });
 
+// Device management endpoints for Web Panel & Admin Hub
+app.MapPost("/panel/api/device/edit", (DatabaseService db, DeviceEditRequest req) =>
+{
+    if (string.IsNullOrEmpty(req.Hostname)) return Results.BadRequest("Missing hostname");
+    bool ok = db.UpdateDeviceDetails(req.Hostname, req.BranchLocation, req.LoggedInUser, req.RemotePassword, req.Notes);
+    return ok ? Results.Ok(new { updated = true }) : Results.NotFound();
+});
+
+app.MapPost("/panel/api/device/delete", (DatabaseService db, DeviceDeleteRequest req) =>
+{
+    if (string.IsNullOrEmpty(req.Hostname)) return Results.BadRequest("Missing hostname");
+    db.DeleteDevice(req.Hostname);
+    return Results.Ok(new { deleted = true });
+});
+
 // Download endpoints (Direct from local downloads directory)
 Func<IResult> userDownloadHandler = () =>
 {
-    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe";
-    if (!File.Exists(localPath)) localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-User-v1.1-Setup.exe", enableRangeProcessing: true);
+    string[] candidatePaths = new[]
+    {
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.2-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.2-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-Setup.exe"
+    };
+    foreach (var path in candidatePaths)
+    {
+        if (File.Exists(path))
+            return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
+    }
     return Results.NotFound();
 };
 
 Func<IResult> adminDownloadHandler = () =>
 {
-    string localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe";
-    if (!File.Exists(localPath)) localPath = @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "SVLL-IT-Workstation-Admin-v1.1-Setup.exe", enableRangeProcessing: true);
+    string[] candidatePaths = new[]
+    {
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-Setup.exe"
+    };
+    foreach (var path in candidatePaths)
+    {
+        if (File.Exists(path))
+            return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
+    }
     return Results.NotFound();
 };
 
@@ -539,6 +574,27 @@ public class DatabaseService
         cmd.ExecuteNonQuery();
     }
 
+    public bool UpdateDeviceDetails(string hostname, string? branch, string? user, string? password, string? notes)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE Devices SET
+                BranchLocation = CASE WHEN $Branch != '' THEN $Branch ELSE BranchLocation END,
+                LoggedInUser = CASE WHEN $User != '' THEN $User ELSE LoggedInUser END,
+                RemotePassword = CASE WHEN $Password != '' THEN $Password ELSE RemotePassword END,
+                SupportRequestMessage = CASE WHEN $Notes != '' THEN $Notes ELSE SupportRequestMessage END
+            WHERE Hostname = $Hostname;
+            """;
+        cmd.Parameters.AddWithValue("$Hostname", hostname);
+        cmd.Parameters.AddWithValue("$Branch", branch ?? "");
+        cmd.Parameters.AddWithValue("$User", user ?? "");
+        cmd.Parameters.AddWithValue("$Password", password ?? "");
+        cmd.Parameters.AddWithValue("$Notes", notes ?? "");
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
     public string InsertTicket(TicketRecord t)
     {
         string cloudId = "CLT-" + DateTime.UtcNow.ToString("yyMMdd-HHmmss-fff") + "-" + t.Hostname[..Math.Min(4, t.Hostname.Length)];
@@ -731,5 +787,19 @@ public class PanelReplyRequest
     public string CloudTicketId { get; set; } = "";
     public string AdminReply { get; set; } = "";
     public string Status { get; set; } = "Resolved";
+}
+
+public class DeviceEditRequest
+{
+    public string Hostname { get; set; } = "";
+    public string? BranchLocation { get; set; }
+    public string? LoggedInUser { get; set; }
+    public string? RemotePassword { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class DeviceDeleteRequest
+{
+    public string Hostname { get; set; } = "";
 }
 

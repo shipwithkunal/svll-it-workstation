@@ -181,25 +181,25 @@ function Publish-GitHubRelease {
     Write-Host "Release '$Tag' ready at: $($release.html_url)" -ForegroundColor Green
 }
 
-# -- 1. Publish Workstation v1.1 Release (Client & Admin) ---------------------------
+# -- 1. Publish Workstation v1.2 Release (Client & Admin) ---------------------------
 if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
     $clientAssets = @(
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.1-Setup.exe"
-            Name = "SVLL-IT-Workstation-User-v1.1-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.2-Setup.exe"
+            Name = "SVLL-IT-Workstation-User-v1.2-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.1-Setup.exe"
-            Name = "SVLL-IT-Workstation-Admin-v1.1-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
+            Name = "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-v1.1-Setup.exe"
-            Name = "SVLL-IT-Workstation-v1.1-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-v1.2-Setup.exe"
+            Name = "SVLL-IT-Workstation-v1.2-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
-                @{
+        @{
             Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-Setup.exe"
             Name = "SVLL-IT-Workstation-User-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
@@ -210,13 +210,8 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            # Path = Join-Path $publishAdminDir "SVLL-IT-Workstation-Admin.exe"
-            Name = "SVLL-IT-Workstation-Admin.exe"
-            Type = "application/vnd.microsoft.portable-executable"
-        },
-        @{
-            # Path = Join-Path $publishUserDir "SVLL-IT-Workstation-User.exe"
-            Name = "SVLL-IT-Workstation-User.exe"
+            Path = "C:\svll-relay\downloads\MeshService64.exe"
+            Name = "MeshService64.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
@@ -227,9 +222,9 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
     )
 
     Publish-GitHubRelease `
-        -Tag "v1.1" `
-        -ReleaseName "SVLL IT Support Workstation v1.1 (Dual Editions & CCTV Suite)" `
-        -NotesPath (Join-Path $releaseDir "RELEASE_NOTES_v1.1.md") `
+        -Tag "v1.2" `
+        -ReleaseName "SVLL IT Support Workstation v1.2 (MeshCentral & Fleet Control Suite)" `
+        -NotesPath (Join-Path $releaseDir "RELEASE_NOTES_v1.2.md") `
         -Assets $clientAssets
 }
 

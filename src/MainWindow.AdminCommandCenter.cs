@@ -1565,6 +1565,76 @@ public partial class MainWindow
         };
         actionRow.Children.Add(btnSelect);
 
+        // 🌐 MeshCentral HTML5 Console
+        var btnMesh = new Button
+        {
+            Content = "🌐",
+            ToolTip = "Launch MeshCentral HTML5 Desktop / Console",
+            FontSize = 11,
+            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
+            Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 0, 4, 0),
+            Cursor = Cursors.Hand
+        };
+        btnMesh.Click += (s, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
+        };
+        actionRow.Children.Add(btnMesh);
+
+        // 📁 Fleet Files
+        var btnFiles = new Button
+        {
+            Content = "📁",
+            ToolTip = "MeshCentral 2-Way File Explorer",
+            FontSize = 11,
+            Background = new SolidColorBrush(Color.FromRgb(236, 254, 255)),
+            Foreground = new SolidColorBrush(Color.FromRgb(14, 116, 144)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(165, 243, 252)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 0, 4, 0),
+            Cursor = Cursors.Hand
+        };
+        btnFiles.Click += (s, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
+        };
+        actionRow.Children.Add(btnFiles);
+
+        // 💻 Remote Interactive Terminal
+        var btnShell = new Button
+        {
+            Content = "💻",
+            ToolTip = "Remote Interactive Shell / Terminal",
+            FontSize = 11,
+            Background = new SolidColorBrush(Color.FromRgb(245, 243, 255)),
+            Foreground = new SolidColorBrush(Color.FromRgb(109, 40, 217)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(221, 214, 254)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 0, 4, 0),
+            Cursor = Cursors.Hand
+        };
+        btnShell.Click += (s, e) =>
+        {
+            try
+            {
+                string host = !string.IsNullOrEmpty(dev.Hostname) ? dev.Hostname : dev.IpAddress;
+                var termWin = new MeshRemoteTerminalDialog(host);
+                termWin.Owner = this;
+                termWin.Show();
+            }
+            catch
+            {
+                try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
+            }
+        };
+        actionRow.Children.Add(btnShell);
+
         // 💬 Message User
         var btnMsg = new Button
         {
@@ -1625,6 +1695,20 @@ public partial class MainWindow
                 if (res == MessageBoxResult.Yes)
                 {
                     FleetRegistryService.Instance.RemoveDevice(dev.Hostname);
+                    Task.Run(async () =>
+                    {
+                        try
+                        {
+                            using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+                            string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
+                            if (string.IsNullOrEmpty(relayUrl)) relayUrl = "http://192.168.10.222:5000";
+                            var content = new System.Net.Http.StringContent(
+                                System.Text.Json.JsonSerializer.Serialize(new { hostname = dev.Hostname }),
+                                System.Text.Encoding.UTF8, "application/json");
+                            await client.PostAsync($"{relayUrl.TrimEnd('/')}/panel/api/device/delete", content);
+                        }
+                        catch { }
+                    });
                     if (_selectedFleetDevice?.Hostname == dev.Hostname) _selectedFleetDevice = null;
                     Hub7RenderDeviceCards();
                     Hub7UpdateCounters();
