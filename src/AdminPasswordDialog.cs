@@ -139,16 +139,6 @@ public class AdminPasswordDialog : Window
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var defaultHint = new TextBlock
-        {
-            Text = "Default: SVLL@Admin2026",
-            FontSize = 10,
-            Foreground = TextSubtle,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(defaultHint, 0);
-        btnGrid.Children.Add(defaultHint);
-
         var btnCancel = new Button
         {
             Content = "Cancel",

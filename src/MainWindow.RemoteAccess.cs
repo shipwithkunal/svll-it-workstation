@@ -1668,16 +1668,6 @@ public partial class MainWindow
 
         sp.Children.Add(btnUnlock);
 
-        var hintText = new TextBlock
-        {
-            Text = "Default master password: SVLL@Admin2026",
-            FontSize = 9.5,
-            Foreground = TextSubtle,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 10, 0, 0)
-        };
-        sp.Children.Add(hintText);
-
         centerCard.Child = sp;
         outerBorder.Child = centerCard;
         return outerBorder;

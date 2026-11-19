@@ -173,33 +173,8 @@ public partial class MainWindow
         InitializeLibVlcEngine();
 
         var rootGrid = new Grid();
-
-        void ShowContent()
-        {
-            rootGrid.Children.Clear();
-            rootGrid.Children.Add(BuildCctvMainContainer());
-            StartCctvMonitoring();
-        }
-
-        if (!AdminAuthService.Instance.IsAdminMode)
-        {
-            rootGrid.Children.Add(BuildAdminLockScreen("CCTV & NVR Surveillance Center", ShowContent));
-        }
-        else
-        {
-            ShowContent();
-        }
-
-        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
-        {
-            if (!isAdmin)
-            {
-                if (_isCctvFullscreen) ToggleCctvFullscreen(false);
-                StopCctvMonitoring();
-                rootGrid.Children.Clear();
-                rootGrid.Children.Add(BuildAdminLockScreen("CCTV & NVR Surveillance Center", ShowContent));
-            }
-        });
+        rootGrid.Children.Add(BuildCctvMainContainer());
+        StartCctvMonitoring();
 
         // Key hook for Esc / F11 fullscreen toggle
         this.KeyDown += OnCctvWindowKeyDown;
