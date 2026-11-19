@@ -43,7 +43,6 @@ public partial class MainWindow
     private int _previousMultiGridSize = 4; // Used to restore multi-grid from 1x1 zoom
     private int _cctvSelectedSlot = 0;
     private bool _cctvUseSmoothStreaming = true; // True = RTSP 30 FPS, False = Snapshot polling
-    private int _cctvRefreshIntervalSec = 1;
     private bool _cctvIsMonitoring = false;
     private DispatcherTimer? _cctvRefreshTimer;
 
@@ -92,6 +91,7 @@ public partial class MainWindow
 
     // Cell UI Elements cache
     private readonly Dictionary<int, (Border CellBorder, Grid FeedHost, Image VideoImg, VideoView? VlcView, TextBlock OsdTitle, TextBlock OsdStats, TextBlock OsdTime, Border StandbyOverlay, TextBlock StandbyMessage)> _cellUiCache = new();
+    private readonly Dictionary<int, Button> _cellResetZoomBtns = new();
 
     // CCTV Sidebar Search & Favorites State
     private bool _cctvShowOnlyFavorites = false;
@@ -137,6 +137,7 @@ public partial class MainWindow
     private double _playbackPanX = 0.0;
     private double _playbackPanY = 0.0;
     private TextBlock? _lblPlaybackZoomDisplay;
+    private Button? _btnPbZoomReset;
     private Grid? _playbackVideoHost;
 
     // ─── Playback Studio State ───────────────────────────────────────────────
@@ -211,15 +212,33 @@ public partial class MainWindow
 
     private void OnCctvWindowKeyDown(object sender, KeyEventArgs e)
     {
-        if (_isPlaybackFullscreen && (e.Key == Key.Escape || e.Key == Key.F11))
+        if (e.Key == Key.Escape || e.Key == Key.Back)
         {
-            TogglePlaybackFullscreen(false);
-            e.Handled = true;
-        }
-        else if (_isCctvFullscreen && (e.Key == Key.Escape || e.Key == Key.F11))
-        {
-            ToggleCctvFullscreen(false);
-            e.Handled = true;
+            if (_isPlaybackFullscreen)
+            {
+                TogglePlaybackFullscreen(false);
+                e.Handled = true;
+                return;
+            }
+            if (_isCctvFullscreen)
+            {
+                ToggleCctvFullscreen(false);
+                e.Handled = true;
+                return;
+            }
+            if (_cctvCurrentMode == "PLAYBACK" && _playbackZoomLevel > 1.01f)
+            {
+                ResetPlaybackZoom();
+                e.Handled = true;
+                return;
+            }
+            var slotState = GetSlotZoomState(_cctvSelectedSlot);
+            if (slotState.Zoom > 1.01f)
+            {
+                ResetSlotZoom(_cctvSelectedSlot);
+                e.Handled = true;
+                return;
+            }
         }
         else if (e.Key == Key.F11 && _cctvCurrentMode == "LIVE")
         {
@@ -1942,6 +1961,19 @@ public partial class MainWindow
             cell.OsdTitle.Text = $"SLOT {slotIndex + 1}: {assigned.Device.Name} (Ch {assigned.Channel}){zoomBadge}";
         }
 
+        if (_cellResetZoomBtns.TryGetValue(slotIndex, out var btnResetZoom))
+        {
+            if (state.Zoom > 1.01f)
+            {
+                btnResetZoom.Content = $"✕ Reset Zoom ({state.Zoom:0.0}x)";
+                btnResetZoom.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                btnResetZoom.Visibility = Visibility.Collapsed;
+            }
+        }
+
         if (slotIndex == _cctvSelectedSlot)
         {
             UpdateZoomUiControls(state.Zoom);
@@ -2248,6 +2280,21 @@ public partial class MainWindow
         if (_lblPlaybackZoomDisplay != null)
         {
             _lblPlaybackZoomDisplay.Text = (zoomLevel <= 1.01f) ? "1.0x" : $"{zoomLevel:0.0}x";
+        }
+        if (_btnPbZoomReset != null)
+        {
+            if (zoomLevel > 1.01f)
+            {
+                _btnPbZoomReset.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
+                _btnPbZoomReset.Foreground = Brushes.White;
+                _btnPbZoomReset.Content = $"✕ Reset Fit ({zoomLevel:0.0}x)";
+            }
+            else
+            {
+                _btnPbZoomReset.Background = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
+                _btnPbZoomReset.Foreground = Brushes.White;
+                _btnPbZoomReset.Content = "🔄 Fit";
+            }
         }
     }
 
@@ -2713,6 +2760,7 @@ public partial class MainWindow
         _cctvMainGridContainer.RowDefinitions.Clear();
         _cctvMainGridContainer.ColumnDefinitions.Clear();
         _cellUiCache.Clear();
+        _cellResetZoomBtns.Clear();
 
         int rows = 1, cols = 1;
         switch (_cctvGridSize)
@@ -2784,6 +2832,7 @@ public partial class MainWindow
         var headGrid = new Grid();
         headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var lblTitle = new TextBlock
         {
@@ -2806,6 +2855,30 @@ public partial class MainWindow
         };
         Grid.SetColumn(lblStats, 1);
         headGrid.Children.Add(lblStats);
+
+        var btnCellResetZoom = new Button
+        {
+            Content = "✕ Reset Zoom",
+            Height = 20,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(7, 0, 7, 0),
+            Margin = new Thickness(8, 0, 0, 0),
+            Background = new SolidColorBrush(Color.FromRgb(220, 38, 38)), // High visibility crimson
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Visibility = Visibility.Collapsed,
+            ToolTip = "Click to restore camera feed to 1.0x Fit (Esc or Backspace also works)"
+        };
+        btnCellResetZoom.Click += (s, e) =>
+        {
+            ResetSlotZoom(slotIndex);
+            e.Handled = true;
+        };
+        Grid.SetColumn(btnCellResetZoom, 2);
+        headGrid.Children.Add(btnCellResetZoom);
+        _cellResetZoomBtns[slotIndex] = btnCellResetZoom;
 
         headerBar.Child = headGrid;
         headerBar.Cursor = Cursors.Hand;
@@ -4037,13 +4110,13 @@ public partial class MainWindow
         var btnPbBoxZoom = CreateSmallHeaderButton("📐 Zoom Box", "Selective Box Zoom: Draw rectangle over footage to zoom into specific incident area", StartPlaybackSelectiveZoom);
         btnPbBoxZoom.Background = new SolidColorBrush(Color.FromRgb(30, 58, 138));
         btnPbBoxZoom.Foreground = Brushes.White;
-        var btnPbZoomReset = CreateSmallHeaderButton("🔄 Fit", "Reset Zoom to Fit", ResetPlaybackZoom);
+        _btnPbZoomReset = CreateSmallHeaderButton("🔄 Fit", "Reset Zoom to Fit", ResetPlaybackZoom);
 
         osdSwitchStack.Children.Add(btnPbZoomOut);
         osdSwitchStack.Children.Add(_lblPlaybackZoomDisplay);
         osdSwitchStack.Children.Add(btnPbZoomIn);
         osdSwitchStack.Children.Add(btnPbBoxZoom);
-        osdSwitchStack.Children.Add(btnPbZoomReset);
+        osdSwitchStack.Children.Add(_btnPbZoomReset);
 
         // Fullscreen Toggle in OSD Header
         var fsSep = new Border { Width = 1, Height = 16, Background = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(6, 0, 6, 0) };

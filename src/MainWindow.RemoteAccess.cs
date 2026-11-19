@@ -963,7 +963,12 @@ public partial class MainWindow
         {
             string target = txtDirectTarget.Text.Trim();
             if (string.IsNullOrEmpty(target)) { MessageBox.Show("Please enter an IP address or hostname.", "Target Missing", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+#if BUILD_ADMIN
+            try { new MeshFileManagerDialog(target, target) { Owner = this }.Show(); }
+            catch { FleetRegistryService.LaunchFileExplorer(target); }
+#else
             FleetRegistryService.LaunchFileExplorer(target);
+#endif
         };
         fastInputRow.Children.Add(btnFastShare);
 
@@ -1479,8 +1484,21 @@ public partial class MainWindow
         };
         btnShare.Click += (s, e) =>
         {
+#if BUILD_ADMIN
+            try
+            {
+                new MeshFileManagerDialog(dev.Hostname, dev.IpAddress) { Owner = this }.Show();
+                Log($"[REMOTE ACCESS] Admin opened Remote File Manager for {dev.Hostname} ({dev.IpAddress}).");
+            }
+            catch
+            {
+                FleetRegistryService.LaunchFileExplorer(dev.IpAddress);
+                Log($"[REMOTE ACCESS] Admin opened C$ share for {dev.Hostname} ({dev.IpAddress}).");
+            }
+#else
             FleetRegistryService.LaunchFileExplorer(dev.IpAddress);
             Log($"[REMOTE ACCESS] Admin opened C$ share for {dev.Hostname} ({dev.IpAddress}).");
+#endif
         };
         col2.Children.Add(btnShare);
 

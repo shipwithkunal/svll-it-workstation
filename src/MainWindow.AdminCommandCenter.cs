@@ -1585,11 +1585,11 @@ public partial class MainWindow
         };
         actionRow.Children.Add(btnMesh);
 
-        // 📁 Fleet Files
+        // 📁 Fleet Files (Native AegisMesh Remote File Manager)
         var btnFiles = new Button
         {
             Content = "📁",
-            ToolTip = "MeshCentral 2-Way File Explorer",
+            ToolTip = "Inbuilt Remote File Manager (Browse folders, download & upload files)",
             FontSize = 11,
             Background = new SolidColorBrush(Color.FromRgb(236, 254, 255)),
             Foreground = new SolidColorBrush(Color.FromRgb(14, 116, 144)),
@@ -1601,7 +1601,15 @@ public partial class MainWindow
         };
         btnFiles.Click += (s, e) =>
         {
-            try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
+            try
+            {
+                var dlg = new MeshFileManagerDialog(dev.Hostname, dev.IpAddress) { Owner = this };
+                dlg.Show();
+            }
+            catch
+            {
+                FleetRegistryService.LaunchFileExplorer(dev.IpAddress);
+            }
         };
         actionRow.Children.Add(btnFiles);
 

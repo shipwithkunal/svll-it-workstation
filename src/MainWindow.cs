@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
-    public const string CurrentVersion = "1.1";
+    public const string CurrentVersion = "1.2";
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Cyber-NOC Theme Defaults
     public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(37, 99, 235));
@@ -226,6 +226,7 @@ public partial class MainWindow : Window
             SubTools = new()
             {
                 ("ProvisioningWizard", "New PC Setup Wizard", "🚀"),
+                ("FastFileShare", "Turbo LAN File Share", "⚡"),
                 ("Library", "IT Command Playbook", "📖"),
                 ("UsbDepot", "USB Depot & Driver Finder", "🔌"),
                 ("WinGetSoftware", "WinGet Software", "📦"),
@@ -288,7 +289,8 @@ public partial class MainWindow : Window
             Glyph = "\uEC09",
             SubTools = new()
             {
-                ("AdminCommandCenter", "Fleet & Remote Control", "👑")
+                ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
+                ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺")
             }
         }
 #endif
@@ -1607,6 +1609,10 @@ public partial class MainWindow : Window
             _devCardContainer.Content = BuildDeveloperAttributionCard();
         }
 
+        if (_cpuCanvas != null) _cpuCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+        if (_ramCanvas != null) _ramCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+        if (_netCanvas != null) _netCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+
         _hubViews.Clear();
         _viewCache.Clear();
 
@@ -1651,6 +1657,7 @@ public partial class MainWindow : Window
             "ConfigManager" => BuildConfigManagerView(),
             "About" => BuildAboutView(),
             "ProvisioningWizard" => BuildProvisioningWizardView(),
+            "FastFileShare" => BuildFastFileShareView(),
             "StorageSmart" => BuildStorageSmartView(),
             "SecurityDlp" => BuildUsbDlpGuardianView(),
             "SocketInspector" => BuildSocketInspectorView(),
@@ -1665,6 +1672,7 @@ public partial class MainWindow : Window
             "FleetAdminConsole" => BuildAdminCommandCenterView(), // legacy redirect
             "AdminCommandCenter" => BuildAdminCommandCenterView(),
             "AdminTickets" => BuildTicketAdminDeskView(),
+            "AdminSystemRepairs" => BuildAdminSystemRepairsView(),
 #endif
             "ProcessShield" => BuildProcessShieldView(),
             "SecurityHardening" => BuildSecurityHardeningView(),

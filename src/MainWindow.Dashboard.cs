@@ -272,13 +272,47 @@ public partial class MainWindow
         quickDeployBanner.Child = deployGrid;
         root.Children.Add(quickDeployBanner);
 
+        // ------------------ 1.8 Executive Operational KPI Matrix ------------------
+        var kpiGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Fleet Status
+        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // AegisMesh
+        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // CCTV NVR Wall
+        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Security Index
+        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Turbo Share
+
+        int totalDevs = FleetRegistryService.Instance.GetAllDevices().Count;
+        int onlineMesh = SvllMeshListener.Instance.ConnectedCount;
+
+        var kpi1 = CreateKpiCard("🌐 FLEET ENDPOINTS", $"{totalDevs} Monitored", onlineMesh > 0 ? $"🟢 {onlineMesh} Live Connected" : "🟢 Standby Fleet", "RemoteAccess", 0);
+        Grid.SetColumn(kpi1, 0);
+        kpiGrid.Children.Add(kpi1);
+
+        var kpi2 = CreateKpiCard("📡 AEGIS MESH", "PORT 5055", "Active P2P Socket Engine", "AdminCommandCenter", 1);
+        Grid.SetColumn(kpi2, 1);
+        kpiGrid.Children.Add(kpi2);
+
+        int totalCams = NvrDeviceStorage.Instance.GetDevices().Sum(d => Math.Max(1, d.ChannelCount));
+        var kpi3 = CreateKpiCard("📹 CCTV SURVEILLANCE", $"{totalCams} Channels", "CP PLUS, Hikvision, Dahua", "CctvNvrMonitor", 2);
+        Grid.SetColumn(kpi3, 2);
+        kpiGrid.Children.Add(kpi3);
+
+        var kpi4 = CreateKpiCard("🛡️ SECURITY HEALTH", "PROTECTED", "Real-Time Defender & DLP", "SecurityDlp", 3);
+        Grid.SetColumn(kpi4, 3);
+        kpiGrid.Children.Add(kpi4);
+
+        var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "PORT 5056", "Gigabit LAN Direct Stream", "FastFileShare", 4);
+        Grid.SetColumn(kpi5, 4);
+        kpiGrid.Children.Add(kpi5);
+
+        root.Children.Add(kpiGrid);
+
         // ------------------ 2. Performance Metrics & Visual Waveforms (CPU, RAM, Net I/O) ------------------
         var vitalsCard = new Border
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -298,7 +332,7 @@ public partial class MainWindow
         cpuNumRow.Children.Add(_lblCpuSub);
         cpuStack.Children.Add(cpuNumRow);
 
-        _cpuCanvas = new Canvas { Height = 56, Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _cpuCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
         AddCanvasGridLines(_cpuCanvas);
         _cpuFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(90, 37, 99, 235), Color.FromArgb(10, 37, 99, 235), 90) };
         _cpuLine = new Polyline { Stroke = SvllLightBlue, StrokeThickness = 2 };
@@ -318,7 +352,7 @@ public partial class MainWindow
         ramNumRow.Children.Add(_lblRamSub);
         ramStack.Children.Add(ramNumRow);
 
-        _ramCanvas = new Canvas { Height = 56, Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _ramCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
         AddCanvasGridLines(_ramCanvas);
         _ramFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(90, 26, 75, 178), Color.FromArgb(10, 26, 75, 178), 90) };
         _ramLine = new Polyline { Stroke = SvllBlue, StrokeThickness = 2 };
@@ -338,7 +372,7 @@ public partial class MainWindow
         netNumRow.Children.Add(_lblNetIoVal);
         netStack.Children.Add(netNumRow);
 
-        _netCanvas = new Canvas { Height = 56, Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _netCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
         AddCanvasGridLines(_netCanvas);
         _netRxFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(70, 16, 185, 129), Color.FromArgb(10, 16, 185, 129), 90) };
         _netRxLine = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(16, 185, 129)), StrokeThickness = 2 }; // Green Download
@@ -562,6 +596,28 @@ public partial class MainWindow
         _ = Task.Run(() => LoadHardwareSpecsAsync());
 
         return scroll;
+    }
+
+    private Border CreateKpiCard(string header, string mainVal, string subVal, string targetRoute, int colorTheme)
+    {
+        var card = new Border
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(colorTheme == 0 ? 0 : 5, 0, colorTheme == 4 ? 0 : 5, 0),
+            Cursor = Cursors.Hand
+        };
+        card.MouseLeftButtonDown += (s, e) => NavigateTo(targetRoute);
+
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = header, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = TextSubtle });
+        stack.Children.Add(new TextBlock { Text = mainVal, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = SvllBlue, Margin = new Thickness(0, 4, 0, 2) });
+        stack.Children.Add(new TextBlock { Text = subVal, FontSize = 10.5, Foreground = TextDark, TextTrimming = TextTrimming.CharacterEllipsis });
+        card.Child = stack;
+        return card;
     }
 
     private UIElement BuildCircularHealthGauge()

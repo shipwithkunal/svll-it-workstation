@@ -55,6 +55,7 @@ public class SvllMeshListener
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private readonly ConcurrentDictionary<string, ConnectedMeshClient> _clients = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<string>> _pendingFsRequests = new();
 
     public bool IsRunning { get; private set; } = false;
     public int ActivePort { get; private set; } = DefaultPort;
@@ -274,6 +275,14 @@ public class SvllMeshListener
                         string text = root.TryGetProperty("text", out var txtElem) ? txtElem.GetString() ?? "" : "";
                         MessageReceived?.Invoke(sender, text);
                     }
+                    else if (type == "fs_list_reply" || type == "fs_read_reply" || type == "fs_write_reply" || type == "fs_delete_reply" || type == "fs_mkdir_reply")
+                    {
+                        string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                        if (!string.IsNullOrEmpty(reqId) && _pendingFsRequests.TryGetValue(reqId, out var tcs))
+                        {
+                            tcs.TrySetResult(root.GetRawText());
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -444,6 +453,202 @@ public class SvllMeshListener
             active = active,
             adminName = adminName
         });
+    }
+
+    public async Task<string> RequestDirectoryListingAsync(string hostOrIp, string path, int timeoutMs = 12000)
+    {
+        string reqId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingFsRequests[reqId] = tcs;
+
+        bool sent = await SendRawCommandAsync(hostOrIp, new
+        {
+            action = "fs_list",
+            reqId,
+            path
+        });
+
+        if (!sent)
+        {
+            _pendingFsRequests.TryRemove(reqId, out _);
+            throw new InvalidOperationException($"Unable to send command to AegisMesh client '{hostOrIp}'. Client might be offline.");
+        }
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        using (cts.Token.Register(() => tcs.TrySetCanceled()))
+        {
+            try
+            {
+                return await tcs.Task;
+            }
+            finally
+            {
+                _pendingFsRequests.TryRemove(reqId, out _);
+            }
+        }
+    }
+
+    public async Task<byte[]> DownloadFileAsync(string hostOrIp, string remotePath, int timeoutMs = 45000)
+    {
+        string reqId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingFsRequests[reqId] = tcs;
+
+        bool sent = await SendRawCommandAsync(hostOrIp, new
+        {
+            action = "fs_read",
+            reqId,
+            path = remotePath
+        });
+
+        if (!sent)
+        {
+            _pendingFsRequests.TryRemove(reqId, out _);
+            throw new InvalidOperationException($"Unable to reach '{hostOrIp}' for file download.");
+        }
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        using (cts.Token.Register(() => tcs.TrySetCanceled()))
+        {
+            try
+            {
+                string json = await tcs.Task;
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                bool ok = root.TryGetProperty("success", out var s) && s.GetBoolean();
+                if (!ok)
+                {
+                    string err = root.TryGetProperty("error", out var e) ? e.GetString() ?? "Unknown error" : "Failed";
+                    throw new InvalidOperationException(err);
+                }
+                string b64 = root.TryGetProperty("data", out var d) ? d.GetString() ?? "" : "";
+                return Convert.FromBase64String(b64);
+            }
+            finally
+            {
+                _pendingFsRequests.TryRemove(reqId, out _);
+            }
+        }
+    }
+
+    public async Task<bool> UploadFileAsync(string hostOrIp, string remotePath, byte[] data, int timeoutMs = 45000)
+    {
+        string reqId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingFsRequests[reqId] = tcs;
+
+        string b64 = Convert.ToBase64String(data);
+        bool sent = await SendRawCommandAsync(hostOrIp, new
+        {
+            action = "fs_write",
+            reqId,
+            path = remotePath,
+            data = b64
+        });
+
+        if (!sent)
+        {
+            _pendingFsRequests.TryRemove(reqId, out _);
+            return false;
+        }
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        using (cts.Token.Register(() => tcs.TrySetCanceled()))
+        {
+            try
+            {
+                string json = await tcs.Task;
+                using var doc = JsonDocument.Parse(json);
+                return doc.RootElement.TryGetProperty("success", out var s) && s.GetBoolean();
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                _pendingFsRequests.TryRemove(reqId, out _);
+            }
+        }
+    }
+
+    public async Task<bool> DeleteRemoteItemAsync(string hostOrIp, string remotePath, bool isDir, int timeoutMs = 12000)
+    {
+        string reqId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingFsRequests[reqId] = tcs;
+
+        bool sent = await SendRawCommandAsync(hostOrIp, new
+        {
+            action = "fs_delete",
+            reqId,
+            path = remotePath,
+            isDir
+        });
+
+        if (!sent)
+        {
+            _pendingFsRequests.TryRemove(reqId, out _);
+            return false;
+        }
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        using (cts.Token.Register(() => tcs.TrySetCanceled()))
+        {
+            try
+            {
+                string json = await tcs.Task;
+                using var doc = JsonDocument.Parse(json);
+                return doc.RootElement.TryGetProperty("success", out var s) && s.GetBoolean();
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                _pendingFsRequests.TryRemove(reqId, out _);
+            }
+        }
+    }
+
+    public async Task<bool> CreateRemoteDirectoryAsync(string hostOrIp, string remotePath, int timeoutMs = 12000)
+    {
+        string reqId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingFsRequests[reqId] = tcs;
+
+        bool sent = await SendRawCommandAsync(hostOrIp, new
+        {
+            action = "fs_mkdir",
+            reqId,
+            path = remotePath
+        });
+
+        if (!sent)
+        {
+            _pendingFsRequests.TryRemove(reqId, out _);
+            return false;
+        }
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        using (cts.Token.Register(() => tcs.TrySetCanceled()))
+        {
+            try
+            {
+                string json = await tcs.Task;
+                using var doc = JsonDocument.Parse(json);
+                return doc.RootElement.TryGetProperty("success", out var s) && s.GetBoolean();
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                _pendingFsRequests.TryRemove(reqId, out _);
+            }
+        }
     }
 
     private static void EnsureFirewallRuleOpen(int port)

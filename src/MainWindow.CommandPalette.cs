@@ -329,6 +329,7 @@ public partial class MainWindow
             new() { Title = "Offline USB Software & Driver Depot", Subtitle = "Auto-scan USB drives for software packages and WHQL drivers", Category = "DEPLOYMENT", Icon = "🔌", TargetTag = "UsbDepot" },
             new() { Title = "App Uninstaller & Nuclear Force Purge", Subtitle = "Bypass uninstall passwords, take ownership and wipe stubborn apps", Category = "DEPLOYMENT", Icon = "🗑️", TargetTag = "AppUninstaller" },
             new() { Title = "WinGet Enterprise Software Deployer", Subtitle = "Search and unattended install hundreds of verified apps from WinGet", Category = "DEPLOYMENT", Icon = "📦", TargetTag = "WinGetSoftware" },
+            new() { Title = "Turbo LAN High-Speed File Share", Subtitle = "Gigabit wire-speed direct socket P2P file transfers on port 5056", Category = "DEPLOYMENT", Icon = "⚡", TargetTag = "FastFileShare" },
             new() { Title = "Local Users & Windows Vault Manager", Subtitle = "Audit local user accounts, reset passwords and query credential vault", Category = "SECURITY", Icon = "👤", TargetTag = "Users" },
             new() { Title = "Updates & About SVLL Workstation", Subtitle = "View build info, check for latest releases on GitHub", Category = "SYSTEM", Icon = "ℹ️", TargetTag = "About" },
 
@@ -344,6 +345,7 @@ public partial class MainWindow
             // Hub 7: Admin Command Center & CCTV Surveillance
             new() { Title = "Fleet Device Management & Admin Console", Subtitle = "Live monitor and 1-click AnyDesk connection to all fleet workstations", Category = "ADMIN", Icon = "👑", TargetTag = "AdminCommandCenter" },
             new() { Title = "CCTV & NVR Camera Surveillance Monitor", Subtitle = "Live multi-view camera feeds from Hikvision, CP PLUS, Dahua & Uniview NVRs/DVRs", Category = "ADMIN", Icon = "📹", TargetTag = "CctvNvrMonitor" },
+            new() { Title = "Deep OS & System Repair Studio", Subtitle = "DISM scan/restore, SFC scannow, Windows Update cache purge, network overhaul", Category = "ADMIN", Icon = "🩺", TargetTag = "AdminSystemRepairs" },
 #endif
 
             // Fast Instant Actions

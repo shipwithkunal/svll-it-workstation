@@ -399,6 +399,241 @@ public class SvllMeshAgentService
             {
                 await writer.WriteLineAsync("{\"type\":\"msg_reply\",\"hostname\":\"" + Environment.MachineName + "\",\"text\":\"pong\"}");
             }
+            else if (action == "fs_list")
+            {
+                string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                string path = root.TryGetProperty("path", out var pElem) ? pElem.GetString() ?? "" : "";
+                try
+                {
+                    if (string.IsNullOrWhiteSpace(path) || path == "/" || path == "\\")
+                    {
+                        var drives = DriveInfo.GetDrives().Where(d => d.IsReady).Select(d => new
+                        {
+                            name = d.Name,
+                            path = d.RootDirectory.FullName,
+                            isDir = true,
+                            size = d.TotalSize,
+                            free = d.AvailableFreeSpace,
+                            label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel,
+                            format = d.DriveFormat,
+                            modified = ""
+                        }).ToList();
+
+                        var reply = new
+                        {
+                            type = "fs_list_reply",
+                            reqId,
+                            path = "",
+                            parent = "",
+                            items = drives,
+                            error = (string?)null
+                        };
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+                    }
+                    else
+                    {
+                        var dir = new DirectoryInfo(path);
+                        if (!dir.Exists)
+                        {
+                            await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                            {
+                                type = "fs_list_reply",
+                                reqId,
+                                path,
+                                parent = "",
+                                items = new object[0],
+                                error = "Directory does not exist."
+                            }));
+                        }
+                        else
+                        {
+                            var items = new List<object>();
+                            foreach (var sub in dir.GetDirectories())
+                            {
+                                try
+                                {
+                                    items.Add(new
+                                    {
+                                        name = sub.Name,
+                                        path = sub.FullName,
+                                        isDir = true,
+                                        size = 0L,
+                                        free = 0L,
+                                        label = "Folder",
+                                        format = "",
+                                        modified = sub.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss")
+                                    });
+                                }
+                                catch { }
+                            }
+                            foreach (var file in dir.GetFiles())
+                            {
+                                try
+                                {
+                                    items.Add(new
+                                    {
+                                        name = file.Name,
+                                        path = file.FullName,
+                                        isDir = false,
+                                        size = file.Length,
+                                        free = 0L,
+                                        label = file.Extension,
+                                        format = "",
+                                        modified = file.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss")
+                                    });
+                                }
+                                catch { }
+                            }
+
+                            string parentPath = dir.Parent?.FullName ?? "";
+                            var reply = new
+                            {
+                                type = "fs_list_reply",
+                                reqId,
+                                path = dir.FullName,
+                                parent = parentPath,
+                                items,
+                                error = (string?)null
+                            };
+                            await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        type = "fs_list_reply",
+                        reqId,
+                        path,
+                        parent = "",
+                        items = new object[0],
+                        error = ex.Message
+                    }));
+                }
+            }
+            else if (action == "fs_read")
+            {
+                string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                string path = root.TryGetProperty("path", out var pElem) ? pElem.GetString() ?? "" : "";
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        byte[] fileBytes = await File.ReadAllBytesAsync(path);
+                        string b64 = Convert.ToBase64String(fileBytes);
+                        var reply = new
+                        {
+                            type = "fs_read_reply",
+                            reqId,
+                            path,
+                            data = b64,
+                            size = fileBytes.Length,
+                            success = true,
+                            error = (string?)null
+                        };
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+                    }
+                    else
+                    {
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            type = "fs_read_reply",
+                            reqId,
+                            path,
+                            success = false,
+                            error = "File not found"
+                        }));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        type = "fs_read_reply",
+                        reqId,
+                        path,
+                        success = false,
+                        error = ex.Message
+                    }));
+                }
+            }
+            else if (action == "fs_write")
+            {
+                string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                string path = root.TryGetProperty("path", out var pElem) ? pElem.GetString() ?? "" : "";
+                string dataB64 = root.TryGetProperty("data", out var dElem) ? dElem.GetString() ?? "" : "";
+                try
+                {
+                    string? dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+                    byte[] bytes = Convert.FromBase64String(dataB64);
+                    await File.WriteAllBytesAsync(path, bytes);
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        type = "fs_write_reply",
+                        reqId,
+                        path,
+                        success = true,
+                        size = bytes.Length
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        type = "fs_write_reply",
+                        reqId,
+                        path,
+                        success = false,
+                        error = ex.Message
+                    }));
+                }
+            }
+            else if (action == "fs_delete")
+            {
+                string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                string path = root.TryGetProperty("path", out var pElem) ? pElem.GetString() ?? "" : "";
+                bool isDir = root.TryGetProperty("isDir", out var idElem) && idElem.GetBoolean();
+                try
+                {
+                    if (isDir && Directory.Exists(path))
+                    {
+                        Directory.Delete(path, true);
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_delete_reply", reqId, path, success = true }));
+                    }
+                    else if (!isDir && File.Exists(path))
+                    {
+                        File.Delete(path);
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_delete_reply", reqId, path, success = true }));
+                    }
+                    else
+                    {
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_delete_reply", reqId, path, success = false, error = "Target does not exist" }));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_delete_reply", reqId, path, success = false, error = ex.Message }));
+                }
+            }
+            else if (action == "fs_mkdir")
+            {
+                string reqId = root.TryGetProperty("reqId", out var rElem) ? rElem.GetString() ?? "" : "";
+                string path = root.TryGetProperty("path", out var pElem) ? pElem.GetString() ?? "" : "";
+                try
+                {
+                    Directory.CreateDirectory(path);
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_mkdir_reply", reqId, path, success = true }));
+                }
+                catch (Exception ex)
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "fs_mkdir_reply", reqId, path, success = false, error = ex.Message }));
+                }
+            }
         }
         catch { }
     }
