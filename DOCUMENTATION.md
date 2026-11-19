@@ -1,0 +1,310 @@
+# Shree Vasu Logistics Limited (SVLL) — IT Support Workstation v1.2
+## Comprehensive Project & Architecture Documentation
+
+---
+
+> [!NOTE]
+> **Document Release**: Version 1.2 Enterprise Edition  
+> **Author & Lead Engineer**: Kunal Turkar (IT Head / Lead Software Architect)  
+> **Organization**: Shree Vasu Logistics Limited (SVLL)  
+> **Last Updated**: November 2026
+
+---
+
+## 1. System Architecture Overview
+
+The **SVLL IT Support Workstation** ecosystem is an integrated, dual-edition desktop and server infrastructure designed specifically for nationwide logistics hubs, regional transport offices, automated warehouse campuses, and fleet operations.
+
+It solves four critical enterprise challenges:
+1. **Zero-Touch Unattended Remote Access**: Inbuilt SYSTEM-level display driver hook (MeshCentral) that provides uninterrupted 60 FPS remote control, terminal access, and file management across Windows Secure Desktop, UAC elevations, and lock screens.
+2. **Centralized CCTV & NVR Fleet Monitoring**: Real-time 46 NVR multi-stream matrix with hardware-accelerated LibVLC decoding, subnet diagnostic health grading, and instant RTSP camera stream validation.
+3. **Automated Endpoint Telemetry & Triage**: Continuous live heartbeat syncing CPU, RAM, disk, IP/MAC, OS build, and BIOS serials to a central SQLite database.
+4. **Helpdesk & Incident Management**: Ticket submission with automated diagnostic attachments and AI-assisted triage copilot.
+
+```mermaid
+flowchart TD
+    subgraph WAN["Internet & Regional Branches"]
+        Cloudflare["Cloudflare Quick Tunnel (WAN Gateway)<br/>authority-encourage-def-prints.trycloudflare.com"]
+        RemoteClients["Remote Branch Workstations<br/>(Bhilai, Bilaspur, Jabalpur, Nagpur, etc.)"]
+    end
+
+    subgraph LAN["SVLL Corporate Headquarters (192.168.10.0/24)"]
+        ServerHost["Central Server Node (192.168.10.222)"]
+        RelaySvc["ASP.NET Core Relay Server (:5000)<br/>SvllRelayServer.exe + SQLite DB"]
+        MeshServer["MeshCentral Remote Server (:8086 SSL)<br/>Node.js + WebSockets"]
+        AdminPC["Admin Command Center Workstation<br/>DT-ASTA (192.168.10.222)"]
+        ClientPC["HQ Client Workstations<br/>SVLL-SAHIL-IT (192.168.10.52), etc."]
+    end
+
+    subgraph NVRFleet["Nationwide CCTV / NVR Subnets"]
+        TenduaNVR["Tendua Campus NVRs (1-10, Campuses 2-6)<br/>172.16.1.x / 192.168.11.x"]
+        GarageNVR["Regional Garage NVRs<br/>Raipur, Jabalpur, Bilaspur, Nagpur"]
+    end
+
+    RemoteClients -->|HTTPS :443| Cloudflare
+    Cloudflare -->|HTTP Ingress| RelaySvc
+    ClientPC -->|HTTP Heartbeat :5000| RelaySvc
+    ClientPC -->|WSS Sockets :8086| MeshServer
+    AdminPC -->|Fleet Telemetry :5000| RelaySvc
+    AdminPC -->|HTML5 Remote :8086| MeshServer
+    AdminPC -->|Direct RTSP :554| NVRFleet
+    ClientPC -->|Direct RTSP :554| NVRFleet
+    ServerHost --> RelaySvc
+    ServerHost --> MeshServer
+```
+
+---
+
+## 2. Server Topology, IPs, Ports & URLs
+
+### Core Endpoints
+
+| Service / Interface | Protocol | Port | Internal Office LAN URL | External WAN / Cloudflare URL |
+| :--- | :--- | :--- | :--- | :--- |
+| **Relay Server & Web Panel** | HTTP | `5000` | `http://192.168.10.222:5000/` | `https://authority-encourage-def-prints.trycloudflare.com/` |
+| **MeshCentral Web Console** | HTTPS / WSS | `8086` | `https://192.168.10.222:8086/` | Port Forwarded / LAN SSL |
+| **AegisMesh Direct Peer Socket**| TCP Raw | `5055` | `tcp://192.168.10.222:5055` | LAN Only |
+| **Windows Remote Desktop** | RDP / TCP | `3389` | `mstsc /v:192.168.10.xxx` | LAN / Tailscale |
+| **CCTV RTSP Video Streams** | RTSP / TCP | `554` | `rtsp://<camera-ip>:554/...` | Direct Subnet Routing |
+| **NVR Web Dashboards** | HTTP | `80` / `85` | `http://<nvr-ip>:80/` | Branch Subnet |
+
+### 1-Click Shortened Installation Routes
+
+| Target Edition | Short Route | Command |
+| :--- | :--- | :--- |
+| **User Client (LAN)** | `/u` | `irm http://192.168.10.222:5000/u \| iex` |
+| **User Client (WAN)** | `/u` | `irm https://authority-encourage-def-prints.trycloudflare.com/u \| iex` |
+| **Admin Console (LAN)**| `/a` | `irm http://192.168.10.222:5000/a \| iex` |
+| **Admin Console (WAN)**| `/a` | `irm https://authority-encourage-def-prints.trycloudflare.com/a \| iex` |
+| **User Setup EXE (Direct)** | `/d/u` | `http://192.168.10.222:5000/d/u` |
+| **Admin Setup EXE (Direct)**| `/d/a` | `http://192.168.10.222:5000/d/a` |
+| **Standalone MeshAgent EXE** | `/d/m` | `http://192.168.10.222:5000/d/m` |
+
+---
+
+## 3. Master Access Passwords & Security Keys
+
+> [!IMPORTANT]
+> Keep these master credentials restricted to authorized IT Personnel.
+
+| Credential Type | Username / Identifier | Password / Secret Key | Scope & Purpose |
+| :--- | :--- | :--- | :--- |
+| **IT Admin Console Password** | `N/A` (Password Only) | `SVLL@Admin2026` | Unlocks Admin Command Center, CCTV settings, and Service Desk desks. |
+| **Workstation Unattended Password**| `Administrator` / `User` | `SVLL@Remote2026` | Default password for unattended remote desktop connections across all workstations. |
+| **MeshCentral Web Console** | `admin` | `SVLL@Remote2026` | Full administrative root access to MeshCentral web portal (`https://192.168.10.222:8086`). |
+| **Relay Server API Key** | `X-SVLL-Key` | `SVLL-RELAY-KEY-2026-KUNAL` | Shared header secret securing server-to-agent telemetry and heartbeat syncing. |
+| **Default NVR Hikvision Login** | `admin` / `itexe@...` | `netzen@12345` / `Squad@321` | RTSP and web login for Hikvision NVRs. |
+| **Default NVR CP Plus Login** | `admin` | `admin@12345` / `admin` | RTSP and web login for CP Plus NVRs. |
+
+---
+
+## 4. Dual Editions Breakdown
+
+```mermaid
+classDiagram
+    class SVLL_Workstation {
+        +String Version: "1.2"
+        +LibVLC Video Engine
+        +Telemetry Reporting
+        +Ticket Filing
+    }
+    class Admin_Edition {
+        +Hub 1: System Vitals & Task Manager
+        +Hub 2: Network Operations Center
+        +Hub 3: System Optimization & WinUtil
+        +Hub 4: Fleet Diagnostics & Repairs
+        +Hub 5: Command Playbook & WinGet
+        +Hub 6: Endpoint Security & DLP Shield
+        +Hub 7: CCTV & 46 NVR Surveillance (Password Protected)
+        +Hub 8: IT Service Desk & Ticket Manager
+        +Hub 9: Admin Command Center (MeshCentral Console, 60 FPS AegisMesh)
+    }
+    class User_Edition {
+        +Hub 1: Quick Health & PC Overview
+        +Hub 2: Remote IT Support & Helpdesk
+        +Hub 3: CCTV & NVR Surveillance (Password Protected)
+        +Hub 4: Logistics Utilities & Barcode Tools
+        +Hub 5: Diagnostics & About
+        +Inbuilt Mesh Agent Service (SYSTEM Session 0)
+    }
+    SVLL_Workstation <|-- Admin_Edition
+    SVLL_Workstation <|-- User_Edition
+```
+
+### 👑 Admin Command Center Edition (`BUILD_ADMIN`)
+- **Executable**: `SVLL-IT-Workstation-Admin.exe` (~368 MB self-contained, 161 MB packaged)
+- **Target Systems**: IT Department, Network Administrators, Central NOC.
+- **Key Modules**:
+  1. **Hub 1: Live Monitoring & Triage**: Real-time CPU, RAM, Disk, Process Manager, Ping Watchdog, ERP Latency.
+  2. **Hub 2: Network Operations Center**: IPConfig / Netsh suite, Subnet IP scanner, DNS profiles, Wi-Fi analyzer.
+  3. **Hub 3: System Optimization & Servicing**: RAM booster, WinUtil tweaks, Disk & temp purge, Storage TRIM.
+  4. **Hub 4: Fleet Diagnostics & Repairs**: Windows OS repair, S.M.A.R.T. drive health, Print spooler diagnostics.
+  5. **Hub 5: Command Playbook & Deployment**: 37 dual-syntax playbook, USB Depot & driver finder, WinGet software manager.
+  6. **Hub 6: Endpoint Security & DLP**: Zero-Trust shield, CIS security hardening, USB endpoint DLP guardian.
+  7. **Hub 7: CCTV & NVR Video Wall**: 46 NVR video matrix, multi-grid layout (1x1, 2x2, 3x3, 4x4), playback timeline.
+  8. **Hub 8: IT Service Desk**: Master ticket queue, AI ticket triage copilot, user response dispatch.
+  9. **Hub 9: Admin Command Center**: Live fleet telemetry, 1-click MeshCentral HTML5 console, 60 FPS AegisMesh desktop, remote terminal, device editor, and decommission tools.
+
+### 👤 User Support Edition (`BUILD_USER`)
+- **Executable**: `SVLL-IT-Workstation-User.exe` (~368 MB self-contained, 161 MB packaged)
+- **Target Systems**: Nationwide branch employees, warehouse billing counters, logistics coordinators.
+- **Key Modules**:
+  1. **Hub 1: Quick Health & Overview**: Hardware summary, Asset Passport QR code, 1-click PC speedup.
+  2. **Hub 2: Remote IT Support & Helpdesk**: Ticket submission with automated screenshot attachments, Print Spooler 1-click repair.
+  3. **Hub 3: CCTV Surveillance**: Secure password-protected CCTV camera wall.
+  4. **Hub 4: Logistics Utilities**: Barcode & QR generator/scanner, warehouse file shares, company portal links.
+  5. **Hub 5: Diagnostics & About**: IT support diagnostic bundle generator, event logs.
+  6. **Inbuilt MeshCentral Daemon**: `MeshService64.exe` bundled directly into `tools\MeshService64.exe` and running under `SYSTEM` for 24/7 zero-touch maintenance.
+
+---
+
+## 5. Technology Stack & Component Specifications
+
+| Layer / Subsystem | Technology | Purpose & Implementation Details |
+| :--- | :--- | :--- |
+| **Desktop Framework** | **.NET 9 (`net9.0-windows7.0`)** | High-performance WPF with XAML, hardware acceleration, and asynchronous multi-threading. |
+| **Video Engine** | **LibVLC 3.0.x (x64 Native)** | Embedded video decoding engine with 400+ native plugins for RTSP, H.264, and H.265 NVR streams. |
+| **Remote Screen Capture** | **Win32 GDI+ & Session 0 Hook** | Sub-millisecond desktop capture with low-level display driver hook for lock screen and UAC prompt handling. |
+| **Input Injection** | **Win32 `SendInput`** | Normalized mouse movements, hardware mouse clicks, mouse wheel, and virtual key codes. |
+| **Relay Backend** | **ASP.NET Core 8 Minimal API** | Lightweight REST telemetry sync daemon hosted via Kestrel on port 5000. |
+| **Database** | **SQLite 3 (`Microsoft.Data.Sqlite`)** | Embedded, serverless SQL database storing workstation fleet records, hardware vitals, and support tickets. |
+| **Remote Agent** | **MeshCentral v1.3.1 (Node.js)** | WebSockets-based management server with dual-tier security hashes and authenticated HTTPS portal on port 8086. |
+| **WAN Tunnel** | **Cloudflare Quick Tunnel** | Outbound reverse proxy establishing a TLS 1.3 tunnel to edge nodes without requiring router port-forwarding. |
+| **Installer Compiler** | **Inno Setup 6 (ISCC.exe)** | Enterprise setup compiler with LZMA2 solid compression, UAC admin elevation, and automated service registration. |
+
+---
+
+## 6. CCTV & 46 NVR Surveillance Matrix
+
+The system includes pre-configured routing and credentials for all 46 corporate NVRs across logistics campuses:
+
+```mermaid
+flowchart LR
+    subgraph CampusTendua["Tendua Campus & Hubs"]
+        T1["TENDUA_1 (172.16.1.10:80)"]
+        T2["TENDUA_2 (172.16.1.11:80)"]
+        T9["TENDUA_9 JOCKEY (192.168.11.135:80)"]
+        T10["TENDUA_10 KIMBERLY (172.16.1.227:85)"]
+        T27["TENDUA_27 NEW BLDG (192.168.11.100:80)"]
+        T29["TENDUA_29 CONF HALL (192.168.11.241:80)"]
+        T31["TENDUA_31 ORIENT (172.16.1.31:80)"]
+    end
+
+    subgraph CampusGarages["Regional Logistics Garages"]
+        G13["JABALPUR (192.168.1.13:80)"]
+        G14["BILASPUR (192.168.1.14:80)"]
+        G15["NAGPUR (192.168.1.15:80)"]
+        G16["AMBIKAPUR (192.168.1.16:80)"]
+        G32["RAIGARH (192.168.1.32:80)"]
+        G40["RAIPUR 1ST FLR (192.168.8.6:80)"]
+    end
+
+    App["SVLL IT Workstation (CCTV Hub)"] -->|LibVLC Hardware Accelerated RTSP| CampusTendua
+    App -->|LibVLC Hardware Accelerated RTSP| CampusGarages
+```
+
+### Stream URL Generation Logic
+- **Hikvision NVRs**: `rtsp://<user>:<pass>@<ip>:554/Streaming/Channels/<channel>01` (Main Stream) or `<channel>02` (Sub Stream)
+- **CP Plus NVRs**: `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=<channel>&subtype=0` (Main) or `1` (Sub)
+
+---
+
+## 7. Zero-Touch Unattended Remote Access System
+
+### The Problem Solved
+Standard user-mode screen capture tools (AnyDesk, TeamViewer without driver, or plain C# `CopyFromScreen`) fail when:
+1. Windows locks or enters the screensaver.
+2. A UAC elevation prompt appears (Secure Desktop).
+3. The machine is on the Windows login screen (Session 0).
+
+### The Inbuilt MeshCentral Engine Solution
+1. **Windows Service in Session 0**: `MeshService64.exe` installs as a permanent Windows Service named `Mesh Agent` with `LocalSystem` account privileges.
+2. **Low-Level Display Driver Hook**: MeshAgent captures frames directly from the graphics subsystem via mirror driver hooks, preserving visibility during UAC prompts.
+3. **WebSockets SSL**: Encrypted communication on `wss://192.168.10.222:8086/agent.ashx`.
+4. **HTML5 In-Browser Control**: Any browser (Chrome, Edge, Firefox) can control the machine without downloading viewer applications.
+
+---
+
+## 8. Complete Installation & Deployment Guide
+
+### A. Deploying User Edition on Client PCs (e.g. `SVLL-SAHIL-IT`)
+
+#### Method 1: 1-Click PowerShell Command (Fastest)
+1. Open **PowerShell as Administrator** on the client PC.
+2. Run:
+   ```powershell
+   irm http://192.168.10.222:5000/u | iex
+   ```
+   *(If the machine is outside the office network, run: `irm https://authority-encourage-def-prints.trycloudflare.com/u | iex`)*
+3. The script automatically downloads `SVLL-IT-Workstation-User-v1.2-Setup.exe`, performs a silent in-place installation, registers the `Mesh Agent` Windows service, enables RDP 3389 and firewall rules, and transmits its initial heartbeat.
+
+#### Method 2: Manual Setup Installer
+1. Download [SVLL-IT-Workstation-User-v1.2-Setup.exe](file:///d:/SVLL-WORKSTATION/svll-it-workstation/release/SVLL-IT-Workstation-User-v1.2-Setup.exe).
+2. Right-click and choose **Run as Administrator**.
+3. Complete the setup wizard. Unattended access is automatically configured during post-install.
+
+---
+
+### B. Deploying Admin Edition on IT Workstation (`DT-ASTA`)
+
+#### Method 1: 1-Click PowerShell Command
+1. Open **PowerShell as Administrator**.
+2. Run:
+   ```powershell
+   irm http://192.168.10.222:5000/a | iex
+   ```
+
+#### Method 2: Manual Setup Installer
+1. Run [SVLL-IT-Workstation-Admin-v1.2-Setup.exe](file:///d:/SVLL-WORKSTATION/svll-it-workstation/release/SVLL-IT-Workstation-Admin-v1.2-Setup.exe).
+2. Follow the setup wizard.
+3. Launch from the desktop icon **SVLL IT Workstation (Admin Edition)**.
+
+---
+
+### C. Server Maintenance Commands
+
+#### Managing Relay Server
+```powershell
+# Stop Relay Server
+Stop-Process -Name "SvllRelayServer" -Force
+
+# Start Relay Server
+Start-Process "C:\svll-relay\SvllRelayServer.exe" -ArgumentList "--urls http://0.0.0.0:5000" -WindowStyle Hidden
+```
+
+#### Managing MeshCentral Server
+```powershell
+# Check MeshCentral Process
+Get-Process -Name "node"
+
+# Restart MeshCentral
+Stop-Process -Name "node" -Force
+Start-Sleep -Seconds 1
+Set-Location "C:\meshcentral"
+Start-Process node -ArgumentList "./node_modules/meshcentral" -WindowStyle Hidden
+```
+
+---
+
+## 9. Troubleshooting & Diagnostic Playbook
+
+| Symptom | Probable Cause | Corrective Action |
+| :--- | :--- | :--- |
+| **Relay Server shows Offline on Admin Console** | `SvllRelayServer.exe` process stopped or port 5000 blocked. | Run `curl http://192.168.10.222:5000/api/health`. If failed, restart relay daemon via `C:\svll-relay\SvllRelayServer.exe`. |
+| **Workstation appears Offline in Web Panel** | Client heartbeat stopped or PC turned off. | Check client PC network connection. Run `irm http://192.168.10.222:5000/u \| iex` on client to self-heal. |
+| **MeshCentral Web Console not loading** | Node.js process stopped. | Check task manager for `node.exe`. Start via `cd C:\meshcentral; node ./node_modules/meshcentral`. |
+| **CCTV Camera shows black screen** | NVR channel offline, RTSP credentials changed, or network unreachable. | In CCTV Hub, click **Test Stream** or open **CCTV Diagnostics** to inspect RTSP port 554 ping latency. |
+| **Invalid IT Admin Password** | Password entered incorrectly. | Master admin password is `SVLL@Admin2026`. Reset config if needed in `C:\ProgramData\SVLL-IT-Workstation\admin_security.json`. |
+
+---
+
+## 10. File & Directory Reference
+
+- **Git Repository**: `D:\SVLL-WORKSTATION\svll-it-workstation`
+- **Release Directory**: [release](file:///d:/SVLL-WORKSTATION/svll-it-workstation/release)
+- **Central Downloads Repository**: `C:\svll-relay\downloads`
+- **MeshCentral Installation**: `C:\meshcentral`
+- **Client Installation Directory**: `C:\Program Files\ShreeVasuLogistics\ITWorkstation`
+- **Admin Installation Directory**: `C:\Program Files\ShreeVasuLogistics\ITWorkstationAdmin`
+- **Mesh Agent Service Directory**: `C:\Program Files\Mesh Agent`
+- **Relay SQLite Database**: `C:\svll-relay\svll_relay.db`

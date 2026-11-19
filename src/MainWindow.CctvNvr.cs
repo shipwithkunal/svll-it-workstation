@@ -61,6 +61,8 @@ public partial class MainWindow
     private Border _cctvSidebarBorder = null!;
     private Button _btnToggleSidebar = null!;
     private Button? _btnBackToMultiGrid;
+    private Button? _btnBackToMultiGridTop;
+    private Button? _btnFsBackToMultiGrid;
 
     // Grid slots mapping: SlotIndex -> (NvrDevice, ChannelNumber)
     private readonly Dictionary<int, (NvrDevice Device, int Channel)> _cctvSlots = new();
@@ -173,8 +175,33 @@ public partial class MainWindow
         InitializeLibVlcEngine();
 
         var rootGrid = new Grid();
-        rootGrid.Children.Add(BuildCctvMainContainer());
-        StartCctvMonitoring();
+
+        void ShowContent()
+        {
+            rootGrid.Children.Clear();
+            rootGrid.Children.Add(BuildCctvMainContainer());
+            StartCctvMonitoring();
+        }
+
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            rootGrid.Children.Add(BuildAdminLockScreen("CCTV & NVR Surveillance Center", ShowContent));
+        }
+        else
+        {
+            ShowContent();
+        }
+
+        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin)
+            {
+                if (_isCctvFullscreen) ToggleCctvFullscreen(false);
+                StopCctvMonitoring();
+                rootGrid.Children.Clear();
+                rootGrid.Children.Add(BuildAdminLockScreen("CCTV & NVR Surveillance Center", ShowContent));
+            }
+        });
 
         // Key hook for Esc / F11 fullscreen toggle
         this.KeyDown += OnCctvWindowKeyDown;
@@ -588,6 +615,27 @@ public partial class MainWindow
         center.Children.Add(CreateGridModeButton("3x3 Multi", 9));
         center.Children.Add(CreateGridModeButton("4x4 Wall", 16));
 
+        _btnFsBackToMultiGrid = new Button
+        {
+            Content = "◀ Back to Multi-Grid",
+            Height = 28,
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(6, 0, 0, 0),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Background = SvllBlue,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Visibility = (_cctvGridSize == 1) ? Visibility.Visible : Visibility.Collapsed,
+            ToolTip = "Exit 1x1 Focus view and return to Multi-Grid"
+        };
+        _btnFsBackToMultiGrid.Click += (s, e) =>
+        {
+            SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+        };
+        center.Children.Add(_btnFsBackToMultiGrid);
+
         var fsSep1 = new Border { Width = 1, Height = 20, Background = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(10, 0, 10, 0) };
         center.Children.Add(fsSep1);
 
@@ -781,6 +829,27 @@ public partial class MainWindow
         leftStack.Children.Add(CreateGridModeButton("2x2 Quad", 4));
         leftStack.Children.Add(CreateGridModeButton("3x3 Multi", 9));
         leftStack.Children.Add(CreateGridModeButton("4x4 Wall", 16));
+
+        _btnBackToMultiGridTop = new Button
+        {
+            Content = "◀ Back to Multi-Grid",
+            Height = 28,
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(6, 0, 0, 0),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Background = SvllBlue,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Visibility = (_cctvGridSize == 1) ? Visibility.Visible : Visibility.Collapsed,
+            ToolTip = "Exit 1x1 Focus view and return to Multi-Grid (Double-click or scroll down also exits)"
+        };
+        _btnBackToMultiGridTop.Click += (s, e) =>
+        {
+            SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+        };
+        leftStack.Children.Add(_btnBackToMultiGridTop);
         barWrap.Children.Add(leftStack);
 
         // 3. Master Feeds Controls (Open All / Stop All / Snap All)
@@ -2603,6 +2672,18 @@ public partial class MainWindow
             _btnBackToMultiGrid.Content = $"◀ Back to {_previousMultiGridSize}x Multi-Grid";
         }
 
+        if (_btnBackToMultiGridTop != null)
+        {
+            _btnBackToMultiGridTop.Visibility = (_cctvGridSize == 1) ? Visibility.Visible : Visibility.Collapsed;
+            _btnBackToMultiGridTop.Content = $"◀ Back to {_previousMultiGridSize}x Multi-Grid";
+        }
+
+        if (_btnFsBackToMultiGrid != null)
+        {
+            _btnFsBackToMultiGrid.Visibility = (_cctvGridSize == 1) ? Visibility.Visible : Visibility.Collapsed;
+            _btnFsBackToMultiGrid.Content = $"◀ Back to {_previousMultiGridSize}x Multi-Grid";
+        }
+
         RebuildCctvGrid();
         TriggerImmediateStreamStart();
     }
@@ -2727,6 +2808,48 @@ public partial class MainWindow
         headGrid.Children.Add(lblStats);
 
         headerBar.Child = headGrid;
+        headerBar.Cursor = Cursors.Hand;
+        headerBar.ToolTip = "Double-click to toggle 1x1 Focus & Multi-Grid  •  Right-click to zoom out / reset";
+        headerBar.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            if (e.ClickCount == 2)
+            {
+                var state = GetSlotZoomState(slotIndex);
+                if (state.Zoom > 1.01f)
+                {
+                    ResetSlotZoom(slotIndex);
+                }
+                else if (_cctvGridSize > 1)
+                {
+                    _previousMultiGridSize = _cctvGridSize;
+                    if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
+                    {
+                        _cctvSlots[0] = assigned;
+                    }
+                    SetCctvGridLayout(1);
+                }
+                else
+                {
+                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                }
+                e.Handled = true;
+            }
+        };
+        headerBar.PreviewMouseRightButtonDown += (s, e) =>
+        {
+            var state = GetSlotZoomState(slotIndex);
+            if (state.Zoom > 1.01f)
+            {
+                ResetSlotZoom(slotIndex);
+                e.Handled = true;
+            }
+            else if (_cctvGridSize == 1)
+            {
+                SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                e.Handled = true;
+            }
+        };
         Grid.SetRow(headerBar, 0);
         cellGrid.Children.Add(headerBar);
 
@@ -2812,86 +2935,131 @@ public partial class MainWindow
         Point dragStart = new Point(0, 0);
         bool isPanning = false;
 
-        feedHost.PreviewMouseLeftButtonDown += (s, e) =>
+        void AttachFeedMouseHandlers(UIElement element)
         {
-            SelectCctvSlot(slotIndex);
-            var state = GetSlotZoomState(slotIndex);
-            if (state.Zoom > 1.01f)
+            element.PreviewMouseLeftButtonDown += (s, e) =>
             {
-                dragStart = e.GetPosition(feedHost);
-                isPanning = true;
-                feedHost.CaptureMouse();
-                feedHost.Cursor = Cursors.SizeAll;
-                e.Handled = true;
-            }
-            else if (e.ClickCount == 2)
-            {
-                // Double click zooms into 1x1 Focus for this camera, or restores multi-grid
-                if (_cctvGridSize > 1)
-                {
-                    _previousMultiGridSize = _cctvGridSize;
-                    if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
-                    {
-                        _cctvSlots[0] = assigned;
-                    }
-                    SetCctvGridLayout(1);
-                }
-                else
-                {
-                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-                }
-                e.Handled = true;
-            }
-        };
-
-        feedHost.PreviewMouseMove += (s, e) =>
-        {
-            if (isPanning && e.LeftButton == MouseButtonState.Pressed)
-            {
-                var cur = e.GetPosition(feedHost);
-                double dx = cur.X - dragStart.X;
-                double dy = cur.Y - dragStart.Y;
-                dragStart = cur;
-
+                SelectCctvSlot(slotIndex);
                 var state = GetSlotZoomState(slotIndex);
-                state.PanX -= dx;
-                state.PanY -= dy;
-                ApplySlotZoomAndPan(slotIndex);
-                e.Handled = true;
-            }
-        };
 
-        feedHost.PreviewMouseLeftButtonUp += (s, e) =>
-        {
-            if (isPanning)
-            {
-                isPanning = false;
-                if (feedHost.IsMouseCaptured) feedHost.ReleaseMouseCapture();
-                feedHost.Cursor = Cursors.Arrow;
-                e.Handled = true;
-            }
-        };
-
-        feedHost.PreviewMouseRightButtonDown += (s, e) =>
-        {
-            var state = GetSlotZoomState(slotIndex);
-            if (state.Zoom > 1.01f)
-            {
-                ResetSlotZoom(slotIndex);
-                e.Handled = true;
-            }
-        };
-
-        feedHost.PreviewMouseWheel += (s, e) =>
-        {
-            SelectCctvSlot(slotIndex);
-            var state = GetSlotZoomState(slotIndex);
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || _cctvGridSize == 1 || state.Zoom > 1.01f)
-            {
-                float delta = e.Delta > 0 ? 0.25f : -0.25f;
-                float newZoom = Math.Clamp(state.Zoom + delta, 1.0f, 8.0f);
-                if (Math.Abs(newZoom - state.Zoom) > 0.01f)
+                if (e.ClickCount == 2)
                 {
+                    // Priority 1: Double-click always toggles zoom out or focus
+                    if (state.Zoom > 1.01f)
+                    {
+                        ResetSlotZoom(slotIndex);
+                    }
+                    else if (_cctvGridSize > 1)
+                    {
+                        _previousMultiGridSize = _cctvGridSize;
+                        if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
+                        {
+                            _cctvSlots[0] = assigned;
+                        }
+                        SetCctvGridLayout(1);
+                    }
+                    else
+                    {
+                        SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                    }
+                    e.Handled = true;
+                    return;
+                }
+
+                if (state.Zoom > 1.01f)
+                {
+                    dragStart = e.GetPosition(feedHost);
+                    isPanning = true;
+                    feedHost.CaptureMouse();
+                    feedHost.Cursor = Cursors.SizeAll;
+                    e.Handled = true;
+                }
+            };
+
+            element.PreviewMouseMove += (s, e) =>
+            {
+                if (isPanning && e.LeftButton == MouseButtonState.Pressed)
+                {
+                    var cur = e.GetPosition(feedHost);
+                    double dx = cur.X - dragStart.X;
+                    double dy = cur.Y - dragStart.Y;
+                    dragStart = cur;
+
+                    var state = GetSlotZoomState(slotIndex);
+                    state.PanX -= dx;
+                    state.PanY -= dy;
+                    ApplySlotZoomAndPan(slotIndex);
+                    e.Handled = true;
+                }
+            };
+
+            element.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                if (isPanning)
+                {
+                    isPanning = false;
+                    if (feedHost.IsMouseCaptured) feedHost.ReleaseMouseCapture();
+                    feedHost.Cursor = Cursors.Arrow;
+                    e.Handled = true;
+                }
+            };
+
+            element.PreviewMouseRightButtonDown += (s, e) =>
+            {
+                var state = GetSlotZoomState(slotIndex);
+                if (state.Zoom > 1.01f)
+                {
+                    ResetSlotZoom(slotIndex);
+                    e.Handled = true;
+                }
+                else if (_cctvGridSize == 1)
+                {
+                    // Right-click in 1x1 Focus mode returns to Multi-Grid!
+                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                    e.Handled = true;
+                }
+            };
+
+            element.PreviewMouseWheel += (s, e) =>
+            {
+                SelectCctvSlot(slotIndex);
+                var state = GetSlotZoomState(slotIndex);
+
+                if (e.Delta < 0) // Zoom out (wheel down)
+                {
+                    if (state.Zoom > 1.05f)
+                    {
+                        float newZoom = Math.Clamp(state.Zoom - 0.25f, 1.0f, 8.0f);
+                        if (newZoom <= 1.01f)
+                        {
+                            ResetSlotZoom(slotIndex);
+                        }
+                        else
+                        {
+                            var mousePos = e.GetPosition(feedHost);
+                            double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
+                            double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
+
+                            double normX = (state.PanX + mousePos.X) / (viewW * state.Zoom);
+                            double normY = (state.PanY + mousePos.Y) / (viewH * state.Zoom);
+
+                            state.Zoom = newZoom;
+                            state.PanX = normX * (viewW * newZoom) - mousePos.X;
+                            state.PanY = normY * (viewH * newZoom) - mousePos.Y;
+                            ApplySlotZoomAndPan(slotIndex);
+                        }
+                        e.Handled = true;
+                    }
+                    else if (_cctvGridSize == 1)
+                    {
+                        // At 1.0x fit in 1x1 Focus: scrolling down exits 1x1 and restores multi-grid!
+                        SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                        e.Handled = true;
+                    }
+                }
+                else // Zoom in (wheel up)
+                {
+                    float newZoom = Math.Clamp(state.Zoom + 0.25f, 1.0f, 8.0f);
                     var mousePos = e.GetPosition(feedHost);
                     double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
                     double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
@@ -2903,10 +3071,16 @@ public partial class MainWindow
                     state.PanX = normX * (viewW * newZoom) - mousePos.X;
                     state.PanY = normY * (viewH * newZoom) - mousePos.Y;
                     ApplySlotZoomAndPan(slotIndex);
+                    e.Handled = true;
                 }
-                e.Handled = true;
-            }
-        };
+            };
+        }
+
+        AttachFeedMouseHandlers(feedHost);
+        if (vlcVideoView != null)
+        {
+            AttachFeedMouseHandlers(vlcVideoView);
+        }
 
         Grid.SetRow(feedHost, 1);
         cellGrid.Children.Add(feedHost);
@@ -2945,11 +3119,27 @@ public partial class MainWindow
         btnCellZoom.ToolTip = "Toggle 2.0x digital magnification for this camera";
         actLeft.Children.Add(btnCellZoom);
 
-        var btnResetZoom = CreateCellActionButton("🔄 Fit", () => ResetSlotZoom(slotIndex));
-        btnResetZoom.ToolTip = "Reset zoom and restore normal fit (1.0x)";
+        var btnResetZoom = CreateCellActionButton("🔄 Fit / Out", () =>
+        {
+            var state = GetSlotZoomState(slotIndex);
+            if (state.Zoom > 1.01f)
+            {
+                ResetSlotZoom(slotIndex);
+            }
+            else if (_cctvGridSize == 1)
+            {
+                SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+            }
+            else
+            {
+                ResetSlotZoom(slotIndex);
+            }
+        });
+        btnResetZoom.ToolTip = "Zoom Out / Reset: Returns feed to 1.0x Fit, or exits 1x1 Focus back to Multi-Grid";
         actLeft.Children.Add(btnResetZoom);
 
-        var btnZoom = CreateCellActionButton("⛶ Focus", () =>
+        string focusLabel = (_cctvGridSize == 1) ? "◀ Multi-Grid" : "⛶ Focus";
+        var btnZoom = CreateCellActionButton(focusLabel, () =>
         {
             if (_cctvGridSize > 1)
             {
@@ -2965,7 +3155,9 @@ public partial class MainWindow
                 SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
             }
         });
-        btnZoom.ToolTip = "Maximize camera to full screen or restore grid (Double-click also works)";
+        btnZoom.ToolTip = (_cctvGridSize == 1)
+            ? $"Return to {_previousMultiGridSize}x Multi-Grid layout"
+            : "Maximize camera to full screen or restore grid (Double-click also works)";
         actLeft.Children.Add(btnZoom);
 
         var btnSnap = CreateCellActionButton("📸 Snap", () => CaptureSingleSnapshot(slotIndex));
@@ -4387,6 +4579,13 @@ public partial class MainWindow
         // Right tools: Snap Frame & Copy URL & Fullscreen
         var rightTools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
 
+        var btnCaptureClip = CreateTransportButton("🎬 Capture 1-Min Clip", CaptureOneMinutePlaybackClip);
+        btnCaptureClip.Background = new SolidColorBrush(Color.FromRgb(16, 149, 193)); // Vibrant Cyan / Blue
+        btnCaptureClip.Foreground = Brushes.White;
+        btnCaptureClip.FontWeight = FontWeights.Bold;
+        btnCaptureClip.ToolTip = "Capture a high-definition 1-minute evidence video clip (.mp4) starting from the current playback timeline position";
+        rightTools.Children.Add(btnCaptureClip);
+
         var btnSnapFrame = CreateTransportButton("📸 Snap Evidence Frame", CapturePlaybackSnapshot);
         btnSnapFrame.Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
         btnSnapFrame.Foreground = SvllBlue;
@@ -4961,6 +5160,522 @@ public partial class MainWindow
             }
             catch { }
         }
+    }
+
+    private void CaptureOneMinutePlaybackClip()
+    {
+        var devices = NvrDeviceStorage.Instance.GetDevices();
+        int devIdx = _cmbPlaybackNvr?.SelectedIndex ?? 0;
+        if (devIdx < 0 || devIdx >= devices.Count)
+        {
+            MessageBox.Show("Please select an active NVR device for playback before capturing a clip.", "Capture Video Clip", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var device = devices[devIdx];
+        int channel = (_cmbPlaybackCamera?.SelectedIndex ?? 0) + 1;
+        var date = _dpPlaybackDate?.SelectedDate ?? DateTime.Today;
+
+        long currentSeconds = (long)(_sliderPlaybackTimeline?.Value ?? 0);
+        DateTime startTime = date.Date.AddSeconds(currentSeconds);
+
+        ShowClipCaptureDialog(device, channel, startTime, 60);
+    }
+
+    private void ShowClipCaptureDialog(NvrDevice device, int channel, DateTime startTime, int initialDurationSeconds)
+    {
+        int durationSec = initialDurationSeconds > 0 ? initialDurationSeconds : 60;
+        DateTime endTime = startTime.AddSeconds(durationSec);
+
+        var dlg = new Window
+        {
+            Title = "🎬 CCTV Evidence Clip Capture Studio",
+            Width = 560,
+            Height = 440,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this,
+            ResizeMode = ResizeMode.NoResize,
+            Background = TerminalBg,
+            FontFamily = new FontFamily("Segoe UI")
+        };
+
+        var mainGrid = new Grid { Margin = new Thickness(20) };
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Details card
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Duration options
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Progress & status
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Action buttons
+
+        // 1. Header
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        header.Children.Add(new TextBlock
+        {
+            Text = "🎬 Evidence Video Clip Extraction",
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White
+        });
+        header.Children.Add(new TextBlock
+        {
+            Text = "Save a lossless, high-definition evidence clip directly from the NVR recording storage to your PC.",
+            FontSize = 11,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+        Grid.SetRow(header, 0);
+        mainGrid.Children.Add(header);
+
+        // 2. Details Card
+        var card = new Border
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        var cardStack = new StackPanel();
+        cardStack.Children.Add(new TextBlock
+        {
+            Text = $"📹 Camera: {device.Name} — Ch {channel:D2}: {device.GetChannelName(channel)}",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextDark
+        });
+        var lblTimeRange = new TextBlock
+        {
+            Text = $"⏱️ Range: {startTime:yyyy-MM-dd HH:mm:ss}  →  {endTime:HH:mm:ss} ({durationSec} Seconds)",
+            FontSize = 11.5,
+            FontFamily = new FontFamily("Consolas, Segoe UI"),
+            FontWeight = FontWeights.SemiBold,
+            Foreground = SvllBlue,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        cardStack.Children.Add(lblTimeRange);
+
+        string clipsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "SVLL_CCTV_Clips");
+        cardStack.Children.Add(new TextBlock
+        {
+            Text = $"📁 Destination: {clipsFolder}",
+            FontSize = 10,
+            Foreground = TextSubtle,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 4, 0, 0)
+        });
+        card.Child = cardStack;
+        Grid.SetRow(card, 1);
+        mainGrid.Children.Add(card);
+
+        // 3. Duration Selector Chips
+        var durStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        durStack.Children.Add(new TextBlock
+        {
+            Text = "Clip Length: ",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextSubtle,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        });
+
+        int[] durations = new[] { 30, 60, 120, 300 };
+        string[] labels = new[] { "30s", "1 Min (Standard)", "2 Min", "5 Min" };
+        var durButtons = new List<Button>();
+
+        for (int i = 0; i < durations.Length; i++)
+        {
+            int d = durations[i];
+            string lbl = labels[i];
+            var btn = new Button
+            {
+                Content = lbl,
+                Height = 26,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 0, 6, 0),
+                FontSize = 10.5,
+                FontWeight = (d == durationSec) ? FontWeights.Bold : FontWeights.Normal,
+                Background = (d == durationSec) ? SvllBlue : Brushes.White,
+                Foreground = (d == durationSec) ? Brushes.White : TextDark,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand
+            };
+            btn.Click += (s, e) =>
+            {
+                durationSec = d;
+                endTime = startTime.AddSeconds(durationSec);
+                lblTimeRange.Text = $"⏱️ Range: {startTime:yyyy-MM-dd HH:mm:ss}  →  {endTime:HH:mm:ss} ({durationSec} Seconds)";
+                foreach (var b in durButtons)
+                {
+                    bool isCur = (string)b.Content == lbl;
+                    b.FontWeight = isCur ? FontWeights.Bold : FontWeights.Normal;
+                    b.Background = isCur ? SvllBlue : Brushes.White;
+                    b.Foreground = isCur ? Brushes.White : TextDark;
+                }
+            };
+            durButtons.Add(btn);
+            durStack.Children.Add(btn);
+        }
+        Grid.SetRow(durStack, 2);
+        mainGrid.Children.Add(durStack);
+
+        // 4. Progress, Status and Timer Area
+        var statusCard = new Border
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        var statusStack = new StackPanel();
+
+        var lblStatus = new TextBlock
+        {
+            Text = "Ready to capture evidence clip. Click 'Start Capture' below to begin.",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextDark,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        statusStack.Children.Add(lblStatus);
+
+        var pbar = new ProgressBar
+        {
+            Height = 14,
+            Minimum = 0,
+            Maximum = 100,
+            Value = 0,
+            Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129)), // Emerald
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        statusStack.Children.Add(pbar);
+
+        var timerRow = new Grid();
+        timerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        timerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var lblTimer = new TextBlock
+        {
+            Text = "Elapsed: 00:00 / 01:00",
+            FontSize = 11,
+            FontFamily = new FontFamily("Consolas, Segoe UI"),
+            Foreground = TextSubtle
+        };
+        Grid.SetColumn(lblTimer, 0);
+        timerRow.Children.Add(lblTimer);
+
+        var lblFileSize = new TextBlock
+        {
+            Text = "Format: MP4 (Lossless RTSP Stream)",
+            FontSize = 10.5,
+            Foreground = TextSubtle
+        };
+        Grid.SetColumn(lblFileSize, 1);
+        timerRow.Children.Add(lblFileSize);
+
+        statusStack.Children.Add(timerRow);
+        statusCard.Child = statusStack;
+        Grid.SetRow(statusCard, 3);
+        mainGrid.Children.Add(statusCard);
+
+        // 5. Actions Row
+        var actRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+
+        var btnStart = new Button
+        {
+            Content = "▶ Start Capture",
+            Height = 32,
+            Padding = new Thickness(18, 0, 18, 0),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)), // Emerald
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        actRow.Children.Add(btnStart);
+
+        var btnStopEarly = new Button
+        {
+            Content = "⏹ Stop & Save Now",
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Background = SvllBlue,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        actRow.Children.Add(btnStopEarly);
+
+        var btnPlayClip = new Button
+        {
+            Content = "▶ Play Clip",
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Background = SvllBlue,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        actRow.Children.Add(btnPlayClip);
+
+        var btnOpenFolder = new Button
+        {
+            Content = "📂 Open Folder",
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Foreground = TextDark,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        actRow.Children.Add(btnOpenFolder);
+
+        var btnCancel = new Button
+        {
+            Content = "Close",
+            Height = 32,
+            Padding = new Thickness(16, 0, 16, 0),
+            FontSize = 11.5,
+            Background = Brushes.White,
+            Foreground = TextDark,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand
+        };
+        actRow.Children.Add(btnCancel);
+
+        Grid.SetRow(actRow, 4);
+        mainGrid.Children.Add(actRow);
+
+        dlg.Content = mainGrid;
+
+        MediaPlayer? recordPlayer = null;
+        DispatcherTimer? recTimer = null;
+        DateTime recStartTime = DateTime.MinValue;
+        string savedFilePath = "";
+        bool isCapturing = false;
+
+        void CleanupRecording(bool deleteIncomplete = false)
+        {
+            recTimer?.Stop();
+            recTimer = null;
+            if (recordPlayer != null)
+            {
+                try
+                {
+                    if (recordPlayer.NativeReference != IntPtr.Zero)
+                    {
+                        recordPlayer.Stop();
+                    }
+                    recordPlayer.Dispose();
+                }
+                catch { }
+                recordPlayer = null;
+            }
+            if (deleteIncomplete && !string.IsNullOrEmpty(savedFilePath) && File.Exists(savedFilePath))
+            {
+                try { File.Delete(savedFilePath); } catch { }
+            }
+            isCapturing = false;
+        }
+
+        void FinishCapture(bool success)
+        {
+            CleanupRecording(false);
+
+            if (success && File.Exists(savedFilePath))
+            {
+                try { SystemSounds.Asterisk.Play(); } catch { }
+
+                double mb = 0;
+                try
+                {
+                    var fi = new FileInfo(savedFilePath);
+                    mb = fi.Length / (1024.0 * 1024.0);
+                }
+                catch { }
+
+                pbar.Value = 100;
+                lblStatus.Text = $"✅ 1-Minute Evidence Clip successfully captured!\nSaved to: {savedFilePath}\nTotal Size: {mb:0.0} MB";
+                lblTimer.Text = $"Completed: {TimeSpan.FromSeconds(durationSec):mm\\:ss}";
+                lblFileSize.Text = $"Size: {mb:0.0} MB";
+
+                btnStopEarly.Visibility = Visibility.Collapsed;
+                btnPlayClip.Visibility = Visibility.Visible;
+                btnOpenFolder.Visibility = Visibility.Visible;
+                btnCancel.Content = "Done";
+            }
+            else
+            {
+                lblStatus.Text = "Capture stopped or stream was empty. Please check NVR connection.";
+                btnStopEarly.Visibility = Visibility.Collapsed;
+                btnStart.Visibility = Visibility.Visible;
+                btnCancel.Content = "Close";
+            }
+        }
+
+        btnStart.Click += (s, e) =>
+        {
+            if (_globalLibVLC == null)
+            {
+                MessageBox.Show("VLC video engine is not initialized. Please ensure workstation was launched properly.", "Video Engine Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            try
+            {
+                if (!Directory.Exists(clipsFolder)) Directory.CreateDirectory(clipsFolder);
+                string cleanDev = System.Text.RegularExpressions.Regex.Replace(device.Name, @"[^\w\-]", "_");
+                string fileName = $"SVLL_Clip_{cleanDev}_Ch{channel:D2}_{startTime:yyyyMMdd_HHmmss}_{durationSec}s.mp4";
+                savedFilePath = Path.Combine(clipsFolder, fileName);
+                string vlcDst = savedFilePath.Replace('\\', '/');
+
+                string clipUrl = NvrStreamHelper.BuildRtspPlaybackUrl(device, channel, startTime, endTime, 1.0f);
+
+                // Disable duration buttons and start button
+                foreach (var b in durButtons) b.IsEnabled = false;
+                btnStart.Visibility = Visibility.Collapsed;
+                btnStopEarly.Visibility = Visibility.Visible;
+                btnCancel.Content = "Cancel";
+
+                lblStatus.Text = $"Connecting to NVR stream buffer ({device.Host})...";
+                pbar.IsIndeterminate = true;
+
+                recordPlayer = new MediaPlayer(_globalLibVLC);
+                var media = new Media(_globalLibVLC, clipUrl, FromType.FromLocation);
+                media.AddOption(":rtsp-tcp");
+                media.AddOption(":network-caching=1000");
+                media.AddOption($":sout=#std{{access=file,mux=mp4,dst='{vlcDst}'}}");
+                media.AddOption(":sout-keep");
+
+                recStartTime = DateTime.Now;
+                isCapturing = true;
+
+                recordPlayer.Play(media);
+
+                recTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                recTimer.Tick += (ts, te) =>
+                {
+                    if (!isCapturing) return;
+
+                    double elapsedSec = (DateTime.Now - recStartTime).TotalSeconds;
+                    pbar.IsIndeterminate = false;
+                    double pct = Math.Clamp((elapsedSec / durationSec) * 100, 0, 100);
+                    pbar.Value = pct;
+
+                    TimeSpan curTs = TimeSpan.FromSeconds(elapsedSec);
+                    TimeSpan totalTs = TimeSpan.FromSeconds(durationSec);
+                    lblTimer.Text = $"Capturing: {curTs:mm\\:ss} / {totalTs:mm\\:ss} ({pct:0}%)";
+
+                    lblStatus.Text = $"🔴 Recording stream from {device.Name} (Ch {channel:D2})...";
+
+                    if (File.Exists(savedFilePath))
+                    {
+                        try
+                        {
+                            var fi = new FileInfo(savedFilePath);
+                            double mb = fi.Length / (1024.0 * 1024.0);
+                            lblFileSize.Text = $"Size: {mb:0.0} MB  •  MP4";
+                        }
+                        catch { }
+                    }
+
+                    // Check completion condition
+                    bool isStreamEnded = false;
+                    try
+                    {
+                        if (recordPlayer != null && recordPlayer.NativeReference != IntPtr.Zero)
+                        {
+                            var st = recordPlayer.State;
+                            if (st == VLCState.Ended || st == VLCState.Stopped) isStreamEnded = true;
+                        }
+                    }
+                    catch { }
+
+                    if (elapsedSec >= durationSec || isStreamEnded)
+                    {
+                        FinishCapture(true);
+                    }
+                };
+                recTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                CleanupRecording(true);
+                lblStatus.Text = $"Error starting capture: {ex.Message}";
+                btnStart.Visibility = Visibility.Visible;
+                btnStopEarly.Visibility = Visibility.Collapsed;
+            }
+        };
+
+        btnStopEarly.Click += (s, e) =>
+        {
+            FinishCapture(true);
+        };
+
+        btnPlayClip.Click += (s, e) =>
+        {
+            if (!string.IsNullOrEmpty(savedFilePath) && File.Exists(savedFilePath))
+            {
+                try { Process.Start(new ProcessStartInfo { FileName = savedFilePath, UseShellExecute = true }); } catch { }
+            }
+        };
+
+        btnOpenFolder.Click += (s, e) =>
+        {
+            if (!string.IsNullOrEmpty(savedFilePath) && File.Exists(savedFilePath))
+            {
+                try { Process.Start("explorer.exe", $"/select,\"{savedFilePath}\""); } catch { }
+            }
+            else if (Directory.Exists(clipsFolder))
+            {
+                try { Process.Start("explorer.exe", clipsFolder); } catch { }
+            }
+        };
+
+        btnCancel.Click += (s, e) =>
+        {
+            if (isCapturing)
+            {
+                var res = MessageBox.Show("A video capture is currently in progress. Do you want to cancel and delete the incomplete clip?", "Cancel Capture", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (res == MessageBoxResult.Yes)
+                {
+                    CleanupRecording(true);
+                    dlg.Close();
+                }
+            }
+            else
+            {
+                CleanupRecording(false);
+                dlg.Close();
+            }
+        };
+
+        dlg.Closing += (s, e) =>
+        {
+            CleanupRecording(isCapturing);
+        };
+
+        dlg.ShowDialog();
     }
 
     // ─── 6. Action Handlers (Snapshots, RTSP, Web, Backup) ───────────────────

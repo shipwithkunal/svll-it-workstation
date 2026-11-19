@@ -1,4 +1,4 @@
-﻿# =========================================================================
+# =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
 # Target: SVLL IT Support Workstation (User Edition v1.2)
 # Developed by: Kunal Turkar
