@@ -374,3 +374,96 @@ Start-Process node -ArgumentList "./node_modules/meshcentral" -WindowStyle Hidde
 ### 7. Modern UI Overhaul & Dark Mode Contrast Fix
 - **Deep Slate Palette**: Polished `#0F172A` background with `#1E293B` cards, `#334155` borders, and high-contrast typography.
 - **Organized Tool Layout**: Logical multi-hub categorization across Operations, CCTV, Playbooks, Automation, and Security.
+
+---
+
+## 12. Version 1.2 Enterprise Maintenance & Hardening Release
+
+### 1. Antivirus / Windows Defender Exclusion Automation & Service Self-Healing
+- **Automatic Defender Exclusions**: In `SvllMeshAgentService.cs` and Inno Setup `[Code] CurStepChanged`, the system automatically provisions Windows Defender exclusion paths for `C:\Program Files\Mesh Agent` and the application directory (`{app}`), as well as process exclusions for `MeshAgent.exe`, `MeshService64.exe`, `SVLL-IT-Workstation-User.exe`, and `SVLL-IT-Workstation-Admin.exe`.
+- **Inbound & Outbound Firewall Rules**: Enforces explicit firewall rules for Mesh Agent (`Port 8086`) and AegisMesh (`Port 5055`), preventing firewall silent blocking.
+- **Auto-Recovery on Service Crash**: Sets Windows Service failure recovery actions (`sc.exe failure "Mesh Agent" reset= 0 actions= restart/5000/restart/5000/restart/5000`) ensuring the agent automatically restarts 5 seconds after any unexpected crash or termination.
+
+### 2. Fully Offline .NET 9 Desktop Runtime Bundling
+- **Integrated Microsoft .NET 9 Setup**: Bundles official Microsoft .NET 9 Desktop Runtime x64 (`dotnet9-desktop-runtime-win-x64.exe`, 57.9 MB) inside the Inno Setup installers for both Admin and User editions.
+- **Pre-Install Registry Check**: Custom Pascal script `NeedsDotNet9()` verifies `HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App`. If .NET 9 is missing, the installer silently runs the bundled runtime installer (`/install /quiet /norestart`) before launching the workstation application.
+- **100% Offline Rollout**: Zero external internet connectivity is required during fresh PC setup or OS reinstalls.
+
+### 3. Port Obfuscation & Privacy on User Edition Executive Dashboard
+- **Conditional Compilation Security**: Gated KPI dashboard cards with `#if BUILD_ADMIN` / `#else`.
+- **End-User Privacy**: The User edition replaces raw networking ports with clean, professional status badges:
+  - `🌐 WORKSTATION STATE`: "ONLINE" | "Connected to SVLL Corporate Network"
+  - `📡 IT REMOTE AGENT`: "ACTIVE & READY" | "Background IT Support Connection"
+  - `⚡ TURBO SHARE`: "LAN ACTIVE" | "Fast Peer-to-Peer File Transfer"
+- Eliminates end-user confusion and avoids exposing internal socket port numbers (`5055`, `5056`, etc.).
+
+### 4. Advanced Storage & Drive Cleanup Studio (Hub 9, Admin Edition Exclusive)
+- **Visual Drive Capacity Gauge**: Instant drive selection (`C:\`, `D:\`) displaying total size, used GB, free GB, and color-coded capacity meter.
+- **Deep Multi-Category System Scanner**:
+  - Windows Update Download Cache (`%SystemRoot%\SoftwareDistribution\Download`)
+  - Windows System Temp (`%SystemRoot%\Temp`)
+  - User Temporary Data (`%TEMP%` & `%LOCALAPPDATA%\Temp`)
+  - Google Chrome & Microsoft Edge Browser Caches & Code Caches
+  - CBS, DISM, and Panther Setup Logs (`%SystemRoot%\Logs\CBS`, `Panther`)
+  - Windows Error Reporting & Crash Dumps (`%LOCALAPPDATA%\CrashDumps`, `WER`)
+  - Windows Prefetch Cache (`%SystemRoot%\Prefetch`)
+  - Delivery Optimization Peer Caches (`%LOCALAPPDATA%\Microsoft\Windows\DeliveryOptimization`)
+  - Windows Explorer Thumbnail Caches
+  - Windows Recycle Bin (via native Win32 `SHEmptyRecycleBin`)
+- **Large File Hunter (> 100 MB)**: Rapid disk crawl reporting the top 60 largest files with absolute path, size, and modified date.
+- **Selective Deletion**: Checkbox-driven selection, confirmation prompts, resilient deletion skipping locked/in-use files, live progress bar, deletion log console, and dynamic recalculation of freed storage.
+
+### 5. Daily PC & Network Problem Solutions Guide (Hub 3 Playbook)
+- **Interactive Self-Help for Normal Users**: 10 common daily office IT issues designed with a 3-step visual flowchart box (`[1] -> [2] -> [3]`) and clear colored badges:
+  1. Wi-Fi / Internet Disconnected & No Default Gateway
+  2. Network Printer Shows Offline or Print Queue Stuck
+  3. Outlook Disconnected, Password Loop, or MAPI Error
+  4. Computer Running Very Slow, Lagging Mouse, or 100% Disk
+  5. No Sound or Microphone Not Working in Teams / Zoom / Browser
+  6. Second Monitor / Projector Shows "No Signal" or Black Screen
+  7. Excel / Word Frozen, Not Responding, or Unsaved File Recovery
+  8. USB Pen Drive or External Hard Disk Not Showing in This PC
+  9. Windows Password Expired or Account Locked Out
+  10. Blue Screen of Death (BSOD) / System Sudden Restart Survival
+- **One-Click Instant Auto-Fix**: Direct buttons to flush DNS, restart the print spooler, purge Outlook credential cache tokens, compact working set RAM, and extend displays.
+
+### 6. CCTV Live Wall Bug Fixes & Slot Focus
+- **Camera Slot Focus (1x1 Matrix Mode)**: Fixed slot overwrite bug in `src/MainWindow.CctvNvr.cs`. Double-clicking any camera slot or clicking the dedicated `⛶ Focus` button temporarily focuses that slot in 1x1 view without destroying Slot 0's assigned camera. Double-clicking again restores the previous multi-grid layout (2x2, 3x3, 4x4).
+- **Snapshot Capture**: Dedicated `📷 Snap` button on every camera header captures the active frame to PNG with timestamp overlay.
+- **Dedicated Zoom Reset**: Prominent crimson `✕ Reset Zoom` button resets pan/crop bounds to 1.0x.
+- **Bold Fullscreen Wall (F11)**: High-visibility `#0284C7` button on the top toolbar for zero-distraction security monitoring.
+
+### 7. Baseline Profile Compliance & Auditor Studio (Hub 3)
+- **4 Tailored Corporate Profiles**:
+  - `🏢 SVLL Enterprise Standard (General Office)`
+  - `🚀 SVLL High-Performance Workstation (CAD, Heavy Compute)`
+  - `🛡️ SVLL Zero-Trust Hardened Branch (Strict Compliance & Isolation)`
+  - `🔋 SVLL Mobile / Remote Field (Battery Resilient)`
+- **14 Live Audited Rules**: Evaluates real OS settings via Registry, WMI, and PowerShell:
+  1. Windows Defender Antivirus Real-time Protection
+  2. Windows Defender Tamper Protection
+  3. User Account Control (UAC) Policy Enforcement
+  4. Windows Firewall Comprehensive Shield (Domain, Public, Private)
+  5. Disable Link-Local Multicast Name Resolution (LLMNR to mitigate poisoning)
+  6. Disable Insecure Legacy SMBv1 Protocol
+  7. Enterprise Energy & Performance Power Scheme (Ultimate Performance vs Balanced)
+  8. Working Set Standby Memory & Page Cache Trimming
+  9. Windows Desktop Visual Effects Optimization
+  10. TCP Protocol Stack Window Auto-Tuning (Normal)
+  11. Corporate DNS Resolver Cache & Fast Lookup Hygiene
+  12. Windows Diagnostic Telemetry Suppression (AllowTelemetry = 0)
+  13. Automated Temporary & User Cache Hygiene
+  14. Windows Update Delivery Optimization (P2P Bandwidth Control)
+- **Live Compliance Score Dial**: Circular score gauge (`85% COMPLIANT`), progress bar, and pass/fail counts.
+- **Remediation & Export**: `[ ⚡ Enforce All Compliance Rules ]`, individual `[ ⚡ Remediate Now ]` per rule, and `[ 📄 Export Audit Certificate ]` for enterprise compliance audits.
+
+---
+
+## 13. Release Checksums (v1.2)
+
+| File | SHA256 Hash | Size |
+| :--- | :--- | :--- |
+| **`SVLL-IT-Workstation-Admin-v1.2-Setup.exe`** | `91b7618d674a7498867f4cee46a25eae85751c10888eee8727fe697e3e1f6db4` | 334.7 MB |
+| **`SVLL-IT-Workstation-User-v1.2-Setup.exe`** | `76ada0055ed62fb2a28535fda40b85d0480f5e267d476afb06d9635bfb3abf69` | 334.66 MB |
+| **`SVLL-IT-Workstation-v1.2-Setup.exe`** (Alias)| `76ada0055ed62fb2a28535fda40b85d0480f5e267d476afb06d9635bfb3abf69` | 334.66 MB |
+| **`dotnet9-desktop-runtime-win-x64.exe`** | `83ef1d1e4438fa7419e1ad20399d86fa41e4d3a283921ea4f8ff4cbda45ae785` | 57.91 MB |

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -280,6 +280,7 @@ public partial class MainWindow
         kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Security Index
         kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Turbo Share
 
+#if BUILD_ADMIN
         int totalDevs = FleetRegistryService.Instance.GetAllDevices().Count;
         int onlineMesh = SvllMeshListener.Instance.ConnectedCount;
 
@@ -290,6 +291,15 @@ public partial class MainWindow
         var kpi2 = CreateKpiCard("📡 AEGIS MESH", "PORT 5055", "Active P2P Socket Engine", "AdminCommandCenter", 1);
         Grid.SetColumn(kpi2, 1);
         kpiGrid.Children.Add(kpi2);
+#else
+        var kpi1 = CreateKpiCard("🌐 WORKSTATION STATE", "ONLINE", "Connected to SVLL Corporate Network", "Network", 0);
+        Grid.SetColumn(kpi1, 0);
+        kpiGrid.Children.Add(kpi1);
+
+        var kpi2 = CreateKpiCard("📡 IT REMOTE AGENT", "ACTIVE & READY", "Background IT Support Connection", "RemoteClient", 1);
+        Grid.SetColumn(kpi2, 1);
+        kpiGrid.Children.Add(kpi2);
+#endif
 
         int totalCams = NvrDeviceStorage.Instance.GetDevices().Sum(d => Math.Max(1, d.ChannelCount));
         var kpi3 = CreateKpiCard("📹 CCTV SURVEILLANCE", $"{totalCams} Channels", "CP PLUS, Hikvision, Dahua", "CctvNvrMonitor", 2);
@@ -300,7 +310,11 @@ public partial class MainWindow
         Grid.SetColumn(kpi4, 3);
         kpiGrid.Children.Add(kpi4);
 
+#if BUILD_ADMIN
         var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "PORT 5056", "Gigabit LAN Direct Stream", "FastFileShare", 4);
+#else
+        var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "LAN ACTIVE", "Fast Peer-to-Peer File Transfer", "FastFileShare", 4);
+#endif
         Grid.SetColumn(kpi5, 4);
         kpiGrid.Children.Add(kpi5);
 

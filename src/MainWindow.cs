@@ -225,6 +225,7 @@ public partial class MainWindow : Window
             Glyph = "\uE82D",
             SubTools = new()
             {
+                ("UserFixesGuide", "Daily PC & Network Solutions", "💡"),
                 ("ProvisioningWizard", "New PC Setup Wizard", "🚀"),
                 ("FastFileShare", "Turbo LAN File Share", "⚡"),
                 ("Library", "IT Command Playbook", "📖"),
@@ -290,7 +291,8 @@ public partial class MainWindow : Window
             SubTools = new()
             {
                 ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
-                ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺")
+                ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺"),
+                ("AdvanceDriveCleanup", "Advanced Storage & Drive Cleanup", "🧹")
             }
         }
 #endif
@@ -1656,6 +1658,7 @@ public partial class MainWindow : Window
             "Cleanup" => BuildCleanupView(),
             "ConfigManager" => BuildConfigManagerView(),
             "About" => BuildAboutView(),
+            "UserFixesGuide" => BuildUserProblemSolutionsView(),
             "ProvisioningWizard" => BuildProvisioningWizardView(),
             "FastFileShare" => BuildFastFileShareView(),
             "StorageSmart" => BuildStorageSmartView(),
@@ -1673,6 +1676,7 @@ public partial class MainWindow : Window
             "AdminCommandCenter" => BuildAdminCommandCenterView(),
             "AdminTickets" => BuildTicketAdminDeskView(),
             "AdminSystemRepairs" => BuildAdminSystemRepairsView(),
+            "AdvanceDriveCleanup" => BuildAdvanceDriveCleanupView(),
 #endif
             "ProcessShield" => BuildProcessShieldView(),
             "SecurityHardening" => BuildSecurityHardeningView(),

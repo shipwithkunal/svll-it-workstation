@@ -822,10 +822,14 @@ public class SvllMeshAgentService
             string exe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
             if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
 
+            string appDir = AppDomain.CurrentDomain.BaseDirectory;
+
+            // -1. Pre-emptively register Windows Defender and Firewall exclusions
+            EnsureAntivirusAndFirewallExclusions(appDir);
+
             // 0. Auto-install and start MeshCentral Agent Windows Service under SYSTEM
             try
             {
-                string appDir = AppDomain.CurrentDomain.BaseDirectory;
                 string meshExe = Path.Combine(appDir, "tools", "MeshService64.exe");
                 if (!File.Exists(meshExe))
                 {
@@ -842,6 +846,20 @@ public class SvllMeshAgentService
                         CreateNoWindow = true
                     });
                     pMesh?.WaitForExit(6000);
+
+                    // Configure service auto-restart on unexpected termination
+                    try
+                    {
+                        using var pRec = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "sc.exe",
+                            Arguments = "failure \"Mesh Agent\" reset= 0 actions= restart/5000/restart/5000/restart/5000",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                        pRec?.WaitForExit(2000);
+                    }
+                    catch { }
 
                     using var pStartMesh = Process.Start(new ProcessStartInfo
                     {
@@ -1052,5 +1070,48 @@ public class SvllMeshAgentService
         }
         catch { }
         return 0;
+    }
+
+    /// <summary>
+    /// Pre-emptively registers Windows Defender Antivirus and Windows Firewall exclusions
+    /// so security scanners do not quarantine or block MeshCentral Agent (MeshService64.exe).
+    /// </summary>
+    public static void EnsureAntivirusAndFirewallExclusions(string appDir)
+    {
+        try
+        {
+            // 1. Windows Defender Exclusions (Paths and Process names)
+            string psCmd = $"Add-MpPreference -ExclusionPath 'C:\\Program Files\\Mesh Agent', '{appDir}' -ErrorAction SilentlyContinue; " +
+                           $"Add-MpPreference -ExclusionProcess 'MeshAgent.exe', 'MeshService64.exe', 'SVLL-IT-Workstation-User.exe', 'SVLL-IT-Workstation-Admin.exe' -ErrorAction SilentlyContinue";
+
+            using var pDef = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"{psCmd}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pDef?.WaitForExit(3000);
+
+            // 2. Windows Firewall Rules for MeshAgent
+            using var pFwMesh = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"MeshCentral Agent Inbound\" dir=in action=allow program=\"C:\\Program Files\\Mesh Agent\\MeshAgent.exe\" enable=yes",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pFwMesh?.WaitForExit(1500);
+
+            using var pFwMeshOut = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"MeshCentral Agent Outbound\" dir=out action=allow program=\"C:\\Program Files\\Mesh Agent\\MeshAgent.exe\" enable=yes",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pFwMeshOut?.WaitForExit(1500);
+        }
+        catch { }
     }
 }

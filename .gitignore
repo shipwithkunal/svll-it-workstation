@@ -8,6 +8,7 @@ publish-user/
 publish-server/
 release/*.exe
 release/*.zip
+*dotnet9*.exe
 *.db
 !installer/app_transparent.ico
 

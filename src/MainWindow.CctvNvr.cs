@@ -497,10 +497,11 @@ public partial class MainWindow
         // Right Action Tools: Fullscreen, Add NVR, Snap All
         var rightTools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        var btnFullscreen = CctvHeaderButton("⛶ Fullscreen", Brushes.White, TextDark, () =>
+        var btnFullscreen = CctvHeaderButton("⛶ FULLSCREEN WALL (F11)", new SolidColorBrush(Color.FromRgb(2, 132, 199)), Brushes.White, () =>
         {
             ToggleCctvFullscreen();
-        }, "Enter immersive fullscreen surveillance video wall mode (Press Esc to exit)");
+        }, "Enter immersive edge-to-edge fullscreen surveillance video wall mode (Press Esc or F11 to exit)");
+        btnFullscreen.FontWeight = FontWeights.Bold;
         rightTools.Children.Add(btnFullscreen);
 
         var btnAddNvr = CctvHeaderButton("➕ Add NVR / DVR", SvllBlue, Brushes.White, () =>
@@ -2780,25 +2781,46 @@ public partial class MainWindow
 
         int totalCells = rows * cols;
 
-        // Stop any media players that are outside the new grid size
-        foreach (var kvp in _slotMediaPlayers)
+        if (_cctvGridSize == 1)
         {
-            if (kvp.Key >= totalCells)
+            // In 1x1 Focus mode, only keep the selected slot's stream active
+            foreach (var kvp in _slotMediaPlayers)
             {
-                try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
+                if (kvp.Key != _cctvSelectedSlot)
+                {
+                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
+                }
             }
-        }
 
-        for (int i = 0; i < totalCells; i++)
-        {
-            int slotIdx = i;
-            int r = i / cols;
-            int c = i % cols;
-
+            // Render selected slot full size without mutating or destroying slot 0's camera!
+            int slotIdx = _cctvSelectedSlot;
             var cellUi = BuildCameraCellUi(slotIdx);
-            Grid.SetRow(cellUi, r);
-            Grid.SetColumn(cellUi, c);
+            Grid.SetRow(cellUi, 0);
+            Grid.SetColumn(cellUi, 0);
             _cctvMainGridContainer.Children.Add(cellUi);
+        }
+        else
+        {
+            // Multi-grid mode (2x2, 3x3, 4x4)
+            foreach (var kvp in _slotMediaPlayers)
+            {
+                if (kvp.Key >= totalCells)
+                {
+                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
+                }
+            }
+
+            for (int i = 0; i < totalCells; i++)
+            {
+                int slotIdx = i;
+                int r = i / cols;
+                int c = i % cols;
+
+                var cellUi = BuildCameraCellUi(slotIdx);
+                Grid.SetRow(cellUi, r);
+                Grid.SetColumn(cellUi, c);
+                _cctvMainGridContainer.Children.Add(cellUi);
+            }
         }
 
         int totalCams = GetAllAvailableCameras(_cctvShowOnlyFavorites).Count;
@@ -2830,9 +2852,11 @@ public partial class MainWindow
             Padding = new Thickness(8, 4, 8, 4)
         };
         var headGrid = new Grid();
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // 0: Title
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 1: Stats
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 2: Reset Zoom
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 3: Snap
+        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // 4: Focus Toggle
 
         var lblTitle = new TextBlock
         {
@@ -2863,7 +2887,7 @@ public partial class MainWindow
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(7, 0, 7, 0),
-            Margin = new Thickness(8, 0, 0, 0),
+            Margin = new Thickness(6, 0, 0, 0),
             Background = new SolidColorBrush(Color.FromRgb(220, 38, 38)), // High visibility crimson
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
@@ -2879,6 +2903,58 @@ public partial class MainWindow
         Grid.SetColumn(btnCellResetZoom, 2);
         headGrid.Children.Add(btnCellResetZoom);
         _cellResetZoomBtns[slotIndex] = btnCellResetZoom;
+
+        var btnCellSnap = new Button
+        {
+            Content = "📷",
+            Height = 20,
+            Width = 26,
+            FontSize = 9.5,
+            Margin = new Thickness(5, 0, 0, 0),
+            Background = new SolidColorBrush(Color.FromArgb(180, 30, 41, 59)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            ToolTip = "Capture instant high-resolution snapshot from this camera"
+        };
+        btnCellSnap.Click += (s, e) =>
+        {
+            CaptureSingleSnapshot(slotIndex);
+            e.Handled = true;
+        };
+        Grid.SetColumn(btnCellSnap, 3);
+        headGrid.Children.Add(btnCellSnap);
+
+        var btnCellFocus = new Button
+        {
+            Content = (_cctvGridSize == 1) ? "◀ Restore" : "⛶ Focus",
+            Height = 20,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(6, 0, 6, 0),
+            Margin = new Thickness(5, 0, 0, 0),
+            Background = (_cctvGridSize == 1) ? new SolidColorBrush(Color.FromRgb(14, 165, 233)) : new SolidColorBrush(Color.FromArgb(180, 51, 65, 85)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            ToolTip = (_cctvGridSize == 1) ? "Return to multi-camera grid layout" : "Focus this camera in 1x1 full screen (Double-click also works)"
+        };
+        btnCellFocus.Click += (s, e) =>
+        {
+            if (_cctvGridSize > 1)
+            {
+                _previousMultiGridSize = _cctvGridSize;
+                _cctvSelectedSlot = slotIndex;
+                SetCctvGridLayout(1);
+            }
+            else
+            {
+                SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+            }
+            e.Handled = true;
+        };
+        Grid.SetColumn(btnCellFocus, 4);
+        headGrid.Children.Add(btnCellFocus);
 
         headerBar.Child = headGrid;
         headerBar.Cursor = Cursors.Hand;
@@ -2896,10 +2972,7 @@ public partial class MainWindow
                 else if (_cctvGridSize > 1)
                 {
                     _previousMultiGridSize = _cctvGridSize;
-                    if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
-                    {
-                        _cctvSlots[0] = assigned;
-                    }
+                    _cctvSelectedSlot = slotIndex;
                     SetCctvGridLayout(1);
                 }
                 else
@@ -3025,10 +3098,7 @@ public partial class MainWindow
                     else if (_cctvGridSize > 1)
                     {
                         _previousMultiGridSize = _cctvGridSize;
-                        if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
-                        {
-                            _cctvSlots[0] = assigned;
-                        }
+                        _cctvSelectedSlot = slotIndex;
                         SetCctvGridLayout(1);
                     }
                     else
@@ -3217,10 +3287,7 @@ public partial class MainWindow
             if (_cctvGridSize > 1)
             {
                 _previousMultiGridSize = _cctvGridSize;
-                if (slotIndex > 0 && _cctvSlots.TryGetValue(slotIndex, out var assigned))
-                {
-                    _cctvSlots[0] = assigned;
-                }
+                _cctvSelectedSlot = slotIndex;
                 SetCctvGridLayout(1);
             }
             else
