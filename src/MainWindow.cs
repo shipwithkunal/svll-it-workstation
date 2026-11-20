@@ -67,8 +67,8 @@ public partial class MainWindow : Window
     public const string CurrentVersion = "1.2";
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Cyber-NOC Theme Defaults
-    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(37, 99, 235));
-    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(56, 189, 248));
+    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(96, 165, 250)); // High-contrast radiant blue in dark mode (#60A5FA)
+    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(147, 197, 253)); // Soft bright sky blue (#93C5FD)
     public static readonly SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
     public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(11, 15, 25));       // Deep Obsidian #0B0F19
     public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(15, 23, 42));   // Slate 900 #0F172A
@@ -1540,6 +1540,8 @@ public partial class MainWindow : Window
         IsDarkMode = isDark;
         if (isDark)
         {
+            SvllBlue.Color = Color.FromRgb(96, 165, 250);       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
+            SvllLightBlue.Color = Color.FromRgb(147, 197, 253);  // Blue 300 #93C5FD - bright soft sky blue
             BgApp.Color = Color.FromRgb(15, 23, 42);          // Slate 900 #0F172A
             BgSidebar.Color = Color.FromRgb(30, 41, 59);      // Slate 800 #1E293B
             BgCard.Color = Color.FromRgb(30, 41, 59);         // Slate 800 #1E293B
@@ -1562,11 +1564,13 @@ public partial class MainWindow : Window
             DangerText.Color = Color.FromRgb(252, 165, 165);
 
             InfoBg.Color = Color.FromRgb(15, 23, 42);
-            InfoBorder.Color = Color.FromRgb(30, 64, 175);
-            InfoText.Color = Color.FromRgb(147, 197, 253);
+            InfoBorder.Color = Color.FromRgb(59, 130, 246);   // Blue 500
+            InfoText.Color = Color.FromRgb(147, 197, 253);     // Blue 300
         }
         else
         {
+            SvllBlue.Color = Color.FromRgb(29, 78, 216);        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
+            SvllLightBlue.Color = Color.FromRgb(2, 132, 199);   // Sky 600 #0284C7
             BgApp.Color = Color.FromRgb(248, 250, 252);       // #F8FAFC
             BgSidebar.Color = Color.FromRgb(255, 255, 255);   // White
             BgCard.Color = Color.FromRgb(255, 255, 255);      // White

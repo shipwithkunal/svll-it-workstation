@@ -49,13 +49,13 @@ public partial class MainWindow
         });
         titleRow.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(224, 242, 254)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(186, 230, 253)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(10, 0, 0, 0),
-            Child = new TextBlock { Text = "PREDICTIVE MAINTENANCE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(3, 105, 161)) }
+            Child = new TextBlock { Text = "PREDICTIVE MAINTENANCE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = InfoText }
         });
         headerLeft.Children.Add(titleRow);
         headerLeft.Children.Add(new TextBlock

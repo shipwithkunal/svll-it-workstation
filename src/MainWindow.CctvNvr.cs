@@ -1639,7 +1639,7 @@ public partial class MainWindow
                 Text = $"{device.ChannelCount} Ch",
                 FontSize = 9.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(2, 132, 199))
+                Foreground = SvllBlue
             }
         };
         Grid.SetColumn(chBadge, 2);

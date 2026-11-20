@@ -144,10 +144,11 @@ public partial class MainWindow
 
         Border CreateKpiCard(string icon, string label, out TextBlock valBlock, Color accentColor)
         {
+            Color displayAccent = (IsDarkMode && accentColor.R < 100 && accentColor.G < 150) ? Color.FromRgb(96, 165, 250) : accentColor;
             var b = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(50, accentColor.R, accentColor.G, accentColor.B)),
+                Background = BgCardAlt,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(60, displayAccent.R, displayAccent.G, displayAccent.B)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 8, 10, 8),
@@ -164,7 +165,7 @@ public partial class MainWindow
                 Text = "Calculating...",
                 FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(accentColor),
+                Foreground = new SolidColorBrush(displayAccent),
                 Margin = new Thickness(0, 3, 0, 0)
             };
             sp.Children.Add(valBlock);

@@ -365,7 +365,8 @@ public partial class MainWindow
         _listLargeFiles = new ListView
         {
             Height = 360,
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : Brushes.White,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             ItemsSource = _largeFilesFound
@@ -419,6 +420,7 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 0, 4)
         };
         actionLeft.Children.Add(_lblCleanupSelectedSummary);
+        UpdateSelectedSummary();
 
         _lblCleanupActionStatus = new TextBlock
         {
@@ -535,6 +537,7 @@ public partial class MainWindow
 
     private void RefreshDriveCapacityMeter()
     {
+        if (_lblCleanupDriveTitle == null || _lblCleanupDriveSpace == null || _pbCleanupDriveUsage == null || _cmbCleanupDrive == null) return;
         try
         {
             string root = GetSelectedDriveRoot();
@@ -802,6 +805,7 @@ public partial class MainWindow
 
     private void UpdateSelectedSummary()
     {
+        if (_lblCleanupSelectedSummary == null) return;
         long selBytes = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.TotalBytes);
         int selCount = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.FileCount);
         int catCount = _cleanupCategories.Count(c => c.IsChecked);

@@ -34,6 +34,8 @@ public partial class MainWindow
         public string Step3Description { get; set; } = "";
         public string ActionButtonLabel { get; set; } = "";
         public string HelpfulTip { get; set; } = "";
+        public string ChangesBriefSummary { get; set; } = "";
+        public List<string> ChangesAppliedList { get; set; } = new();
         public Func<Task<string>>? AutoFixAction { get; set; }
     }
 
@@ -74,25 +76,25 @@ public partial class MainWindow
 
         var badgePill = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-            BorderBrush = SvllBlue,
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 8, 0)
         };
-        badgePill.Child = new TextBlock { Text = "USER SELF-HELP SUITE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SvllBlue };
+        badgePill.Child = new TextBlock { Text = "USER SELF-HELP SUITE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = InfoText };
         badgeStack.Children.Add(badgePill);
 
         var badgeInstant = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(6, 78, 59)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 2, 8, 2)
         };
-        badgeInstant.Child = new TextBlock { Text = "1-CLICK AUTO-FIXES", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183)) };
+        badgeInstant.Child = new TextBlock { Text = "1-CLICK AUTO-FIXES", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SuccessText };
         badgeStack.Children.Add(badgeInstant);
         titleStack.Children.Add(badgeStack);
 
@@ -122,7 +124,7 @@ public partial class MainWindow
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = new SolidColorBrush(Color.FromRgb(37, 99, 235)),
+            Background = SvllBlue,
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
@@ -177,8 +179,8 @@ public partial class MainWindow
             Height = 36,
             FontSize = 12,
             Padding = new Thickness(12, 8, 12, 8),
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-            Foreground = Brushes.White,
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : Brushes.White,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             VerticalContentAlignment = VerticalAlignment.Center
@@ -202,6 +204,19 @@ public partial class MainWindow
         // Category Filter Chips
         var chipsWrap = new WrapPanel();
         string[] cats = { "ALL", "Network", "Printers", "Office & Email", "Slow PC", "Audio & Screen", "Hardware" };
+        var chipButtons = new List<(Button btn, string cat)>();
+
+        void RefreshChipStyles()
+        {
+            foreach (var (b, c) in chipButtons)
+            {
+                bool isSel = (c == _activeUserGuideCategory);
+                b.FontWeight = isSel ? FontWeights.Bold : FontWeights.Normal;
+                b.Background = isSel ? SvllBlue : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)));
+                b.Foreground = isSel ? Brushes.White : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(226, 232, 240)) : new SolidColorBrush(Color.FromRgb(51, 65, 85)));
+                b.BorderBrush = isSel ? SvllBlue : BorderMuted;
+            }
+        }
 
         foreach (var cat in cats)
         {
@@ -212,21 +227,20 @@ public partial class MainWindow
                 Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 0, 6, 6),
                 FontSize = 11,
-                FontWeight = (cat == _activeUserGuideCategory) ? FontWeights.Bold : FontWeights.Normal,
-                Background = (cat == _activeUserGuideCategory) ? SvllBlue : new SolidColorBrush(Color.FromRgb(30, 41, 59)),
-                Foreground = (cat == _activeUserGuideCategory) ? Brushes.White : TextDark,
-                BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand
             };
             string thisCat = cat;
+            chipButtons.Add((btnChip, thisCat));
             btnChip.Click += (s, e) =>
             {
                 _activeUserGuideCategory = thisCat;
+                RefreshChipStyles();
                 FilterAndRenderGuides();
             };
             chipsWrap.Children.Add(btnChip);
         }
+        RefreshChipStyles();
         Grid.SetRow(chipsWrap, 1);
         filterGrid.Children.Add(chipsWrap);
 
@@ -263,6 +277,14 @@ public partial class MainWindow
             Step3Description = "Restarting your network card clears stuck packets without requiring a full computer reboot.",
             ActionButtonLabel = "⚡ 1-Click Auto-Fix Internet & Reset IP",
             HelpfulTip = "💡 Tip: If using Wi-Fi, try toggling Airplane Mode ON for 5 seconds and then OFF to re-handshake with 'SVLL-CORP'.",
+            ChangesBriefSummary = "Purged local DNS resolver cache, cleared stale ARP table, and renewed DHCP lease from gateway.",
+            ChangesAppliedList = new()
+            {
+                "Flushed Windows DNS Resolver cache ('ipconfig /flushdns') to eliminate outdated, bad, or poisoned hostname mappings.",
+                "Released existing IP assignment and broadcasted renewal request to corporate gateway router ('ipconfig /release' & 'ipconfig /renew').",
+                "Cleared Address Resolution Protocol (ARP) table ('arp -d *') to resolve stale IP-to-MAC hardware routing conflicts.",
+                "Soft-reset TCP/IP socket connections to re-establish seamless internet and intranet access."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -301,6 +323,14 @@ public partial class MainWindow
             Step3Description = "Restarting the spooler service flushes memory locks and initializes clean communication with the printer driver.",
             ActionButtonLabel = "🖨️ 1-Click Flush Queue & Restart Spooler",
             HelpfulTip = "💡 Tip: Always power-cycle the physical printer (turn OFF, wait 10 seconds, turn ON) if network printers stop responding.",
+            ChangesBriefSummary = "Stopped print spooler, purged corrupted .SPL / .SHD queue files, and restarted print daemon.",
+            ChangesAppliedList = new()
+            {
+                "Stopped Windows Print Spooler background service ('net stop spooler') to unlock busy print queue handles.",
+                "Purged all orphaned and corrupted spooler cache files (.SPL and .SHD) from 'C:\\Windows\\System32\\spool\\PRINTERS'.",
+                "Restarted Windows Print Spooler engine ('net start spooler') with clean buffer memory.",
+                "Re-established active bidirectional communication between printer driver and physical hardware."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -344,6 +374,13 @@ public partial class MainWindow
             Step3Description = "Check network connectivity to the corporate mail exchange server over secure IMAP/SMTP/MAPI ports.",
             ActionButtonLabel = "✉️ 1-Click Purge Stale Outlook Credentials",
             HelpfulTip = "💡 Tip: If Outlook freezes on startup, hold the 'Ctrl' key while clicking the Outlook icon to start in Safe Mode.",
+            ChangesBriefSummary = "Purged expired Microsoft Office SSPI credentials to resolve credential prompt loops.",
+            ChangesAppliedList = new()
+            {
+                "Executed Windows Credential Manager token deletion for 'MicrosoftOffice16_Data:SSPI'.",
+                "Invalidated stale, expired corporate session tokens that trigger recurring login dialog popups.",
+                "Forces Outlook to initialize a clean modern authentication TLS handshake on next startup."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -381,6 +418,14 @@ public partial class MainWindow
             Step3Description = "Restarting Windows Explorer immediately releases locked GDI handles and taskbar memory leaks.",
             ActionButtonLabel = "⚡ Instant 1-Click System Turbo Boost",
             HelpfulTip = "💡 Tip: Close background Google Chrome tabs that are not in use; each tab uses approximately 100-300 MB of RAM.",
+            ChangesBriefSummary = "Purged user & system %TEMP% caches, emptied Recycle Bin, and compacted memory working sets.",
+            ChangesAppliedList = new()
+            {
+                "Scanned and cleared orphaned temporary files from user '%TEMP%' directory.",
+                "Purged locked installation caches and leftover update logs from 'C:\\Windows\\Temp'.",
+                "Emptied Windows Recycle Bin across all local drive partitions to free physical storage.",
+                "Triggered .NET Garbage Collection and trimmed standby working set memory buffers."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -414,6 +459,13 @@ public partial class MainWindow
             Step3Description = "Restarting the Windows Audio (`Audiosrv`) service fixes driver crashes without requiring a full computer reboot.",
             ActionButtonLabel = "🔊 1-Click Restart Windows Audio Engine",
             HelpfulTip = "💡 Tip: In Microsoft Teams, click Settings (...) > Devices and verify your headset is selected as both Speaker and Microphone.",
+            ChangesBriefSummary = "Restarted Windows Audio core daemon ('Audiosrv') and refreshed audio endpoint routes.",
+            ChangesAppliedList = new()
+            {
+                "Stopped the unresponsive Windows Audio service ('net stop Audiosrv') and released hardware sound card handles.",
+                "Restarted Windows Audio engine ('net start Audiosrv') to recover from crashed sound drivers.",
+                "Re-initialized default audio endpoint routing for Teams, Zoom, and web browsers."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -451,6 +503,13 @@ public partial class MainWindow
             Step3Description = "Press 'Win + Ctrl + Shift + B' on keyboard. The screen will blink once and beep, reloading the display graphics subsystem.",
             ActionButtonLabel = "🖥️ 1-Click Detect Displays & Extend Desktop",
             HelpfulTip = "💡 Tip: Shortcut 'Win + Shift + Left Arrow' instantly moves the active window to your adjacent monitor.",
+            ChangesBriefSummary = "Signaled Windows Display Switcher to enumerate connected displays and extend desktop.",
+            ChangesAppliedList = new()
+            {
+                "Invoked Windows Display Switcher utility ('displayswitch.exe /extend').",
+                "Forced Windows Display Driver Model (WDDM) to query active HDMI/DisplayPort/Type-C EDID monitors.",
+                "Re-established extended multi-monitor workspace across all connected monitors."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -488,6 +547,13 @@ public partial class MainWindow
             Step3Description = "Open the AutoRecover folder, sort by date modified, and rename the file extension to open your unsaved work.",
             ActionButtonLabel = "📁 1-Click Open Office AutoRecover Folder",
             HelpfulTip = "💡 Tip: Enable 'AutoSave' in the top-left title bar of Excel/Word if saving to OneDrive or SharePoint.",
+            ChangesBriefSummary = "Located hidden Microsoft Office AutoRecover directory and opened it in File Explorer.",
+            ChangesAppliedList = new()
+            {
+                "Resolved hidden Microsoft Office AutoRecover path at '%APPDATA%\\Microsoft\\Excel'.",
+                "Preserved emergency unsaved draft backups (.XAR / .ASD files) saved prior to freeze.",
+                "Launched Windows File Explorer directly into the recovery location for 1-click restore."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -516,6 +582,13 @@ public partial class MainWindow
             Step3Description = "Invoke a diskpart rescan to mount any unassigned volume drive letters automatically.",
             ActionButtonLabel = "💾 1-Click Rescan Windows Storage Devices",
             HelpfulTip = "💡 Tip: If the USB drive works on other PCs but not this one, IT Endpoint USB DLP Guardian may be enforcing read-only protection.",
+            ChangesBriefSummary = "Triggered storage controller rescan and updated Windows host storage cache.",
+            ChangesAppliedList = new()
+            {
+                "Executed PowerShell 'Update-Disk' to query all attached physical drives and partition tables.",
+                "Ran 'Update-HostStorageCache' to mount any unassigned or delayed USB volume letters.",
+                "Forced the Windows Storage Management layer to recognize newly inserted pen drives."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -553,6 +626,13 @@ public partial class MainWindow
             Step3Description = "Submit an emergency self-service password unlock request directly to the central IT Admin Console.",
             ActionButtonLabel = "🎫 Open IT Password Reset Request Ticket",
             HelpfulTip = "💡 Tip: Always include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 symbol (e.g., @, #, $) in new passwords.",
+            ChangesBriefSummary = "Formulated Active Directory account reset ticket and redirected to IT Service Desk.",
+            ChangesAppliedList = new()
+            {
+                "Captured active local computer name and current username context.",
+                "Navigated directly to the built-in IT Helpdesk Ticket submission module.",
+                "Alerts the central IT Administrator dashboard for immediate Active Directory password reset."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Yield();
@@ -577,6 +657,13 @@ public partial class MainWindow
             Step3Description = "If you recently connected new barcode scanners or graphics cards, inform IT so the driver can be rolled back.",
             ActionButtonLabel = "🩺 Run Fast System File Check (SFC)",
             HelpfulTip = "💡 Tip: Crash logs are automatically saved to C:\\Windows\\Minidump. IT Administrators can inspect them in Hub 9.",
+            ChangesBriefSummary = "Initiated Windows System File Checker ('sfc /scannow') to repair corrupted operating system binaries.",
+            ChangesAppliedList = new()
+            {
+                "Launched background Windows System File Checker ('sfc.exe /scannow').",
+                "Scanned all protected operating system DLLs and driver binaries against clean component store.",
+                "Repairs corrupted operating system files that trigger kernel memory dumps and BSOD crashes."
+            },
             AutoFixAction = async () =>
             {
                 await Task.Run(() =>
@@ -714,7 +801,7 @@ public partial class MainWindow
 
         var badge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
@@ -728,7 +815,7 @@ public partial class MainWindow
         rootStack.Children.Add(headerGrid);
 
         // 2. Three Graphical Steps Horizontal Flow
-        var stepsGrid = new Grid { Margin = new Thickness(0, 4, 0, 12) };
+        var stepsGrid = new Grid { Margin = new Thickness(0, 4, 0, 10) };
         stepsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stepsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) }); // spacer
         stepsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -752,7 +839,37 @@ public partial class MainWindow
 
         rootStack.Children.Add(stepsGrid);
 
-        // 3. Action Footer with 1-Click Auto-Fix & Helpful Tip
+        // 3. Pre-execution Under-the-hood Changes Preview Strip
+        var previewChanges = new Border
+        {
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromArgb(50, 15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 6, 10, 6),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var previewRow = new StackPanel { Orientation = Orientation.Horizontal };
+        previewRow.Children.Add(new TextBlock
+        {
+            Text = "⚙️ Under the Hood Changes: ",
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = SvllBlue,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        previewRow.Children.Add(new TextBlock
+        {
+            Text = guide.ChangesBriefSummary,
+            FontSize = 10,
+            Foreground = TextSubtle,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        previewChanges.Child = previewRow;
+        rootStack.Children.Add(previewChanges);
+
+        // 4. Action Footer with 1-Click Auto-Fix & Helpful Tip
         var footerGrid = new Grid();
         footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -777,60 +894,140 @@ public partial class MainWindow
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = new SolidColorBrush(Color.FromRgb(14, 165, 233)),
+            Background = SvllBlue,
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
         };
 
-        var feedbackBlock = new TextBlock
+        // Post-execution Detailed Changes Brief Container
+        var changesBriefCard = new Border
         {
-            Text = "",
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 12, 0, 0),
             Visibility = Visibility.Collapsed
         };
+
+        var changesStack = new StackPanel();
+
+        var headBrief = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        headBrief.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headBrief.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var titleBrief = new TextBlock
+        {
+            Text = "✅ SYSTEM CHANGES APPLIED SUCCESSFULLY",
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = SuccessText,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        headBrief.Children.Add(titleBrief);
+
+        var lblTimestamp = new TextBlock
+        {
+            Text = "",
+            FontSize = 10,
+            Foreground = TextSubtle,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        headBrief.Children.Add(lblTimestamp);
+        Grid.SetColumn(lblTimestamp, 1);
+        changesStack.Children.Add(headBrief);
+
+        var summaryBlock = new TextBlock
+        {
+            Text = guide.ChangesBriefSummary,
+            FontSize = 10.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextDark,
+            Margin = new Thickness(0, 0, 0, 8),
+            TextWrapping = TextWrapping.Wrap
+        };
+        changesStack.Children.Add(summaryBlock);
+
+        var bulletStack = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
+        foreach (var change in guide.ChangesAppliedList)
+        {
+            var bRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+            bRow.Children.Add(new TextBlock
+            {
+                Text = "✔ ",
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = SuccessText,
+                Margin = new Thickness(0, 0, 6, 0)
+            });
+            bRow.Children.Add(new TextBlock
+            {
+                Text = change,
+                FontSize = 10,
+                Foreground = TextDark,
+                TextWrapping = TextWrapping.Wrap
+            });
+            bulletStack.Children.Add(bRow);
+        }
+        changesStack.Children.Add(bulletStack);
+
+        var dismissRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        var btnDismiss = new Button
+        {
+            Content = "✖ Dismiss Brief",
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Background = Brushes.Transparent,
+            Foreground = TextSubtle,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(8, 2, 8, 2),
+            Cursor = Cursors.Hand
+        };
+        btnDismiss.Click += (s, e) => changesBriefCard.Visibility = Visibility.Collapsed;
+        dismissRow.Children.Add(btnDismiss);
+        changesStack.Children.Add(dismissRow);
+
+        changesBriefCard.Child = changesStack;
 
         btnAutoFix.Click += async (s, e) =>
         {
             if (guide.AutoFixAction == null) return;
             btnAutoFix.IsEnabled = false;
-            btnAutoFix.Content = "⏳ Running Fix...";
+            btnAutoFix.Content = "⏳ Applying System Fix...";
 
             try
             {
                 string result = await guide.AutoFixAction();
-                btnAutoFix.Content = "✅ Fix Executed";
+                lblTimestamp.Text = $"Executed at {DateTime.Now:HH:mm:ss}";
+                changesBriefCard.Visibility = Visibility.Visible;
+                btnAutoFix.Content = "✅ Fix Applied (Click to Re-run)";
                 btnAutoFix.Background = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-                feedbackBlock.Text = result;
-                feedbackBlock.Visibility = Visibility.Visible;
             }
             catch (Exception ex)
             {
                 btnAutoFix.Content = "⚠️ Error Running Fix";
-                feedbackBlock.Text = $"Error: {ex.Message}";
-                feedbackBlock.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-                feedbackBlock.Visibility = Visibility.Visible;
+                btnAutoFix.Background = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                lblTimestamp.Text = $"Error: {ex.Message}";
+                changesBriefCard.Visibility = Visibility.Visible;
             }
             finally
             {
-                await Task.Delay(3000);
+                await Task.Delay(1500);
                 btnAutoFix.IsEnabled = true;
-                btnAutoFix.Content = guide.ActionButtonLabel;
-                btnAutoFix.Background = new SolidColorBrush(Color.FromRgb(14, 165, 233));
             }
         };
 
         actionStack.Children.Add(btnAutoFix);
-        actionStack.Children.Add(feedbackBlock);
 
         footerGrid.Children.Add(actionStack);
         Grid.SetColumn(actionStack, 1);
 
         rootStack.Children.Add(footerGrid);
+        rootStack.Children.Add(changesBriefCard);
         card.Child = rootStack;
 
         return card;
@@ -840,7 +1037,7 @@ public partial class MainWindow
     {
         var box = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),

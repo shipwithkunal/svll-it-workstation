@@ -1382,7 +1382,7 @@ public partial class MainWindow
                 Text = $"⚡ CPU: {dev.CpuLoadPercent}%  •  🧠 RAM: {dev.RamUsagePercent}%  •  💾 C: Free {dev.DiskFreePercent}%",
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)),
+                Foreground = SvllBlue,
                 Margin = new Thickness(0, 2, 0, 0)
             });
         }
@@ -1751,8 +1751,8 @@ public partial class MainWindow
         // Informational Box about Remote Access
         var infoBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 249, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(186, 230, 253)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
@@ -1764,7 +1764,7 @@ public partial class MainWindow
             Text = "💡 Cross-Office Remote Control Architecture:",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(3, 105, 161))
+            Foreground = InfoText
         });
         infoStack.Children.Add(new TextBlock
         {

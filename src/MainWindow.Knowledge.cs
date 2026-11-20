@@ -410,6 +410,20 @@ public partial class MainWindow
 
     private (Brush bg, Brush fg) GetCategoryBadgeColors(string category)
     {
+        if (IsDarkMode)
+        {
+            return category switch
+            {
+                "Network" => (new SolidColorBrush(Color.FromRgb(12, 74, 110)), new SolidColorBrush(Color.FromRgb(125, 211, 252))), // Sky 900 / 300
+                "Printers" => (new SolidColorBrush(Color.FromRgb(59, 7, 100)), new SolidColorBrush(Color.FromRgb(216, 180, 254))), // Purple 950 / 300
+                "Windows OS" => (new SolidColorBrush(Color.FromRgb(69, 26, 3)), new SolidColorBrush(Color.FromRgb(252, 211, 77))), // Amber 950 / 300
+                "Active Directory" => (new SolidColorBrush(Color.FromRgb(30, 58, 138)), new SolidColorBrush(Color.FromRgb(147, 197, 253))), // Blue 900 / 300
+                "Security" => (new SolidColorBrush(Color.FromRgb(69, 10, 10)), new SolidColorBrush(Color.FromRgb(252, 165, 165))), // Red 950 / 300
+                "Storage" => (new SolidColorBrush(Color.FromRgb(6, 78, 59)), new SolidColorBrush(Color.FromRgb(110, 231, 183))), // Emerald 900 / 300
+                "Performance" => (new SolidColorBrush(Color.FromRgb(76, 29, 149)), new SolidColorBrush(Color.FromRgb(196, 181, 253))), // Violet 900 / 300
+                _ => (new SolidColorBrush(Color.FromRgb(30, 41, 59)), new SolidColorBrush(Color.FromRgb(203, 213, 225)))
+            };
+        }
         return category switch
         {
             "Network" => (new SolidColorBrush(Color.FromRgb(224, 242, 254)), new SolidColorBrush(Color.FromRgb(3, 105, 161))),
@@ -454,7 +468,7 @@ public partial class MainWindow
 
         var countBadge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(224, 242, 254)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(224, 242, 254)),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 2, 8, 2),
             VerticalAlignment = VerticalAlignment.Center
@@ -464,7 +478,7 @@ public partial class MainWindow
             Text = $"{_solutionsLibrary.Count} Enterprise Solutions",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(3, 105, 161))
+            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(147, 197, 253)) : new SolidColorBrush(Color.FromRgb(3, 105, 161))
         };
         titleRow.Children.Add(countBadge);
         sp.Children.Add(titleRow);
@@ -847,8 +861,8 @@ public partial class MainWindow
         // Symptoms Box (Soft Amber / Warning)
         var symptomsBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(255, 251, 235)), // Amber-50
-            BorderBrush = new SolidColorBrush(Color.FromRgb(253, 230, 138)), // Amber-200
+            Background = WarningBg,
+            BorderBrush = WarningBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(12),
@@ -860,7 +874,7 @@ public partial class MainWindow
             Text = "âš ï¸  SYMPTOMS & PROBLEM OCCURRENCE",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(180, 83, 9)), // Amber-700
+            Foreground = WarningText,
             Margin = new Thickness(0, 0, 0, 4)
         });
         symStack.Children.Add(new TextBlock
@@ -876,8 +890,8 @@ public partial class MainWindow
         // Root Cause & Technical Remediation Box (Soft Sky / Blue)
         var causeBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 249, 255)), // Sky-50
-            BorderBrush = new SolidColorBrush(Color.FromRgb(186, 230, 253)), // Sky-200
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(12),
@@ -889,7 +903,7 @@ public partial class MainWindow
             Text = "ðŸ’¡  ROOT CAUSE & TECHNICAL REMEDIATION",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(3, 105, 161)), // Sky-700
+            Foreground = InfoText,
             Margin = new Thickness(0, 0, 0, 4)
         });
         causeStack.Children.Add(new TextBlock
