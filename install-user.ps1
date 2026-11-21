@@ -6,16 +6,20 @@
 # =========================================================================
 
 $ErrorActionPreference = "Continue"
+$ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$ServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "" }
+$ServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "http://192.168.10.222:5000" }
 
 # 1. Require Administrator Elevation
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "[!] Elevation required. Requesting Administrator permissions..." -ForegroundColor Yellow
-    $cliArgs = "-NoProfile -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (irm http://192.168.10.222:5000/u) | iex`""
-    Start-Process powershell.exe -ArgumentList $cliArgs -Verb RunAs
+    $scriptUrl = if ($ServerUrl) { "$ServerUrl/u" } else { "http://192.168.10.222:5000/u" }
+    $elevateCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (irm $scriptUrl) | iex"
+    $bytes = [System.Text.Encoding]::Unicode.GetBytes($elevateCmd)
+    $encoded = [Convert]::ToBase64String($bytes)
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -EncodedCommand $encoded" -Verb RunAs
     exit 0
 }
 
@@ -72,10 +76,14 @@ Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
     "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
+    "$ServerUrl/download/user",
+    "$ServerUrl/user.exe",
+    "$ServerUrl/download/user.exe",
     "$ServerUrl/download/user-setup",
     "$ServerUrl/d/u",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
-    "http://192.168.10.222:5000/download/user-setup"
+    "http://192.168.10.222:5000/download/user"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.3-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
@@ -114,6 +122,8 @@ if (-not $downloadSuccess) {
 Write-Host "[+] Stopping any running background instances and scheduled tasks to unlock files..." -ForegroundColor Cyan
 schtasks.exe /End /TN "SVLL-MeshAgent-Boot" 2>$null
 schtasks.exe /End /TN "SVLL-MeshAgent" 2>$null
+taskkill.exe /F /T /IM "SVLL-IT-Workstation-User.exe" 2>$null
+taskkill.exe /F /T /IM "SVLL-IT-Workstation.exe" 2>$null
 Stop-Process -Name "SVLL-IT-Workstation-User" -Force -ErrorAction SilentlyContinue
 Stop-Process -Name "SVLL-IT-Workstation" -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1

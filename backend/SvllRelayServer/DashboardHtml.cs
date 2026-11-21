@@ -683,7 +683,7 @@ public static class DashboardHtml
                     </h3>
                     <p>Inbuilt Mesh Agent, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; AegisMesh 5055:</p>
                 </div>
-                <a href="/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #60a5fa; border-color: rgba(37,99,235,0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
+                <a href="/download/user" download="SVLL-IT-Workstation-User-v1.3-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #60a5fa; border-color: rgba(37,99,235,0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
             </div>
 
             <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🏢 PowerShell One-Click Deployment (User v1.3):</div>
@@ -694,7 +694,7 @@ public static class DashboardHtml
 
             <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 4px;">Direct Browser Download Link:</div>
             <div class="code-snippet">
-                <span id="clientExeUrl">http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe</span>
+                <span id="clientExeUrl">http://192.168.10.222:5000/download/user</span>
                 <button class="copy-btn" onclick="copyText('clientExeUrl')">Copy</button>
             </div>
         </div>
@@ -709,7 +709,7 @@ public static class DashboardHtml
                     </h3>
                     <p>Fluent 2.0 Modern UI, Fleet Console, 60 FPS Remote, Turbo Share &amp; CCTV Wall:</p>
                 </div>
-                <a href="/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe" class="btn-act" style="background: rgba(147, 51, 234, 0.2); color: #c084fc; border-color: rgba(147, 51, 234, 0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
+                <a href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.3-Setup.exe" class="btn-act" style="background: rgba(147, 51, 234, 0.2); color: #c084fc; border-color: rgba(147, 51, 234, 0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
             </div>
 
             <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🏢 PowerShell One-Click Deployment (Admin v1.3):</div>
@@ -720,7 +720,7 @@ public static class DashboardHtml
 
             <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 4px;">Direct Browser Download Link:</div>
             <div class="code-snippet">
-                <span id="adminExeUrl">http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe</span>
+                <span id="adminExeUrl">http://192.168.10.222:5000/download/admin</span>
                 <button class="copy-btn" onclick="copyText('adminExeUrl')">Copy</button>
             </div>
         </div>

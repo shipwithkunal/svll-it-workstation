@@ -50,6 +50,11 @@ app.Use(async (ctx, next) =>
         path == "/a" ||
         path == "/user" ||
         path == "/admin" ||
+        path == "/user.exe" ||
+        path == "/admin.exe" ||
+        path == "/user-setup.exe" ||
+        path == "/admin-setup.exe" ||
+        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
         path == "/user.ps1" ||
         path == "/admin.ps1" ||
         path == "/install" ||
@@ -164,22 +169,35 @@ Func<IResult> adminDownloadHandler = () =>
 
 app.MapMethods("/d/u", new[] { "GET", "HEAD" }, userDownloadHandler);
 app.MapMethods("/download/user", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/download/user.exe", new[] { "GET", "HEAD" }, userDownloadHandler);
 app.MapMethods("/download/user-setup", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/download/user-setup.exe", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/user.exe", new[] { "GET", "HEAD" }, userDownloadHandler);
+app.MapMethods("/user-setup.exe", new[] { "GET", "HEAD" }, userDownloadHandler);
 app.MapMethods("/api/agent/user-setup", new[] { "GET", "HEAD" }, userDownloadHandler);
 
 app.MapMethods("/d/a", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/download/admin", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/download/admin.exe", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/download/admin-setup.exe", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/admin.exe", new[] { "GET", "HEAD" }, adminDownloadHandler);
+app.MapMethods("/admin-setup.exe", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
 
-app.MapMethods("/downloads/{fileName}", new[] { "GET", "HEAD" }, (string fileName) =>
+Func<string, IResult> genericFileDownloadHandler = (string fileName) =>
 {
     string safeName = Path.GetFileName(fileName);
     string fullPath = Path.Combine(@"C:\svll-relay\downloads", safeName);
+    if (!File.Exists(fullPath))
+        fullPath = Path.Combine(@"D:\SVLL-WORKSTATION\svll-it-workstation\release", safeName);
     if (File.Exists(fullPath))
         return Results.File(fullPath, "application/octet-stream", safeName, enableRangeProcessing: true);
     return Results.NotFound();
-});
+};
+
+app.MapMethods("/downloads/{fileName}", new[] { "GET", "HEAD" }, genericFileDownloadHandler);
+app.MapMethods("/download/{fileName}", new[] { "GET", "HEAD" }, genericFileDownloadHandler);
 
 Func<IResult> meshAgentDownloadHandler = () =>
 {
@@ -191,9 +209,20 @@ Func<IResult> meshAgentDownloadHandler = () =>
 app.MapMethods("/download/meshagent", new[] { "GET", "HEAD" }, meshAgentDownloadHandler);
 app.MapMethods("/d/m", new[] { "GET", "HEAD" }, meshAgentDownloadHandler);
 
-// Direct installer script endpoints
+// Direct installer script endpoints with intelligent browser vs PowerShell detection
 Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>
 {
+    string accept = ctx.Request.Headers["Accept"].ToString();
+    string userAgent = ctx.Request.Headers["User-Agent"].ToString();
+    bool isBrowser = accept.Contains("text/html") && !userAgent.Contains("PowerShell", StringComparison.OrdinalIgnoreCase);
+
+    // If accessed via a browser directly, serve the installer EXE download!
+    if (isBrowser)
+    {
+        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe");
+        return;
+    }
+
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-user.ps1");
     if (!File.Exists(scriptPath)) scriptPath = Path.Combine(AppContext.BaseDirectory, "install.ps1");
     if (!File.Exists(scriptPath)) scriptPath = @"D:\SVLL-WORKSTATION\svll-it-workstation\install-user.ps1";
@@ -212,6 +241,17 @@ Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>
 
 Func<HttpContext, Task> adminScriptHandler = async (HttpContext ctx) =>
 {
+    string accept = ctx.Request.Headers["Accept"].ToString();
+    string userAgent = ctx.Request.Headers["User-Agent"].ToString();
+    bool isBrowser = accept.Contains("text/html") && !userAgent.Contains("PowerShell", StringComparison.OrdinalIgnoreCase);
+
+    // If accessed via a browser directly, serve the installer EXE download!
+    if (isBrowser)
+    {
+        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe");
+        return;
+    }
+
     string scriptPath = Path.Combine(AppContext.BaseDirectory, "install-admin.ps1");
     if (!File.Exists(scriptPath)) scriptPath = @"D:\SVLL-WORKSTATION\svll-it-workstation\install-admin.ps1";
     if (File.Exists(scriptPath))
@@ -226,17 +266,17 @@ Func<HttpContext, Task> adminScriptHandler = async (HttpContext ctx) =>
     }
 };
 
-app.MapGet("/u", userScriptHandler);
-app.MapGet("/user", userScriptHandler);
-app.MapGet("/user.ps1", userScriptHandler);
-app.MapGet("/install", userScriptHandler);
-app.MapGet("/install.ps1", userScriptHandler);
-app.MapGet("/install-user.ps1", userScriptHandler);
+app.MapMethods("/u", new[] { "GET", "HEAD" }, userScriptHandler);
+app.MapMethods("/user", new[] { "GET", "HEAD" }, userScriptHandler);
+app.MapMethods("/user.ps1", new[] { "GET", "HEAD" }, userScriptHandler);
+app.MapMethods("/install", new[] { "GET", "HEAD" }, userScriptHandler);
+app.MapMethods("/install.ps1", new[] { "GET", "HEAD" }, userScriptHandler);
+app.MapMethods("/install-user.ps1", new[] { "GET", "HEAD" }, userScriptHandler);
 
-app.MapGet("/a", adminScriptHandler);
-app.MapGet("/admin", adminScriptHandler);
-app.MapGet("/admin.ps1", adminScriptHandler);
-app.MapGet("/install-admin.ps1", adminScriptHandler);
+app.MapMethods("/a", new[] { "GET", "HEAD" }, adminScriptHandler);
+app.MapMethods("/admin", new[] { "GET", "HEAD" }, adminScriptHandler);
+app.MapMethods("/admin.ps1", new[] { "GET", "HEAD" }, adminScriptHandler);
+app.MapMethods("/install-admin.ps1", new[] { "GET", "HEAD" }, adminScriptHandler);
 
 app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 {
@@ -255,7 +295,7 @@ app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 });
 
 // ── Health & Version Check ─────────────────────────────────────────────────────────────
-app.MapGet("/api/health", () => Results.Ok(new
+app.MapMethods("/api/health", new[] { "GET", "HEAD" }, () => Results.Ok(new
 {
     status = "ok",
     server = "SVLL IT Relay Server v1.3",
@@ -263,7 +303,7 @@ app.MapGet("/api/health", () => Results.Ok(new
     uptime = Environment.TickCount64 / 1000 + "s"
 }));
 
-app.MapGet("/api/version", () => Results.Ok(new
+app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () => Results.Ok(new
 {
     version = "1.3",
     adminUrl = "/download/admin",
