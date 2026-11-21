@@ -58,16 +58,15 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 [Code]
 function NeedsDotNet9(): Boolean;
 var
-  VersionKey: String;
+  FindRec: TFindRec;
 begin
-  VersionKey := 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App';
-  if RegKeyExists(HKLM, VersionKey) then
+  // Check if .NET 9 Desktop runtime is already present
+  if FindFirst('C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App\9.*', FindRec) or
+     FindFirst(ExpandConstant('{commonpf}\dotnet\shared\Microsoft.WindowsDesktop.App\9.*'), FindRec) then
   begin
-    if RegValueExists(HKLM, VersionKey, '9.0.0') or RegValueExists(HKLM, VersionKey, '9.0.1') or RegValueExists(HKLM, VersionKey, '9.0.2') or RegValueExists(HKLM, VersionKey, '9.0.23') then
-    begin
-      Result := False;
-      Exit;
-    end;
+    FindClose(FindRec);
+    Result := False;
+    Exit;
   end;
   Result := True;
 end;

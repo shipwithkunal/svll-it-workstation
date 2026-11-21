@@ -1,4 +1,4 @@
-﻿# =========================================================================
+# =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
 # Target: SVLL IT Support Workstation (User Edition v1.3)
 # Developed by: Kunal Turkar
@@ -14,7 +14,7 @@ $ServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "[!] Elevation required. Requesting Administrator permissions..." -ForegroundColor Yellow
-    $cliArgs = "-NoProfile -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; `$u = try { if ((Invoke-WebRequest -Uri 'http://192.168.10.222:5000/api/health' -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue).StatusCode -eq 200) { 'http://192.168.10.222:5000/u' } else { 'https://authority-encourage-def-prints.trycloudflare.com/u' } } catch { 'https://authority-encourage-def-prints.trycloudflare.com/u' }; (irm `$u) | iex`""
+    $cliArgs = "-NoProfile -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (irm http://192.168.10.222:5000/u) | iex`""
     Start-Process powershell.exe -ArgumentList $cliArgs -Verb RunAs
     exit 0
 }
@@ -25,19 +25,9 @@ Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -For
 Write-Host "   Version: User Edition v1.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
-# 2. Dynamic Server Discovery (LAN direct with Cloudflare Internet Fallback)
+# 2. Dynamic Server Discovery
 if (-not $ServerUrl) {
-    $lanCandidate = "http://192.168.10.222:5000"
-    try {
-        $testLan = Invoke-WebRequest -Uri "$lanCandidate/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue
-        if ($testLan.StatusCode -eq 200) {
-            $ServerUrl = $lanCandidate
-        }
-    } catch { }
-}
-
-if (-not $ServerUrl) {
-    $ServerUrl = "https://authority-encourage-def-prints.trycloudflare.com"
+    $ServerUrl = "http://192.168.10.222:5000"
 }
 $ServerUrl = $ServerUrl.TrimEnd('/')
 Write-Host "[+] Connecting to SVLL Gateway Server: $ServerUrl" -ForegroundColor Green
@@ -81,11 +71,11 @@ Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Pr
 Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
     "$ServerUrl/download/user-setup",
     "$ServerUrl/d/u",
-    "$ServerUrl/api/agent/user-setup",
-    "http://192.168.10.222:5000/download/user-setup",
-    "https://authority-encourage-def-prints.trycloudflare.com/download/user-setup"
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
+    "http://192.168.10.222:5000/download/user-setup"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.3-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
@@ -97,15 +87,15 @@ foreach ($u in $downloadCandidates) {
         Write-Host "    Connecting to: $u..." -ForegroundColor Yellow
         $wc = New-Object System.Net.WebClient
         $wc.DownloadFile($u, $tempExe)
-        if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 5000000) {
+        if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 50000000) {
             $downloadSuccess = $true
             Write-Host "    Download completed successfully ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
             break
         }
     } catch {
         try {
-            Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
-            if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 5000000) {
+            Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop
+            if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 50000000) {
                 $downloadSuccess = $true
                 Write-Host "    Download completed via WebRequest ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
                 break
@@ -123,10 +113,11 @@ if (-not $downloadSuccess) {
 
 Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yellow
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
-$proc | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
+$proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
 if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
     Write-Warning "Setup returned code: $($proc.ExitCode)"
 }
+Start-Sleep -Seconds 2
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
 # 6. Configure Unattended System Remote Access (MeshCentral HTML5 Agent + RDP 3389)

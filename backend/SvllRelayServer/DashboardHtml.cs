@@ -10,7 +10,7 @@ public static class DashboardHtml
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SVLL IT Fleet & MeshCentral Command Center v1.2</title>
+    <title>SVLL IT Fleet & MeshCentral Command Center v1.3</title>
     <style>
         :root {
             --bg-base: #080d1a;
@@ -629,7 +629,7 @@ public static class DashboardHtml
         <div class="brand">
             <div class="brand-badge">SVLL IT</div>
             <div class="brand-title">
-                <h1>Fleet Relay &amp; MeshCentral Command Center <span style="font-size: 13px; font-weight: 600; background: #1e293b; color: #38bdf8; padding: 2px 8px; border-radius: 6px; border: 1px solid #334155;">v1.2</span></h1>
+                <h1>Fleet Relay &amp; MeshCentral Command Center <span style="font-size: 13px; font-weight: 600; background: #1e293b; color: #38bdf8; padding: 2px 8px; border-radius: 6px; border: 1px solid #334155;">v1.3</span></h1>
                 <p>Enterprise Fleet Control, Zero-Touch Unattended Remote Desktop, Files &amp; Telemetry Relay</p>
             </div>
         </div>
@@ -671,7 +671,7 @@ public static class DashboardHtml
         </div>
     </div>
 
-    <!-- Quick Deployment Strips (v1.2) -->
+    <!-- Quick Deployment Strips (v1.3) -->
     <div class="install-grid">
         <!-- User Workstation Setup Card -->
         <div class="install-box">
@@ -679,23 +679,23 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
-                        Client Workstation Setup (v1.2)
+                        Client Workstation Setup (v1.3)
                     </h3>
-                    <p>Inbuilt Mesh Agent, auto-configures Unattended Access (RDP 3389 &amp; AegisMesh 5055):</p>
+                    <p>Inbuilt Mesh Agent, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; AegisMesh 5055:</p>
                 </div>
-                <a href="/d/u" class="btn-act" style="background: rgba(37,99,235,0.2); color: #60a5fa; border-color: rgba(37,99,235,0.4); padding: 7px 14px;">📥 Direct .EXE Setup</a>
+                <a href="/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #60a5fa; border-color: rgba(37,99,235,0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
             </div>
 
-            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🌐 Cloudflare / Internet Short Command:</div>
-            <div class="code-snippet">
-                <span id="clientCmd">irm https://authority-encourage-def-prints.trycloudflare.com/u | iex</span>
-                <button class="copy-btn" onclick="copyText('clientCmd')">Copy</button>
-            </div>
-
-            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 2px;">🏢 Office LAN Direct Command:</div>
+            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🏢 PowerShell One-Click Deployment (User v1.3):</div>
             <div class="code-snippet">
                 <span id="clientLanCmd">irm http://192.168.10.222:5000/u | iex</span>
                 <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
+            </div>
+
+            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 4px;">Direct Browser Download Link:</div>
+            <div class="code-snippet">
+                <span id="clientExeUrl">http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe</span>
+                <button class="copy-btn" onclick="copyText('clientExeUrl')">Copy</button>
             </div>
         </div>
 
@@ -705,23 +705,23 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #9333ea; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
-                        IT Admin Command Center Setup (v1.2)
+                        IT Admin Command Center Setup (v1.3)
                     </h3>
-                    <p>Fleet Console, 60 FPS AegisMesh Remote, MeshCentral Desktop, CCTV Wall &amp; Tools:</p>
+                    <p>Fluent 2.0 Modern UI, Fleet Console, 60 FPS Remote, Turbo Share &amp; CCTV Wall:</p>
                 </div>
-                <a href="/d/a" class="btn-act" style="background: rgba(147, 51, 234, 0.2); color: #c084fc; border-color: rgba(147, 51, 234, 0.4); padding: 7px 14px;">📥 Direct .EXE Setup</a>
+                <a href="/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe" class="btn-act" style="background: rgba(147, 51, 234, 0.2); color: #c084fc; border-color: rgba(147, 51, 234, 0.4); padding: 7px 14px;">📥 Direct v1.3 .EXE Setup</a>
             </div>
 
-            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🌐 Cloudflare / Internet Short Command:</div>
-            <div class="code-snippet">
-                <span id="adminCmd">irm https://authority-encourage-def-prints.trycloudflare.com/a | iex</span>
-                <button class="copy-btn" onclick="copyText('adminCmd')">Copy</button>
-            </div>
-
-            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 2px;">🏢 Office LAN Direct Command:</div>
+            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase;">🏢 PowerShell One-Click Deployment (Admin v1.3):</div>
             <div class="code-snippet">
                 <span id="adminLanCmd">irm http://192.168.10.222:5000/a | iex</span>
                 <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
+            </div>
+
+            <div style="font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; margin-top: 4px;">Direct Browser Download Link:</div>
+            <div class="code-snippet">
+                <span id="adminExeUrl">http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe</span>
+                <button class="copy-btn" onclick="copyText('adminExeUrl')">Copy</button>
             </div>
         </div>
     </div>
