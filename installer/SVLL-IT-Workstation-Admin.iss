@@ -5,7 +5,7 @@
 ; =========================================================================
 
 #define MyAppName "SVLL IT Workstation (Admin Edition)"
-#define MyAppVersion "1.2"
+#define MyAppVersion "1.3"
 #define MyAppPublisher "Shree Vasu Logistics Limited"
 #define MyAppURL "https://svll.in"
 #define MyAppExeName "SVLL-IT-Workstation-Admin.exe"
@@ -22,7 +22,7 @@ DefaultDirName={autopf}\ShreeVasuLogistics\ITWorkstationAdmin
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=SVLL-IT-Workstation-Admin-v1.2-Setup
+OutputBaseFilename=SVLL-IT-Workstation-Admin-v1.3-Setup
 SetupIconFile=app_logo.ico
 Compression=lzma2/normal
 SolidCompression=yes
@@ -105,5 +105,11 @@ begin
   begin
     // Windows Defender Exclusions finalization
     Exec('powershell.exe', '-ExecutionPolicy Bypass -WindowStyle Hidden -Command "Add-MpPreference -ExclusionPath ''' + ExpandConstant('{app}') + ''', ''C:\Program Files\Mesh Agent'' -ErrorAction SilentlyContinue; Add-MpPreference -ExclusionProcess ''MeshAgent.exe'', ''MeshService64.exe'', ''' + ExpandConstant('{#MyAppExeName}') + ''' -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+    // Auto-configure Windows Firewall for Turbo LAN File Share (Port 5056) & Mesh Agent (Port 5055) & Application Executable
+    Exec('netsh.exe', 'advfirewall firewall add rule name="SVLL_TurboShare_5056_In" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('netsh.exe', 'advfirewall firewall add rule name="SVLL Turbo File Share (TCP-In 5056)" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('netsh.exe', 'advfirewall firewall add rule name="SVLL Mesh Listener (TCP-In 5055)" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('netsh.exe', 'advfirewall firewall add rule name="SVLL IT Workstation App" dir=in action=allow program="' + ExpandConstant('{app}\{#MyAppExeName}') + '" enable=yes profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;

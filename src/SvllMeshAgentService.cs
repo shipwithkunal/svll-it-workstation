@@ -1111,6 +1111,40 @@ public class SvllMeshAgentService
                 CreateNoWindow = true
             });
             pFwMeshOut?.WaitForExit(1500);
+
+            // 3. Windows Firewall Rule for Turbo LAN File Share (TCP Port 5056)
+            using var pFwTurbo = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pFwTurbo?.WaitForExit(2000);
+
+            // 4. Windows Firewall Rule for Inbuilt Mesh Listener (TCP Port 5055)
+            using var pFw5055 = Process.Start(new ProcessStartInfo
+            {
+                FileName = "netsh.exe",
+                Arguments = "advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pFw5055?.WaitForExit(2000);
+
+            // 5. Windows Firewall Rule for the Application Executable
+            string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+            if (!string.IsNullOrEmpty(currentExe) && File.Exists(currentExe))
+            {
+                using var pFwApp = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = $"advfirewall firewall add rule name=\"SVLL IT Workstation App\" dir=in action=allow program=\"{currentExe}\" enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFwApp?.WaitForExit(2000);
+            }
         }
         catch { }
     }

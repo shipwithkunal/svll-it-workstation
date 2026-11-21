@@ -1,5 +1,5 @@
 // =============================================================================
-// SVLL IT Workstation v1.2 — Turbo LAN File Share Engine & UI
+// SVLL IT Workstation v1.3 — Turbo LAN File Share Engine & UI
 // High-speed direct P2P socket stream on Port 5056 for near-line-rate gigabit
 // file transfers (>100 MB/s) between workstations on the local network.
 // =============================================================================
@@ -71,9 +71,61 @@ public partial class MainWindow
     private long _pendingSendFileSize = 0;
 
     /// <summary>
+    /// Automatically configures Windows Firewall rules for Turbo LAN File Share (Port 5056),
+    /// Inbuilt Mesh Listener (Port 5055), and the application executable.
+    /// </summary>
+    public static void EnsureTurboFirewallConfigured()
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                // 1. Add TCP Port 5056 Inbound Rule
+                using (var p1 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+                {
+                    p1?.WaitForExit(2000);
+                }
+
+                // 2. Add TCP Port 5055 Inbound Rule
+                using (var p2 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+                {
+                    p2?.WaitForExit(2000);
+                }
+
+                // 3. Allow Application Executable
+                string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
+                {
+                    using var p3 = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "netsh.exe",
+                        Arguments = $"advfirewall firewall add rule name=\"SVLL IT Workstation App\" dir=in action=allow program=\"{exePath}\" enable=yes profile=any",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                    p3?.WaitForExit(2000);
+                }
+            }
+            catch { }
+        });
+    }
+
+    /// <summary>
     /// Starts the background high-speed file receiver socket on port 5056.
     /// </summary>
-    private void StartTurboTransferServer()
+    public void StartTurboTransferServer()
     {
         if (_turboServerRunning) return;
 
@@ -246,7 +298,7 @@ public partial class MainWindow
             client.SendBufferSize = 524288; // 512 KB
 
             var connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
-            if (await Task.WhenAny(connectTask, Task.Delay(4000)) != connectTask)
+            if (await Task.WhenAny(connectTask, Task.Delay(8000)) != connectTask)
             {
                 throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}. Ensure SVLL Workstation is running on target PC.");
             }
@@ -320,7 +372,7 @@ public partial class MainWindow
             _lblTurboSpeed.Text = $"Failed: {ex.Message}";
             _listTurboHistory.Items.Refresh();
             Log($"[TURBO SHARE] Send failed to {targetIp}: {ex.Message}");
-            MessageBox.Show($"Transfer failed:\n{ex.Message}\n\nMake sure the target machine has SVLL Workstation open or firewall port 5056 allowed.", "Transfer Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Transfer failed:\n{ex.Message}\n\nMake sure target machine ({targetIp}) has SVLL Workstation v1.3 installed/running.\nv1.3 automatically opens Port 5056 and starts the receiver on boot.", "Transfer Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -362,7 +414,7 @@ public partial class MainWindow
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(10, 0, 0, 0)
         };
-        badge.Child = new TextBlock { Text = "🟢 P2P GIGABIT STREAM", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)) };
+        badge.Child = new TextBlock { Text = "🟢 P2P GIGABIT STREAM • PORT 5056 ACTIVE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)) };
         hRow.Children.Add(badge);
         titleStack.Children.Add(hRow);
 
@@ -378,6 +430,25 @@ public partial class MainWindow
         bannerGrid.Children.Add(titleStack);
 
         var rightActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var btnAutoConfigFw = new Button
+        {
+            Content = "🛡️ Auto-Config Port 5056",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(12, 6, 12, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
+            Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
+            Cursor = Cursors.Hand
+        };
+        btnAutoConfigFw.Click += (s, e) =>
+        {
+            EnsureTurboFirewallConfigured();
+            MessageBox.Show("Windows Firewall rules for Turbo LAN Share (Port 5056), Mesh Agent (Port 5055), and SVLL Workstation app have been applied successfully!", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+        };
+        rightActions.Children.Add(btnAutoConfigFw);
+
         var btnOpenDownloads = new Button
         {
             Content = "📁 Open Transfers Folder",

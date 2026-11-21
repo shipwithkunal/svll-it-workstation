@@ -1,6 +1,6 @@
-# =========================================================================
+﻿# =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
-# Target: SVLL IT Support Workstation (Admin Edition v1.2)
+# Target: SVLL IT Support Workstation (Admin Edition v1.3)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -22,7 +22,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - ADMIN CONSOLE DEPLOYMENT" -ForegroundColor Cyan
-Write-Host "   Version: Admin Edition v1.2 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: Admin Edition v1.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery (LAN direct with Cloudflare Internet Fallback)
@@ -77,10 +77,10 @@ $downloadCandidates = @(
     "http://192.168.10.222:5000/download/admin-setup",
     "https://authority-encourage-def-prints.trycloudflare.com/download/admin-setup"
 )
-$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
+$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-v1.3-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
-Write-Host "[1/2] Downloading latest SVLL Workstation Admin v1.2..." -ForegroundColor Yellow
+Write-Host "[1/2] Downloading latest SVLL Workstation Admin v1.3..." -ForegroundColor Yellow
 $downloadSuccess = $false
 foreach ($u in $downloadCandidates) {
     try {

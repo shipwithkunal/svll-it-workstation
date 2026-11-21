@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
-    public const string CurrentVersion = "1.2";
+    public const string CurrentVersion = "1.3";
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
     public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
@@ -403,6 +403,10 @@ public partial class MainWindow : Window
             }
             catch { }
 
+
+            // Auto-start Turbo LAN File Share Receiver (Port 5056) & Ensure Windows Firewall
+            StartTurboTransferServer();
+            EnsureTurboFirewallConfigured();
 
 #if BUILD_ADMIN
             // Admin build: Start Inbuilt Mesh Listener and subscribe to live fleet updates

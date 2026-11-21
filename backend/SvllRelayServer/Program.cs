@@ -41,6 +41,7 @@ app.Use(async (ctx, next) =>
         path == "/panel" ||
         path.StartsWith("/panel/") ||
         path.StartsWith("/download/") ||
+        path.StartsWith("/downloads/") ||
         path.StartsWith("/d/") ||
         path.StartsWith("/api/agent/") ||
         path == "/u" ||
@@ -125,10 +126,11 @@ Func<IResult> userDownloadHandler = () =>
 {
     string[] candidatePaths = new[]
     {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.2-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.3-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.2-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.2-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.3-Setup.exe",
         @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-Setup.exe"
     };
     foreach (var path in candidatePaths)
@@ -143,10 +145,11 @@ Func<IResult> adminDownloadHandler = () =>
 {
     string[] candidatePaths = new[]
     {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
         @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-Setup.exe"
     };
     foreach (var path in candidatePaths)
@@ -166,6 +169,15 @@ app.MapMethods("/d/a", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/download/admin", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/download/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
 app.MapMethods("/api/agent/admin-setup", new[] { "GET", "HEAD" }, adminDownloadHandler);
+
+app.MapMethods("/downloads/{fileName}", new[] { "GET", "HEAD" }, (string fileName) =>
+{
+    string safeName = Path.GetFileName(fileName);
+    string fullPath = Path.Combine(@"C:\svll-relay\downloads", safeName);
+    if (File.Exists(fullPath))
+        return Results.File(fullPath, "application/octet-stream", safeName, enableRangeProcessing: true);
+    return Results.NotFound();
+});
 
 Func<IResult> meshAgentDownloadHandler = () =>
 {

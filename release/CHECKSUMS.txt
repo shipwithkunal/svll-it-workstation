@@ -1,4 +1,3 @@
-﻿746ebee7461c10c99dbdb67f9fa68d261d280f003437abb82541d04dc1c38ee4  RELEASE_NOTES_v1.2.md
-339364589322112b64b563245c7ccebfd4a41b1af8655df63653ae09d1829ff3  SVLL-IT-Workstation-Admin-v1.2-Setup.exe
-09c682f4792c58f6c245bcecd74f3d2a3d3670e4e3f29ca3c44580b42bb28c28  SVLL-IT-Workstation-User-v1.2-Setup.exe
-09c682f4792c58f6c245bcecd74f3d2a3d3670e4e3f29ca3c44580b42bb28c28  SVLL-IT-Workstation-v1.2-Setup.exe
+﻿ef8435f0fb816e14c4dbfc48fee524f3b200f0ab183bd4423c3b8d73eacb9293  SVLL-IT-Workstation-Admin-v1.3-Setup.exe
+048d5ab4fbcca1f8de348b242a3bbc7e685cd6fa5688a7acd07507794e1aa1fd  SVLL-IT-Workstation-User-v1.3-Setup.exe
+048d5ab4fbcca1f8de348b242a3bbc7e685cd6fa5688a7acd07507794e1aa1fd  SVLL-IT-Workstation-v1.3-Setup.exe

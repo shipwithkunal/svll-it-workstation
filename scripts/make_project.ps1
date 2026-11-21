@@ -19,7 +19,7 @@ $installerDir = Join-Path $projectRoot "installer"
 $releaseDir = Join-Path $projectRoot "release"
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  Building SVLL IT Support Workstation v1.2 (Dual Editions)" -ForegroundColor Cyan
+Write-Host "  Building SVLL IT Support Workstation v1.3 (Dual Editions)" -ForegroundColor Cyan
 Write-Host "  Project Directory: $projectRoot" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
@@ -198,10 +198,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host "  SVLL v1.2 DUAL BUILDS COMPLETED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host "  SVLL v1.3 DUAL BUILDS COMPLETED SUCCESSFULLY!" -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
-$adminPkg = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
-$userPkg = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.2-Setup.exe"
+$adminPkg = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.3-Setup.exe"
+$userPkg = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.3-Setup.exe"
 $relayDownloads = "C:\svll-relay\downloads"
 if (-not (Test-Path $relayDownloads)) { New-Item -ItemType Directory -Path $relayDownloads -Force | Out-Null }
 
@@ -219,7 +219,7 @@ if (Test-Path $adminPkg) {
     # Standalone un-versioned setup alias for maximum updater compatibility
     $adminAlias = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-Setup.exe"
     Copy-Item $adminPkg $adminAlias -Force
-    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-v1.2-Setup.exe") -Force
+    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-v1.3-Setup.exe") -Force
     Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-Setup.exe") -Force
     Write-Host "  [Admin Setup Alias] $adminAlias" -ForegroundColor Cyan
 }
@@ -230,12 +230,12 @@ if (Test-Path $userPkg) {
     # Standalone un-versioned setup alias for maximum updater compatibility
     $userAlias = Join-Path $releaseDir "SVLL-IT-Workstation-User-Setup.exe"
     Copy-Item $userPkg $userAlias -Force
-    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-v1.2-Setup.exe") -Force
+    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-v1.3-Setup.exe") -Force
     Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-Setup.exe") -Force
     Write-Host "  [User Setup Alias]  $userAlias" -ForegroundColor Cyan
 
     # Create generic Setup alias for backward-compatible in-app updaters
-    $legacySetup = Join-Path $releaseDir "SVLL-IT-Workstation-v1.2-Setup.exe"
+    $legacySetup = Join-Path $releaseDir "SVLL-IT-Workstation-v1.3-Setup.exe"
     Copy-Item $userPkg $legacySetup -Force
     Write-Host "  [Legacy Updater Alias] $legacySetup" -ForegroundColor Cyan
 }
@@ -243,7 +243,7 @@ if (Test-Path $userPkg) {
 # 6. Generate CHECKSUMS.txt
 $checksumsFile = Join-Path $releaseDir "CHECKSUMS.txt"
 $hashLines = @()
-Get-ChildItem -Path $releaseDir -Filter "*1.2*" | ForEach-Object {
+Get-ChildItem -Path $releaseDir -Filter "*1.3*" | ForEach-Object {
     $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
     $hashLines += "$hash  $($_.Name)"
 }
