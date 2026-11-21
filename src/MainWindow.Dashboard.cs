@@ -96,13 +96,12 @@ public partial class MainWindow
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
 
         // ------------------ 1. Executive Top Header Banner with Circular Ring Gauge ------------------
-        var topBanner = new Border
+        var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 12, 16, 12),
+            Padding = new Thickness(18, 14, 18, 14),
             Margin = new Thickness(0, 0, 0, 12)
         };
         var bannerGrid = new Grid();
@@ -129,44 +128,39 @@ public partial class MainWindow
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        var btnOpenTaskMgr = new Button
+        var btnOpenTaskMgr = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ Task Manager",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(12, 5, 12, 5),
+            Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            Foreground = SvllBlue,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnOpenTaskMgr.Click += (s, e) => NavigateTo("TaskManager");
         topActions.Children.Add(btnOpenTaskMgr);
 
-        var btnRefresh = new Button
+        var btnRefresh = new Wpf.Ui.Controls.Button
         {
             Content = "🔄 Refresh Telemetry",
             FontSize = 11,
-            Padding = new Thickness(10, 5, 10, 5),
+            Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            BorderBrush = BorderMuted,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
             Cursor = Cursors.Hand
         };
         btnRefresh.Click += (s, e) => UpdateLiveVitals();
         topActions.Children.Add(btnRefresh);
 
-        var btnDashboardTurbo = new Button
+        var btnDashboardTurbo = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ 1-Click Turbo Boost",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(12, 5, 12, 5),
+            Padding = new Thickness(14, 6, 14, 6),
             Margin = new Thickness(0, 0, 14, 0),
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand
         };
         btnDashboardTurbo.Click += async (s, e) =>
@@ -198,20 +192,19 @@ public partial class MainWindow
 
         Grid.SetColumn(topActions, 1);
         bannerGrid.Children.Add(topActions);
-        topBanner.Child = bannerGrid;
+        topBanner.Content = bannerGrid;
         root.Children.Add(topBanner);
 
         // ------------------ 1.5 SVLL AI Quick Support Copilot (Interactive AI Assistant) ------------------
         root.Children.Add(BuildDashboardAiChatBot());
 
         // ------------------ Quick Staging Banner for New PC/Laptop Deployment ------------------
-        var quickDeployBanner = new Border
+        var quickDeployBanner = new Wpf.Ui.Controls.Card
         {
             Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
             BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14, 10, 14, 10),
+            Padding = new Thickness(16, 12, 16, 12),
             Margin = new Thickness(0, 0, 0, 12)
         };
         var deployGrid = new Grid();
@@ -237,31 +230,27 @@ public partial class MainWindow
 
         var deployActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        var btnOpenDepot = new Button
+        var btnOpenDepot = new Wpf.Ui.Controls.Button
         {
             Content = "USB Depot ➔",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Success,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 6, 0)
         };
         btnOpenDepot.Click += (s, e) => NavigateTo("UsbDepot");
         deployActions.Children.Add(btnOpenDepot);
 
-        var btnOpenUninstaller = new Button
+        var btnOpenUninstaller = new Wpf.Ui.Controls.Button
         {
             Content = "🗑️ Force App Purge ➔",
             ToolTip = "Remove any software without password prompts or force-purge stubborn apps",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Danger,
             Cursor = Cursors.Hand
         };
         btnOpenUninstaller.Click += (s, e) => NavigateTo("AppUninstaller");
@@ -269,7 +258,7 @@ public partial class MainWindow
 
         Grid.SetColumn(deployActions, 1);
         deployGrid.Children.Add(deployActions);
-        quickDeployBanner.Child = deployGrid;
+        quickDeployBanner.Content = deployGrid;
         root.Children.Add(quickDeployBanner);
 
         // ------------------ 1.8 Executive Operational KPI Matrix ------------------
@@ -321,13 +310,12 @@ public partial class MainWindow
         root.Children.Add(kpiGrid);
 
         // ------------------ 2. Performance Metrics & Visual Waveforms (CPU, RAM, Net I/O) ------------------
-        var vitalsCard = new Border
+        var vitalsCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(16),
+            Padding = new Thickness(18, 16, 18, 16),
             Margin = new Thickness(0, 0, 0, 14)
         };
 
@@ -398,7 +386,7 @@ public partial class MainWindow
         Grid.SetColumn(netStack, 2);
         vitalsGrid.Children.Add(netStack);
 
-        vitalsCard.Child = vitalsGrid;
+        vitalsCard.Content = vitalsGrid;
         root.Children.Add(vitalsCard);
 
         // ------------------ 3. Multi-Drive Storage Visualizer & Top Active Processes ------------------
@@ -407,12 +395,11 @@ public partial class MainWindow
         middleGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Top Memory Processes
 
         // Left Card: Logical Volumes Storage Breakdown
-        var cardDrives = new Border
+        var cardDrives = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 8, 0)
         };
@@ -427,17 +414,16 @@ public partial class MainWindow
         });
         _panelDriveBars = new StackPanel();
         spDrives.Children.Add(_panelDriveBars);
-        cardDrives.Child = spDrives;
+        cardDrives.Content = spDrives;
         Grid.SetColumn(cardDrives, 0);
         middleGrid.Children.Add(cardDrives);
 
         // Right Card: Top 6 Active Processes by Memory Utilization
-        var cardProcs = new Border
+        var cardProcs = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202)),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14),
             Margin = new Thickness(8, 0, 0, 0)
         };
@@ -473,30 +459,26 @@ public partial class MainWindow
 
         var procButtons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
 
-        var btnOpenTaskMgrCard = new Button
+        var btnOpenTaskMgrCard = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ Task Mgr ➔",
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(7, 2, 7, 2),
+            Padding = new Thickness(8, 3, 8, 3),
             Margin = new Thickness(0, 0, 4, 0),
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            Foreground = SvllBlue,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnOpenTaskMgrCard.Click += (s, e) => NavigateTo("TaskManager");
         procButtons.Children.Add(btnOpenTaskMgrCard);
 
-        var btnKillProc = new Button
+        var btnKillProc = new Wpf.Ui.Controls.Button
         {
             Content = "❌ Close Task",
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(8, 2, 8, 2),
-            Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)),
-            Foreground = SvllRed,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202)),
+            Padding = new Thickness(9, 3, 9, 3),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Danger,
             Cursor = Cursors.Hand
         };
         btnKillProc.Click += (s, e) => TerminateSelectedProcess();
@@ -547,19 +529,18 @@ public partial class MainWindow
         _listTopProcesses.MouseDoubleClick += (s, e) => TerminateSelectedProcess();
 
         spProcs.Children.Add(_listTopProcesses);
-        cardProcs.Child = spProcs;
+        cardProcs.Content = spProcs;
         Grid.SetColumn(cardProcs, 1);
         middleGrid.Children.Add(cardProcs);
 
         root.Children.Add(middleGrid);
 
         // ------------------ 4. Deep Hardware Specifications & System Topology ------------------
-        var specsCard = new Border
+        var specsCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -601,7 +582,7 @@ public partial class MainWindow
         specsGrid.Children.Add(rightSpecs);
 
         specsContainer.Children.Add(specsGrid);
-        specsCard.Child = specsContainer;
+        specsCard.Content = specsContainer;
         root.Children.Add(specsCard);
 
         scroll.Content = root;
@@ -612,25 +593,25 @@ public partial class MainWindow
         return scroll;
     }
 
-    private Border CreateKpiCard(string header, string mainVal, string subVal, string targetRoute, int colorTheme)
+    private FrameworkElement CreateKpiCard(string header, string mainVal, string subVal, string targetRoute, int colorTheme)
     {
-        var card = new Border
+        var card = new Wpf.Ui.Controls.CardAction
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 12, 14, 12),
             Margin = new Thickness(colorTheme == 0 ? 0 : 5, 0, colorTheme == 4 ? 0 : 5, 0),
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            IsChevronVisible = false
         };
-        card.MouseLeftButtonDown += (s, e) => NavigateTo(targetRoute);
+        card.Click += (s, e) => NavigateTo(targetRoute);
 
         var stack = new StackPanel();
         stack.Children.Add(new TextBlock { Text = header, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = TextSubtle });
         stack.Children.Add(new TextBlock { Text = mainVal, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = SvllBlue, Margin = new Thickness(0, 4, 0, 2) });
         stack.Children.Add(new TextBlock { Text = subVal, FontSize = 10.5, Foreground = TextDark, TextTrimming = TextTrimming.CharacterEllipsis });
-        card.Child = stack;
+        card.Content = stack;
         return card;
     }
 

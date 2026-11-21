@@ -327,6 +327,15 @@ public partial class MainWindow : Window
         MinWidth = 980;
         MinHeight = 600;
         Background = BgApp;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, -apple-system, Roboto, sans-serif");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+
+        try
+        {
+            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light);
+        }
+        catch { }
 
         try
         {
@@ -1608,6 +1617,12 @@ public partial class MainWindow : Window
 
         try
         {
+            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(isDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light);
+        }
+        catch { }
+
+        try
+        {
             if (!Directory.Exists(AuditLogDirectory)) Directory.CreateDirectory(AuditLogDirectory);
             File.WriteAllText(System.IO.Path.Combine(AuditLogDirectory, "theme.pref"), isDark ? "dark" : "light");
         }
@@ -2047,14 +2062,13 @@ public partial class MainWindow : Window
         });
     }
 
-    private Border CreateCard(string title, UIElement content)
+    private FrameworkElement CreateCard(string title, UIElement content)
     {
-        var border = new Border
+        var card = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 14, 16, 14),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -2083,18 +2097,96 @@ public partial class MainWindow : Window
             sp.Children.Add(headerRow);
         }
         sp.Children.Add(content);
-        border.Child = sp;
-        return border;
+        card.Content = sp;
+        return card;
+    }
+
+    private FrameworkElement CreateShadcnCard(string title, string? subtitle, UIElement content, string? badge = null, SolidColorBrush? badgeBg = null, SolidColorBrush? badgeFg = null)
+    {
+        var card = new Wpf.Ui.Controls.Card
+        {
+            Padding = new Thickness(18, 16, 18, 16),
+            Margin = new Thickness(0, 0, 0, 14),
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Background = BgCard
+        };
+
+        var sp = new StackPanel();
+        var headerGrid = new Grid { Margin = new Thickness(0, 0, 0, string.IsNullOrEmpty(subtitle) ? 12 : 10) };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var titleStack = new StackPanel();
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new Border
+        {
+            Width = 4,
+            Height = 16,
+            Background = SvllBlue,
+            CornerRadius = new CornerRadius(2),
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        titleRow.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextDark,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        titleStack.Children.Add(titleRow);
+
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            titleStack.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 11,
+                Foreground = TextSubtle,
+                Margin = new Thickness(12, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+        Grid.SetColumn(titleStack, 0);
+        headerGrid.Children.Add(titleStack);
+
+        if (!string.IsNullOrEmpty(badge))
+        {
+            var badgeBorder = new Border
+            {
+                Background = badgeBg ?? InfoBg,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 2, 8, 2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = badge,
+                    FontSize = 10,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = badgeFg ?? SvllBlue
+                }
+            };
+            Grid.SetColumn(badgeBorder, 1);
+            headerGrid.Children.Add(badgeBorder);
+        }
+
+        sp.Children.Add(headerGrid);
+        sp.Children.Add(content);
+        card.Content = sp;
+        return card;
     }
 
     private UIElement CreateToolRow(string name, string desc, Func<Task> action, string btnLabel = "Execute")
     {
-        var card = new Border
+        var card = new Wpf.Ui.Controls.Card
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14, 10, 14, 10),
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -2108,11 +2200,11 @@ public partial class MainWindow : Window
 
         titleRow.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(5, 1, 5, 1),
+            Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
@@ -2145,16 +2237,14 @@ public partial class MainWindow : Window
         Grid.SetColumn(textStack, 0);
         grid.Children.Add(textStack);
 
-        var btn = new Button
+        var btn = new Wpf.Ui.Controls.Button
         {
             Content = $" {btnLabel} ",
-            Height = 30,
+            Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -2167,7 +2257,7 @@ public partial class MainWindow : Window
         Grid.SetColumn(btn, 1);
         grid.Children.Add(btn);
 
-        card.Child = grid;
+        card.Content = grid;
         return card;
     }
 

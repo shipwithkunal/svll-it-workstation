@@ -160,14 +160,13 @@ public partial class MainWindow
 
     private Button CreateSubTabPill(string label, bool isActive)
     {
-        var btn = new Button
+        var btn = new Wpf.Ui.Controls.Button
         {
             Content = label,
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(12, 6, 12, 6),
+            Padding = new Thickness(14, 6, 14, 6),
             Margin = new Thickness(4, 0, 0, 0),
-            BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
         };
         UpdatePillVisual(btn, isActive);
@@ -176,17 +175,25 @@ public partial class MainWindow
 
     private void UpdatePillVisual(Button btn, bool isActive)
     {
-        if (isActive)
+        if (btn is Wpf.Ui.Controls.Button uiBtn)
         {
-            btn.Background = SvllBlue;
-            btn.Foreground = Brushes.White;
-            btn.BorderBrush = SvllBlue;
+            uiBtn.Appearance = isActive ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
+            uiBtn.FontWeight = isActive ? FontWeights.Bold : FontWeights.SemiBold;
         }
         else
         {
-            btn.Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-            btn.Foreground = TextDark;
-            btn.BorderBrush = BorderMuted;
+            if (isActive)
+            {
+                btn.Background = SvllBlue;
+                btn.Foreground = Brushes.White;
+                btn.BorderBrush = SvllBlue;
+            }
+            else
+            {
+                btn.Background = BgCardAlt;
+                btn.Foreground = TextDark;
+                btn.BorderBrush = BorderMuted;
+            }
         }
     }
 

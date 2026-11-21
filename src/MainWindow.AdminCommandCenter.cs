@@ -143,12 +143,11 @@ public partial class MainWindow
     // ─── 1. Header ───────────────────────────────────────────────────────────
     private UIElement BuildHub7Header()
     {
-        var card = new Border
+        var card = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
             Padding = new Thickness(16, 12, 16, 12),
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -238,7 +237,7 @@ public partial class MainWindow
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
 
-        card.Child = grid;
+        card.Content = grid;
         return card;
     }
 
@@ -1868,16 +1867,13 @@ public partial class MainWindow
 
     private Button Hub7HeaderButton(string text, Brush bg, Brush fg, Action onClick, string tooltip)
     {
-        var btn = new Button
+        var btn = new Wpf.Ui.Controls.Button
         {
             Content = text,
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = bg,
-            Foreground = fg,
-            BorderBrush = BorderMuted,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 5, 10, 5),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+            Padding = new Thickness(12, 5, 12, 5),
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
             ToolTip = tooltip
@@ -1888,15 +1884,12 @@ public partial class MainWindow
 
     private Button Hub7DarkUtilBtn(string label, Action onClick)
     {
-        var btn = new Button
+        var btn = new Wpf.Ui.Controls.Button
         {
             Content = label,
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
-            Foreground = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(71, 85, 105)),
-            BorderThickness = new Thickness(1),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Padding = new Thickness(10, 4, 10, 4),
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand

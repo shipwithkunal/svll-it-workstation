@@ -27,7 +27,7 @@ public partial class MainWindow
     private TextBox _txtRepairConsole = null!;
     private ProgressBar _pbRepairProgress = null!;
     private TextBlock _lblRepairStatus = null!;
-    private Button _btnAbortRepair = null!;
+    private Wpf.Ui.Controls.Button _btnAbortRepair = null!;
     private Process? _activeRepairProcess;
 
     private UIElement BuildAdminSystemRepairsView()
@@ -36,12 +36,11 @@ public partial class MainWindow
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
 
         // 1. Executive Top Header
-        var topBanner = new Border
+        var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 14, 18, 14),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -90,14 +89,13 @@ public partial class MainWindow
         PopulateRepairTargetDropdown();
         targetBox.Children.Add(_cmbRepairTarget);
 
-        var btnRefreshTarget = new Button
+        var btnRefreshTarget = new Wpf.Ui.Controls.Button
         {
             Content = "🔄",
             Height = 28,
             Width = 28,
             FontSize = 11,
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            BorderBrush = BorderMuted,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnRefreshTarget.Click += (s, e) => PopulateRepairTargetDropdown();
@@ -106,7 +104,7 @@ public partial class MainWindow
         Grid.SetColumn(targetBox, 1);
         bGrid.Children.Add(targetBox);
 
-        topBanner.Child = bGrid;
+        topBanner.Content = bGrid;
         root.Children.Add(topBanner);
 
         // 2. Repair Actions Grid (2 Columns: Action Tiles on Left, Live Console on Right)
@@ -176,12 +174,11 @@ public partial class MainWindow
         splitGrid.Children.Add(toolsStack);
 
         // ── Right: Live PowerShell Console & Diagnostics Stream ──
-        var consoleCard = new Border
+        var consoleCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14)
         };
         var conStack = new StackPanel();
@@ -190,28 +187,25 @@ public partial class MainWindow
         conHead.Children.Add(new TextBlock { Text = "💻 LIVE STREAMING DIAGNOSTIC CONSOLE", FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = TextDark });
 
         var conActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var btnClearCon = new Button
+        var btnClearCon = new Wpf.Ui.Controls.Button
         {
             Content = "Clear",
             FontSize = 10.5,
-            Padding = new Thickness(8, 2, 8, 2),
+            Padding = new Thickness(10, 2, 10, 2),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            BorderBrush = BorderMuted,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnClearCon.Click += (s, e) => _txtRepairConsole.Clear();
         conActions.Children.Add(btnClearCon);
 
-        _btnAbortRepair = new Button
+        _btnAbortRepair = new Wpf.Ui.Controls.Button
         {
             Content = "🛑 Stop",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(8, 2, 8, 2),
-            Background = new SolidColorBrush(Color.FromRgb(220, 38, 38)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Padding = new Thickness(10, 2, 10, 2),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Danger,
             IsEnabled = false,
             Cursor = Cursors.Hand
         };
@@ -255,7 +249,7 @@ public partial class MainWindow
         _txtRepairConsole.Text = "=== SVLL IT Workstation Deep System Repair Studio ===\nReady for diagnostics and repair execution.\n";
         conStack.Children.Add(_txtRepairConsole);
 
-        consoleCard.Child = conStack;
+        consoleCard.Content = conStack;
         Grid.SetColumn(consoleCard, 1);
         splitGrid.Children.Add(consoleCard);
 
@@ -265,14 +259,13 @@ public partial class MainWindow
         return scroll;
     }
 
-    private Border BuildRepairCategoryCard(string title, string icon, (string Name, string Description, string Command, string Shell)[] items)
+    private UIElement BuildRepairCategoryCard(string title, string icon, (string Name, string Description, string Command, string Shell)[] items)
     {
-        var card = new Border
+        var card = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14),
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -303,16 +296,14 @@ public partial class MainWindow
             Grid.SetColumn(tStack, 0);
             rGrid.Children.Add(tStack);
 
-            var btnRun = new Button
+            var btnRun = new Wpf.Ui.Controls.Button
             {
                 Content = "▶ Execute",
-                Height = 26,
+                Height = 28,
                 FontSize = 10.5,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(10, 0, 10, 0),
-                Background = SvllBlue,
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
+                Padding = new Thickness(12, 0, 12, 0),
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
                 Cursor = Cursors.Hand,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
@@ -330,7 +321,7 @@ public partial class MainWindow
             stack.Children.Add(row);
         }
 
-        card.Child = stack;
+        card.Content = stack;
         return card;
     }
 

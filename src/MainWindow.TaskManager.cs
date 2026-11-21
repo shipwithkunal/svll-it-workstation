@@ -57,12 +57,11 @@ public partial class MainWindow
         mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Status & Summary Bar
 
         // ------------------ 1. Executive Header & Live KPI Cards ------------------
-        var headerCard = new Border
+        var headerCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 12, 16, 12),
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -112,15 +111,13 @@ public partial class MainWindow
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
 
-        var btnTurbo = new Button
+        var btnTurbo = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ 1-Click Turbo Boost",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(12, 5, 12, 5),
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 6, 0)
         };
@@ -190,17 +187,16 @@ public partial class MainWindow
         kpiGrid.Children.Add(kpi4);
 
         headerStack.Children.Add(kpiGrid);
-        headerCard.Child = headerStack;
+        headerCard.Content = headerStack;
         Grid.SetRow(headerCard, 0);
         mainGrid.Children.Add(headerCard);
 
         // ------------------ 2. Filter & Action Control Strip ------------------
-        var controlBorder = new Border
+        var controlBorder = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -210,15 +206,13 @@ public partial class MainWindow
         // Right side: Close Task & Refresh Actions
         var rightActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        _btnTaskMgrKill = new Button
+        _btnTaskMgrKill = new Wpf.Ui.Controls.Button
         {
             Content = "❌ Close Task",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(14, 6, 14, 6),
-            Background = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Danger,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 6, 0),
             IsEnabled = false
@@ -226,30 +220,27 @@ public partial class MainWindow
         _btnTaskMgrKill.Click += (s, e) => TerminateSelectedTaskMgrProcess();
         rightActions.Children.Add(_btnTaskMgrKill);
 
-        var btnKillTree = new Button
+        var btnKillTree = new Wpf.Ui.Controls.Button
         {
             Content = "⚠️ End Process Tree",
             ToolTip = "Terminate process along with all child tasks it spawned",
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(10, 6, 10, 6),
-            Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)),
-            Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(252, 165, 165)),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Caution,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 8, 0)
         };
         btnKillTree.Click += (s, e) => TerminateSelectedTaskMgrProcess(killTree: true);
         rightActions.Children.Add(btnKillTree);
 
-        _btnTaskMgrPause = new Button
+        _btnTaskMgrPause = new Wpf.Ui.Controls.Button
         {
             Content = "⏸️ Pause",
             ToolTip = "Freeze process list updates while inspecting tasks",
             FontSize = 10.5,
             Padding = new Thickness(10, 6, 10, 6),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            BorderBrush = BorderMuted,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
         };
@@ -335,7 +326,7 @@ public partial class MainWindow
         leftFilters.Children.Add(filterPills);
 
         ctrlDock.Children.Add(leftFilters);
-        controlBorder.Child = ctrlDock;
+        controlBorder.Content = ctrlDock;
         Grid.SetRow(controlBorder, 1);
         mainGrid.Children.Add(controlBorder);
 

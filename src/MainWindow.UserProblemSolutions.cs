@@ -57,12 +57,11 @@ public partial class MainWindow
         var root = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
 
         // 1. Top Executive Banner
-        var topBanner = new Border
+        var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 16, 18, 16),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -117,32 +116,28 @@ public partial class MainWindow
         bannerGrid.Children.Add(titleStack);
 
         var rightHelp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var btnAskAi = new Button
+        var btnAskAi = new Wpf.Ui.Controls.Button
         {
             Content = "🤖 Ask AI Copilot",
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 0, 4)
         };
         btnAskAi.Click += (s, e) => NavigateTo("AiComplaintBot");
         rightHelp.Children.Add(btnAskAi);
 
-        var btnSubmitTicket = new Button
+        var btnSubmitTicket = new Wpf.Ui.Controls.Button
         {
             Content = "📌 Open IT Ticket",
             Height = 28,
             Padding = new Thickness(12, 0, 12, 0),
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.Transparent,
-            Foreground = TextDark,
-            BorderBrush = BorderMuted,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnSubmitTicket.Click += (s, e) => NavigateTo("SubmitComplaint");
@@ -151,16 +146,15 @@ public partial class MainWindow
         bannerGrid.Children.Add(rightHelp);
         Grid.SetColumn(rightHelp, 1);
 
-        topBanner.Child = bannerGrid;
+        topBanner.Content = bannerGrid;
         root.Children.Add(topBanner);
 
         // 2. Search & Category Filters Bar
-        var filterBar = new Border
+        var filterBar = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 12, 14, 12),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -174,16 +168,18 @@ public partial class MainWindow
         searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _txtUserGuideSearch = new TextBox
+        _txtUserGuideSearch = new Wpf.Ui.Controls.TextBox
         {
             Height = 36,
             FontSize = 12,
-            Padding = new Thickness(12, 8, 12, 8),
-            Background = BgCard,
+            PlaceholderText = "🔍 Type symptoms to search (e.g. wifi, slow pc, printer, outlook, excel, audio, screen)...",
+            Padding = new Thickness(12, 6, 12, 6),
+            Background = BgCardAlt,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            VerticalContentAlignment = VerticalAlignment.Center
+            VerticalContentAlignment = VerticalAlignment.Center,
+            ClearButtonEnabled = true
         };
         _txtUserGuideSearch.TextChanged += (s, e) => FilterAndRenderGuides();
         searchRow.Children.Add(_txtUserGuideSearch);
@@ -204,30 +200,27 @@ public partial class MainWindow
         // Category Filter Chips
         var chipsWrap = new WrapPanel();
         string[] cats = { "ALL", "Network", "Printers", "Office & Email", "Slow PC", "Audio & Screen", "Hardware" };
-        var chipButtons = new List<(Button btn, string cat)>();
+        var chipButtons = new List<(Wpf.Ui.Controls.Button btn, string cat)>();
 
         void RefreshChipStyles()
         {
             foreach (var (b, c) in chipButtons)
             {
                 bool isSel = (c == _activeUserGuideCategory);
-                b.FontWeight = isSel ? FontWeights.Bold : FontWeights.Normal;
-                b.Background = isSel ? SvllBlue : BgCardAlt;
-                b.Foreground = isSel ? Brushes.White : TextDark;
-                b.BorderBrush = isSel ? SvllBlue : BorderMuted;
+                b.Appearance = isSel ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
+                b.FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold;
             }
         }
 
         foreach (var cat in cats)
         {
-            var btnChip = new Button
+            var btnChip = new Wpf.Ui.Controls.Button
             {
                 Content = cat == "ALL" ? "⭐ All Topics" : cat,
-                Height = 26,
-                Padding = new Thickness(10, 0, 10, 0),
+                Height = 28,
+                Padding = new Thickness(12, 0, 12, 0),
                 Margin = new Thickness(0, 0, 6, 6),
                 FontSize = 11,
-                BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand
             };
             string thisCat = cat;
@@ -244,7 +237,7 @@ public partial class MainWindow
         Grid.SetRow(chipsWrap, 1);
         filterGrid.Children.Add(chipsWrap);
 
-        filterBar.Child = filterGrid;
+        filterBar.Content = filterGrid;
         root.Children.Add(filterBar);
 
         // 3. Problem Guides Container
@@ -760,12 +753,11 @@ public partial class MainWindow
 
     private UIElement CreateProblemGuideCard(UserProblemGuideItem guide)
     {
-        var card = new Border
+        var card = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 16, 18, 16),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -887,16 +879,14 @@ public partial class MainWindow
 
         var actionStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        var btnAutoFix = new Button
+        var btnAutoFix = new Wpf.Ui.Controls.Button
         {
             Content = guide.ActionButtonLabel,
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand
         };
 
@@ -1028,7 +1018,7 @@ public partial class MainWindow
 
         rootStack.Children.Add(footerGrid);
         rootStack.Children.Add(changesBriefCard);
-        card.Child = rootStack;
+        card.Content = rootStack;
 
         return card;
     }

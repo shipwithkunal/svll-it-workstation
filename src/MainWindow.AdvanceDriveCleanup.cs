@@ -54,8 +54,8 @@ public partial class MainWindow
     private TextBlock _lblCleanupDriveTitle = null!;
     private TextBlock _lblCleanupDriveSpace = null!;
     private TextBlock _lblCleanupSelectedSummary = null!;
-    private Button _btnRunCleanupScan = null!;
-    private Button _btnExecuteCleanup = null!;
+    private Wpf.Ui.Controls.Button _btnRunCleanupScan = null!;
+    private Wpf.Ui.Controls.Button _btnExecuteCleanup = null!;
     private ProgressBar _pbCleanupActionProgress = null!;
     private TextBlock _lblCleanupActionStatus = null!;
     private StackPanel _stackCleanupCategories = null!;
@@ -133,16 +133,14 @@ public partial class MainWindow
             Visibility = Visibility.Collapsed
         };
 
-        _btnExecuteCleanup = new Button
+        _btnExecuteCleanup = new Wpf.Ui.Controls.Button
         {
             Content = "🧹 Clean Selected Items Now",
             Height = 36,
             Padding = new Thickness(18, 0, 18, 0),
             FontSize = 12,
             FontWeight = FontWeights.Bold,
-            Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Success,
             Cursor = Cursors.Hand
         };
 
@@ -161,12 +159,11 @@ public partial class MainWindow
         };
 
         // 1. Top Executive Banner
-        var topBanner = new Border
+        var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 16, 18, 16),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -245,32 +242,28 @@ public partial class MainWindow
         _cmbCleanupDrive.SelectionChanged += (s, e) => RefreshDriveCapacityMeter();
         rightControls.Children.Add(_cmbCleanupDrive);
 
-        _btnRunCleanupScan = new Button
+        _btnRunCleanupScan = new Wpf.Ui.Controls.Button
         {
             Content = "🔍 Deep Scan Drive",
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 8, 0)
         };
         _btnRunCleanupScan.Click += async (s, e) => await StartDeepCleanupScanAsync();
         rightControls.Children.Add(_btnRunCleanupScan);
 
-        var btnQuickClean = new Button
+        var btnQuickClean = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ 1-Click Quick Clean",
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Success,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
         };
@@ -280,16 +273,15 @@ public partial class MainWindow
         bannerGrid.Children.Add(rightControls);
         Grid.SetColumn(rightControls, 1);
 
-        topBanner.Child = bannerGrid;
+        topBanner.Content = bannerGrid;
         root.Children.Add(topBanner);
 
         // 2. Drive Capacity Meter Card
-        var driveMeterCard = new Border
+        var driveMeterCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 14, 18, 14),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -310,7 +302,7 @@ public partial class MainWindow
         Grid.SetRow(_pbCleanupDriveUsage, 1);
         meterGrid.Children.Add(_pbCleanupDriveUsage);
 
-        driveMeterCard.Child = meterGrid;
+        driveMeterCard.Content = meterGrid;
         root.Children.Add(driveMeterCard);
 
         // 3. Main Content Split: Categories & Selection (Left) and Large File Hunter (Right)
@@ -320,12 +312,11 @@ public partial class MainWindow
         splitGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) }); // Large Files
 
         // Left Panel: System & Application Categories Card
-        var leftCard = new Border
+        var leftCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16)
         };
 
@@ -383,17 +374,16 @@ public partial class MainWindow
         RenderStorageCategoriesUI();
         leftStack.Children.Add(_stackCleanupCategories);
 
-        leftCard.Child = leftStack;
+        leftCard.Content = leftStack;
         Grid.SetColumn(leftCard, 0);
         splitGrid.Children.Add(leftCard);
 
         // Right Panel: Large File Hunter Card
-        var rightCard = new Border
+        var rightCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16)
         };
 
@@ -463,19 +453,18 @@ public partial class MainWindow
         _listLargeFiles.View = gv;
 
         rightStack.Children.Add(_listLargeFiles);
-        rightCard.Child = rightStack;
+        rightCard.Content = rightStack;
         Grid.SetColumn(rightCard, 2);
         splitGrid.Children.Add(rightCard);
 
         root.Children.Add(splitGrid);
 
         // 4. Action Execution Bar Card
-        var actionCard = new Border
+        var actionCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(18, 14, 18, 14),
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -499,16 +488,15 @@ public partial class MainWindow
         actionGrid.Children.Add(actionButtons);
         Grid.SetColumn(actionButtons, 1);
 
-        actionCard.Child = actionGrid;
+        actionCard.Content = actionGrid;
         root.Children.Add(actionCard);
 
         // 5. Cleanup Real-Time Log
-        var logCard = new Border
+        var logCard = new Wpf.Ui.Controls.Card
         {
             Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14)
         };
 
@@ -523,7 +511,7 @@ public partial class MainWindow
         });
 
         logStack.Children.Add(_txtCleanupLog);
-        logCard.Child = logStack;
+        logCard.Content = logStack;
         root.Children.Add(logCard);
 
         scroll.Content = root;
@@ -738,12 +726,11 @@ public partial class MainWindow
 
         foreach (var cat in _cleanupCategories)
         {
-            var card = new Border
+            var card = new Wpf.Ui.Controls.Card
             {
-                Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(24, 34, 60)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                Background = BgCardAlt,
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(12, 10, 12, 10),
                 Margin = new Thickness(0, 0, 0, 6)
             };
@@ -819,7 +806,7 @@ public partial class MainWindow
             grid.Children.Add(sizeStack);
             Grid.SetColumn(sizeStack, 2);
 
-            card.Child = grid;
+            card.Content = grid;
             _stackCleanupCategories.Children.Add(card);
         }
 
