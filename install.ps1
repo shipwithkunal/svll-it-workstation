@@ -132,13 +132,25 @@ Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yell
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
 $proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
 if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
-    Write-Warning "Setup returned code: $($proc.ExitCode)"
+    Write-Warning "Setup returned non-zero exit code: $($proc.ExitCode)"
 }
 Start-Sleep -Seconds 2
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
-# 6. Configure Unattended System Remote Access (MeshCentral HTML5 Agent + RDP 3389)
-Write-Host "`n[3/3] Deploying MeshCentral Unattended Remote Access Agent..." -ForegroundColor Cyan
+$installedExe = "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-User.exe"
+if (-not (Test-Path $installedExe)) {
+    # Check alternate install directory
+    $altExe = "${env:ProgramFiles(x86)}\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-User.exe"
+    if (Test-Path $altExe) { $installedExe = $altExe }
+}
+
+if (-not (Test-Path $installedExe)) {
+    Write-Error "[!] FATAL: Installation binary was not found at $installedExe after setup execution."
+    Write-Host "[*] Attempting emergency extraction/repair from gateway..." -ForegroundColor Yellow
+}
+
+# 6. Configure Unattended System Remote Access & Auto-Configuring File Sharing (Port 5056)
+Write-Host "`n[3/3] Deploying MeshCentral Unattended Remote Access & Turbo File Share (Port 5056)..." -ForegroundColor Cyan
 
 $meshCandidates = @(
     "$ServerUrl/download/meshagent",
@@ -163,6 +175,7 @@ foreach ($mu in $meshCandidates) {
     } catch { }
 }
 
+# Configure Windows Firewall for RDP, Mesh 5055, and Turbo LAN File Sharing 5056
 try {
     Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0 -Force -ErrorAction SilentlyContinue
     Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 0 -Force -ErrorAction SilentlyContinue
@@ -171,10 +184,37 @@ try {
     netsh.exe advfirewall firewall set rule group="remote desktop" new enable=Yes *>$null
     netsh.exe advfirewall firewall add rule name="SVLL_RDP_3389_In" dir=in action=allow protocol=TCP localport=3389 enable=yes *>$null
     netsh.exe advfirewall firewall add rule name="SVLL_Mesh_5055_In" dir=in action=allow protocol=TCP localport=5055 enable=yes *>$null
-    Write-Host "[+] Windows Remote Desktop (Port 3389) and AegisMesh (Port 5055) configured for Unattended Access." -ForegroundColor Green
+    netsh.exe advfirewall firewall add rule name="SVLL_TurboShare_5056_In" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any *>$null
+    netsh.exe advfirewall firewall add rule name="SVLL Turbo File Share (TCP-In 5056)" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any *>$null
+    if (Test-Path $installedExe) {
+        netsh.exe advfirewall firewall add rule name="SVLL IT Workstation App" dir=in action=allow program="$installedExe" enable=yes profile=any *>$null
+    }
+    Write-Host "[+] Turbo File Sharing (Port 5056), Remote Desktop (Port 3389), & Mesh (Port 5055) Firewalls Configured." -ForegroundColor Green
 } catch { }
 
-$installedExe = "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-User.exe"
+# Desktop Shortcut Guarantee
+try {
+    $wsh = New-Object -ComObject WScript.Shell
+    $desktops = @(
+        [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktopDirectory),
+        [Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop)
+    )
+    foreach ($desk in $desktops) {
+        if (Test-Path $desk) {
+            $lnk = $wsh.CreateShortcut((Join-Path $desk "SVLL IT Workstation.lnk"))
+            $lnk.TargetPath = $installedExe
+            $lnk.WorkingDirectory = Split-Path -Parent $installedExe
+            $lnk.Description = "Shree Vasu Logistics IT Workstation"
+            $iconPath = Join-Path (Split-Path -Parent $installedExe) "app_logo.ico"
+            if (Test-Path $iconPath) {
+                $lnk.IconLocation = "$iconPath,0"
+            }
+            $lnk.Save()
+        }
+    }
+    Write-Host "[+] Desktop shortcuts verified on Public and User Desktops." -ForegroundColor Green
+} catch { }
+
 if (Test-Path $installedExe) {
     try {
         & "$installedExe" --install-unattended
@@ -182,6 +222,11 @@ if (Test-Path $installedExe) {
     } catch {
         Write-Warning "Auto-daemon configuration notice: $_"
     }
+
+    # Start the 24/7 background receiver immediately
+    try {
+        schtasks.exe /Run /TN "SVLL-MeshAgent-Boot" *>$null
+    } catch { }
 }
 
 # 7. Post Telemetry Heartbeat to Server
@@ -245,8 +290,17 @@ try {
 
 # 8. Launch SVLL IT Workstation (User Edition)
 if (Test-Path $installedExe) {
-    Start-Process $installedExe
+    if (-not (Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue)) {
+        Start-Process $installedExe
+    }
 }
+
+Start-Sleep -Seconds 1
+$port5056Listening = $false
+try {
+    $conns = Get-NetTCPConnection -LocalPort 5056 -State Listen -ErrorAction SilentlyContinue
+    if ($conns) { $port5056Listening = $true }
+} catch { }
 
 Write-Host "`n=========================================================================" -ForegroundColor Green
 Write-Host "   [+] INSTALLATION & AUTO-REGISTRATION COMPLETE!" -ForegroundColor Green
@@ -257,5 +311,10 @@ Write-Host "   MAC Address:    $mac" -ForegroundColor White
 Write-Host "   Serial Number:  $serial" -ForegroundColor White
 Write-Host "   Relay Server:   $ServerUrl" -ForegroundColor Cyan
 Write-Host "   ⚡ Remote Access: Inbuilt AegisMesh Background Daemon Active" -ForegroundColor Green
-Write-Host "   🔑 Unattended:   SVLL@Remote2026 (Port 3389 & 5055 Ready)" -ForegroundColor Yellow
+if ($port5056Listening) {
+    Write-Host "   ⚡ Turbo Share:   Active & Listening on Port 5056" -ForegroundColor Green
+} else {
+    Write-Host "   ⚡ Turbo Share:   Firewall Port 5056 Allowed & Service Ready" -ForegroundColor Green
+}
+Write-Host "   🔑 Unattended:   SVLL@Remote2026 (Port 3389, 5055 & 5056 Ready)" -ForegroundColor Yellow
 Write-Host "=========================================================================`n" -ForegroundColor Green

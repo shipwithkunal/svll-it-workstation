@@ -24,7 +24,8 @@ Write-Host "  Project Directory: $projectRoot" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 # Terminate running instances if any to avoid file locks
-Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+try { Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
+Start-Sleep -Seconds 1
 
 # 1. Verify .NET SDK
 Write-Host "`n[1/5] Checking .NET SDK installation..." -ForegroundColor Yellow

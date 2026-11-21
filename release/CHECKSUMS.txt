@@ -1,3 +1,3 @@
-﻿799b4cfd0f639ab756a3fa2799bb8009cc51d23965adca9a7e39f57ab5d81700  SVLL-IT-Workstation-Admin-v1.3-Setup.exe
-70a05143c4b53e1e6069d567d4da9eaba5a185205fe7902dcad9c75de034a1fa  SVLL-IT-Workstation-User-v1.3-Setup.exe
-70a05143c4b53e1e6069d567d4da9eaba5a185205fe7902dcad9c75de034a1fa  SVLL-IT-Workstation-v1.3-Setup.exe
+﻿7fc02dfe909a9a67a21be67bbbd82426c883c05f7c1c8f104e9756b1fbb341c7  SVLL-IT-Workstation-Admin-v1.3-Setup.exe
+596407c9519566ee59a7d3f84639651812234dca7dbff3e340b9f88c416eb0d1  SVLL-IT-Workstation-User-v1.3-Setup.exe
+596407c9519566ee59a7d3f84639651812234dca7dbff3e340b9f88c416eb0d1  SVLL-IT-Workstation-v1.3-Setup.exe

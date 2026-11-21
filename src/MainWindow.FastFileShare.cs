@@ -54,8 +54,36 @@ public partial class MainWindow
     private static CancellationTokenSource? _turboListenerCts;
     private static bool _turboServerRunning = false;
     private static readonly ObservableCollection<TurboTransferRecord> _transferHistory = new();
-    private static readonly string TurboDefaultSaveDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "SVLL_Transfers");
+    private static readonly string TurboDefaultSaveDir = GetDefaultTransferDirectory();
+
+    private static string GetDefaultTransferDirectory()
+    {
+        try
+        {
+            string pubDir = Environment.GetEnvironmentVariable("PUBLIC") ?? @"C:\Users\Public";
+            string pubDownloads = Path.Combine(pubDir, "Downloads", "SVLL_Transfers");
+            if (!Directory.Exists(pubDownloads))
+            {
+                Directory.CreateDirectory(pubDownloads);
+            }
+            return pubDownloads;
+        }
+        catch { }
+
+        try
+        {
+            string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrEmpty(profile) && !profile.Contains("systemprofile", StringComparison.OrdinalIgnoreCase))
+            {
+                string userDownloads = Path.Combine(profile, "Downloads", "SVLL_Transfers");
+                if (!Directory.Exists(userDownloads)) Directory.CreateDirectory(userDownloads);
+                return userDownloads;
+            }
+        }
+        catch { }
+
+        return @"C:\SVLL_Transfers";
+    }
 
     // UI Controls for Turbo File Share
     private ComboBox _cmbTurboTarget = null!;

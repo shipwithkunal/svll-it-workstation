@@ -28,6 +28,8 @@ Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=classic
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=commandline
+SetupLogging=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
@@ -49,7 +51,8 @@ Source: "app_logo.ico"; DestDir: "{app}"; DestName: "app_logo.ico"; Flags: ignor
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app_logo.ico"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app_logo.ico"; Tasks: desktopicon
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app_logo.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\app_logo.ico"
 
 [Run]
 Filename: "{tmp}\dotnet9-desktop-runtime-win-x64.exe"; Parameters: "/install /quiet /norestart"; Flags: runhidden waituntilterminated; Check: NeedsDotNet9()
@@ -82,8 +85,8 @@ begin
   Exec('taskkill.exe', '/F /T /IM SVLL-IT-Workstation.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
 
-  // Pre-emptively register Windows Defender exclusions before files are unpacked
-  Exec('powershell.exe', '-ExecutionPolicy Bypass -WindowStyle Hidden -Command "Add-MpPreference -ExclusionPath ''' + ExpandConstant('{app}') + ''', ''C:\Program Files\Mesh Agent'' -ErrorAction SilentlyContinue; Add-MpPreference -ExclusionProcess ''MeshAgent.exe'', ''MeshService64.exe'', ''SVLL-IT-Workstation-Admin.exe'', ''SVLL-IT-Workstation-User.exe'' -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Pre-emptively register Windows Defender process exclusions before files are unpacked
+  Exec('powershell.exe', '-ExecutionPolicy Bypass -WindowStyle Hidden -Command "Add-MpPreference -ExclusionProcess ''MeshAgent.exe'', ''MeshService64.exe'', ''SVLL-IT-Workstation-Admin.exe'', ''SVLL-IT-Workstation-User.exe'' -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   Result := True;
 end;
