@@ -44,6 +44,8 @@ app.Use(async (ctx, next) =>
         path.StartsWith("/downloads/") ||
         path.StartsWith("/d/") ||
         path.StartsWith("/api/agent/") ||
+        path == "/api/version" ||
+        path == "/api/health" ||
         path == "/u" ||
         path == "/a" ||
         path == "/user" ||
@@ -252,13 +254,21 @@ app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
     }
 });
 
-// ── Health Check ─────────────────────────────────────────────────────────────
+// ── Health & Version Check ─────────────────────────────────────────────────────────────
 app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "ok",
-    server = "SVLL IT Relay Server v1.0",
+    server = "SVLL IT Relay Server v1.3",
     timestamp = DateTime.UtcNow,
     uptime = Environment.TickCount64 / 1000 + "s"
+}));
+
+app.MapGet("/api/version", () => Results.Ok(new
+{
+    version = "1.3",
+    adminUrl = "/download/admin",
+    userUrl = "/download/user",
+    publishedAt = DateTime.UtcNow
 }));
 
 // ── Heartbeat ────────────────────────────────────────────────────────────────

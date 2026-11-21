@@ -56,6 +56,8 @@ public class SvllMeshAgentService
 
         EnsureFirewallRule();
         EnsureAutoStartInstalled();
+        MainWindow.EnsureTurboFirewallConfigured();
+        MainWindow.StartTurboTransferServer();
 
         Task.Run(() => AgentWorkerLoopAsync(_cts.Token));
 

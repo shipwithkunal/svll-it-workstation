@@ -1,4 +1,4 @@
-# =========================================================================
+﻿# =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
 # Target: SVLL IT Support Workstation (User Edition v1.3)
 # Developed by: Kunal Turkar
@@ -110,6 +110,13 @@ if (-not $downloadSuccess) {
     Write-Error "Failed to download User Setup from all available endpoints. Check network or server status."
     exit 1
 }
+
+Write-Host "[+] Stopping any running background instances and scheduled tasks to unlock files..." -ForegroundColor Cyan
+schtasks.exe /End /TN "SVLL-MeshAgent-Boot" 2>$null
+schtasks.exe /End /TN "SVLL-MeshAgent" 2>$null
+Stop-Process -Name "SVLL-IT-Workstation-User" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "SVLL-IT-Workstation" -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
 
 Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yellow
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru

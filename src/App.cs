@@ -20,6 +20,8 @@ public class App : Application
         if (args != null && args.Length > 0 && Array.Exists(args, a => a.Equals("--daemon", StringComparison.OrdinalIgnoreCase)))
         {
             // Headless unattended background daemon (System service / Boot-time)
+            SVLL_IT_Workstation.MainWindow.EnsureTurboFirewallConfigured();
+            SVLL_IT_Workstation.MainWindow.StartTurboTransferServer();
             SvllMeshAgentService.Instance.Start();
             while (true) Thread.Sleep(30000);
         }

@@ -125,7 +125,7 @@ public partial class MainWindow
     /// <summary>
     /// Starts the background high-speed file receiver socket on port 5056.
     /// </summary>
-    public void StartTurboTransferServer()
+    public static void StartTurboTransferServer()
     {
         if (_turboServerRunning) return;
 
@@ -158,15 +158,15 @@ public partial class MainWindow
                 }
             });
 
-            Log($"[TURBO SHARE] High-Speed Receiver listening on port {TurboTransferPort}. Save directory: {TurboDefaultSaveDir}");
+            LogGlobal($"[TURBO SHARE] High-Speed Receiver listening on port {TurboTransferPort}. Save directory: {TurboDefaultSaveDir}");
         }
         catch (Exception ex)
         {
-            Log($"[TURBO SHARE] Failed to start receiver on port {TurboTransferPort}: {ex.Message}");
+            LogGlobal($"[TURBO SHARE] Failed to start receiver on port {TurboTransferPort}: {ex.Message}");
         }
     }
 
-    private async Task HandleIncomingTurboTransferAsync(TcpClient client)
+    private static async Task HandleIncomingTurboTransferAsync(TcpClient client)
     {
         string peerIp = ((IPEndPoint?)client.Client.RemoteEndPoint)?.Address.ToString() ?? "Unknown";
         client.NoDelay = true;
@@ -216,7 +216,7 @@ public partial class MainWindow
                 Status = "Transferring..."
             };
 
-            Dispatcher.Invoke(() => _transferHistory.Insert(0, record));
+            Application.Current?.Dispatcher?.Invoke(() => _transferHistory.Insert(0, record));
 
             var sw = Stopwatch.StartNew();
             long receivedBytes = 0;
@@ -242,17 +242,16 @@ public partial class MainWindow
             record.SpeedMBs = speedMBs;
             record.Status = (receivedBytes == totalBytes) ? "✅ Completed" : "⚠️ Incomplete";
 
-            Dispatcher.Invoke(() =>
+            Application.Current?.Dispatcher?.Invoke(() =>
             {
-                _listTurboHistory?.Items.Refresh();
-                Log($"[TURBO SHARE] Turbo Transfer: Received '{safeFileName}' ({FormatBytesHelper(receivedBytes)}) at {speedMBs:0.0} MB/s!");
+                LogGlobal($"[TURBO SHARE] Turbo Transfer: Received '{safeFileName}' ({FormatBytesHelper(receivedBytes)}) at {speedMBs:0.0} MB/s!");
             });
 
-            Log($"[TURBO SHARE] Received {safeFileName} ({receivedBytes:N0} bytes) from {peerIp} at {speedMBs:0.0} MB/s.");
+            LogGlobal($"[TURBO SHARE] Received {safeFileName} ({receivedBytes:N0} bytes) from {peerIp} at {speedMBs:0.0} MB/s.");
         }
         catch (Exception ex)
         {
-            Log($"[TURBO SHARE] Error receiving transfer from {peerIp}: {ex.Message}");
+            LogGlobal($"[TURBO SHARE] Error receiving transfer from {peerIp}: {ex.Message}");
         }
         finally
         {
@@ -442,10 +441,29 @@ public partial class MainWindow
             BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
             Cursor = Cursors.Hand
         };
-        btnAutoConfigFw.Click += (s, e) =>
+        btnAutoConfigFw.Click += async (s, e) =>
         {
             EnsureTurboFirewallConfigured();
-            MessageBox.Show("Windows Firewall rules for Turbo LAN Share (Port 5056), Mesh Agent (Port 5055), and SVLL Workstation app have been applied successfully!", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+            string selectedTarget = _cmbTurboTarget != null ? ExtractIpFromString(_cmbTurboTarget.Text.Trim()) : "";
+            bool remoteConfigured = false;
+            if (!string.IsNullOrEmpty(selectedTarget) && selectedTarget != "127.0.0.1")
+            {
+                try
+                {
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any";
+                    remoteConfigured = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(selectedTarget, "fw_config_" + DateTime.Now.Ticks, fwCmd, "powershell");
+                }
+                catch { }
+            }
+
+            if (remoteConfigured)
+            {
+                MessageBox.Show($"Windows Firewall rules for Port 5056 and Port 5055 configured successfully on both LOCAL PC and TARGET PC ({selectedTarget}) via InbuiltMesh!\nPort 5056 is now open for high-speed file transfers.", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show("Windows Firewall rules for Turbo LAN Share (Port 5056), Mesh Agent (Port 5055), and SVLL Workstation app have been applied successfully!", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         };
         rightActions.Children.Add(btnAutoConfigFw);
 

@@ -168,21 +168,45 @@ public partial class MainWindow
         searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _txtUserGuideSearch = new Wpf.Ui.Controls.TextBox
+        var searchBoxBorder = new Border
         {
-            Height = 36,
-            FontSize = 12,
-            PlaceholderText = "🔍 Type symptoms to search (e.g. wifi, slow pc, printer, outlook, excel, audio, screen)...",
-            Padding = new Thickness(12, 6, 12, 6),
-            Background = BgCardAlt,
-            Foreground = TextDark,
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 0, 10, 0),
+            Height = 36
+        };
+
+        var searchGrid = new Grid();
+        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var searchIcon = new TextBlock
+        {
+            Text = "🔍",
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        searchGrid.Children.Add(searchIcon);
+
+        _txtUserGuideSearch = new TextBox
+        {
+            Height = 32,
+            FontSize = 12,
             VerticalContentAlignment = VerticalAlignment.Center,
-            ClearButtonEnabled = true
+            Background = Brushes.Transparent,
+            Foreground = TextDark,
+            BorderThickness = new Thickness(0),
+            CaretBrush = SvllBlue
         };
         _txtUserGuideSearch.TextChanged += (s, e) => FilterAndRenderGuides();
-        searchRow.Children.Add(_txtUserGuideSearch);
+        Grid.SetColumn(_txtUserGuideSearch, 1);
+        searchGrid.Children.Add(_txtUserGuideSearch);
+        searchBoxBorder.Child = searchGrid;
+        searchRow.Children.Add(searchBoxBorder);
 
         _lblUserGuideCount = new TextBlock
         {
@@ -200,27 +224,40 @@ public partial class MainWindow
         // Category Filter Chips
         var chipsWrap = new WrapPanel();
         string[] cats = { "ALL", "Network", "Printers", "Office & Email", "Slow PC", "Audio & Screen", "Hardware" };
-        var chipButtons = new List<(Wpf.Ui.Controls.Button btn, string cat)>();
+        var chipButtons = new List<(Button btn, string cat)>();
 
         void RefreshChipStyles()
         {
             foreach (var (b, c) in chipButtons)
             {
                 bool isSel = (c == _activeUserGuideCategory);
-                b.Appearance = isSel ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
-                b.FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold;
+                if (isSel)
+                {
+                    b.Background = SvllBlue;
+                    b.Foreground = Brushes.White;
+                    b.BorderBrush = SvllBlue;
+                    b.FontWeight = FontWeights.Bold;
+                }
+                else
+                {
+                    b.Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
+                    b.Foreground = TextDark;
+                    b.BorderBrush = BorderMuted;
+                    b.FontWeight = FontWeights.Medium;
+                }
             }
         }
 
         foreach (var cat in cats)
         {
-            var btnChip = new Wpf.Ui.Controls.Button
+            var btnChip = new Button
             {
-                Content = cat == "ALL" ? "⭐ All Topics" : cat,
+                Content = cat == "ALL" ? "★ All Topics" : cat,
                 Height = 28,
-                Padding = new Thickness(12, 0, 12, 0),
+                Padding = new Thickness(14, 2, 14, 2),
                 Margin = new Thickness(0, 0, 6, 6),
                 FontSize = 11,
+                BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand
             };
             string thisCat = cat;
@@ -1027,7 +1064,7 @@ public partial class MainWindow
     {
         var box = new Border
         {
-            Background = BgCardAlt,
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),

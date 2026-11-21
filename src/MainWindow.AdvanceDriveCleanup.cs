@@ -836,17 +836,27 @@ public partial class MainWindow
 
     private void UpdateSelectedSummary()
     {
-        if (_lblCleanupSelectedSummary == null) return;
-        if (_cleanupCategories == null) return;
-        long selBytes = _cleanupCategories.Where(c => c != null && c.IsChecked).Sum(c => c.TotalBytes);
-        int selCount = _cleanupCategories.Where(c => c != null && c.IsChecked).Sum(c => c.FileCount);
-        int catCount = _cleanupCategories.Count(c => c != null && c.IsChecked);
-
-        _lblCleanupSelectedSummary.Text = $"Selected for Cleanup: {FormatStorageBytes(selBytes)}  •  {selCount:N0} files in {catCount} categories";
-        if (_btnExecuteCleanup != null)
+        try
         {
-            _btnExecuteCleanup.IsEnabled = catCount > 0 && !_isCleanupExecuting;
+            if (_lblCleanupSelectedSummary == null) return;
+            if (_cleanupCategories == null || _cleanupCategories.Count == 0)
+            {
+                _lblCleanupSelectedSummary.Text = "Selected for Cleanup: 0 B  •  0 items selected";
+                if (_btnExecuteCleanup != null) _btnExecuteCleanup.IsEnabled = false;
+                return;
+            }
+            var sel = _cleanupCategories.Where(c => c != null && c.IsChecked).ToList();
+            long selBytes = sel.Sum(c => c.TotalBytes);
+            int selCount = sel.Sum(c => c.FileCount);
+            int catCount = sel.Count;
+
+            _lblCleanupSelectedSummary.Text = $"Selected for Cleanup: {FormatStorageBytes(selBytes)}  •  {selCount:N0} files in {catCount} categories";
+            if (_btnExecuteCleanup != null)
+            {
+                _btnExecuteCleanup.IsEnabled = catCount > 0 && !_isCleanupExecuting;
+            }
         }
+        catch { }
     }
 
     private async Task StartDeepCleanupScanAsync()

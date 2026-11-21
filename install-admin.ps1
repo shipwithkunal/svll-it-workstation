@@ -1,4 +1,4 @@
-# =========================================================================
+﻿# =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
 # Target: SVLL IT Support Workstation (Admin Edition v1.3)
 # Developed by: Kunal Turkar
@@ -102,6 +102,13 @@ if (-not $downloadSuccess) {
 }
 
 # 5. Install Admin Workstation Silently
+Write-Host "[+] Stopping any running background instances and scheduled tasks to unlock files..." -ForegroundColor Cyan
+schtasks.exe /End /TN "SVLL-MeshAgent-Boot" 2>$null
+schtasks.exe /End /TN "SVLL-MeshAgent" 2>$null
+Stop-Process -Name "SVLL-IT-Workstation-Admin" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "SVLL-IT-Workstation" -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+
 Write-Host "[2/2] Performing in-place upgrade of Admin Console silently..." -ForegroundColor Yellow
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
 $proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue

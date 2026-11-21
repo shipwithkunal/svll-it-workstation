@@ -67,35 +67,52 @@ public partial class MainWindow : Window
     public const string CurrentVersion = "1.3";
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
-    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
-    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199)); // Sky 600 (#0284C7) - Secondary interactive
-    public static readonly SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-    public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // Slate 50 (#F8FAFC) - Clean window background
-    public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // Clean White (#FFFFFF)
-    public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // Clean White (#FFFFFF)
-    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));   // Slate 100 (#F1F5F9) - Subdued card & list rows
-    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));       // Button White (#FFFFFF)
-    public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 (#E2E8F0) - Subtle clean borders
-    public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 (#0F172A) - Deep readable typography
-    public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 (#64748B) - Crisp muted descriptions
-    public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));     // Slate 900
-    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
-    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
-    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
-    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
-    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
-    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
-    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
-    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
-    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
-    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
-    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
+    public static SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
+    public static SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199)); // Sky 600 (#0284C7) - Secondary interactive
+    public static SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+    public static SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // Slate 50 (#F8FAFC) - Clean window background
+    public static SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // Clean White (#FFFFFF)
+    public static SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // Clean White (#FFFFFF)
+    public static SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));   // Slate 100 (#F1F5F9) - Subdued card & list rows
+    public static SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));       // Button White (#FFFFFF)
+    public static SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 (#E2E8F0) - Subtle clean borders
+    public static SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 (#0F172A) - Deep readable typography
+    public static SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 (#64748B) - Crisp muted descriptions
+    public static SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));     // Slate 900
+    public static SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
+    public static SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
+    public static SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+    public static SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
+    public static SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
+    public static SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
+    public static SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
+    public static SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
+    public static SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+    public static SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+    public static SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
+    public static SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
 
     // Theme Engine Defaults (Default to Modern Light Mode)
     public static bool IsDarkMode { get; private set; } = false;
     public static double LastCpuPercentage { get; set; } = 0.0;
     public static bool GetMemoryStatus(MEMORYSTATUSEX mem) => GlobalMemoryStatusEx(mem);
+    public static MainWindow? Instance { get; private set; }
+
+    public static void LogGlobal(string msg)
+    {
+        try
+        {
+            if (Instance != null)
+            {
+                Instance.Log(msg);
+            }
+            else
+            {
+                Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {msg}");
+            }
+        }
+        catch { }
+    }
 
     private ContentControl? _topStatusBarContainer;
     private ContentControl? _devCardContainer;
@@ -330,6 +347,7 @@ public partial class MainWindow : Window
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, -apple-system, Roboto, sans-serif");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        Instance = this;
 
         try
         {
@@ -1550,9 +1568,16 @@ public partial class MainWindow : Window
 
     private static void SafeSetBrushColor(SolidColorBrush? brush, Color targetColor)
     {
-        if (brush != null && !brush.IsFrozen)
+        try
         {
-            brush.Color = targetColor;
+            if (brush != null && !brush.IsFrozen)
+            {
+                brush.Color = targetColor;
+            }
+        }
+        catch
+        {
+            // Ignore read-only or frozen brush mutation attempts
         }
     }
 
@@ -1561,61 +1586,61 @@ public partial class MainWindow : Window
         IsDarkMode = isDark;
         if (isDark)
         {
-            SafeSetBrushColor(SvllBlue, Color.FromRgb(96, 165, 250));       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
-            SafeSetBrushColor(SvllLightBlue, Color.FromRgb(147, 197, 253));  // Blue 300 #93C5FD - bright soft sky blue
-            SafeSetBrushColor(BgApp, Color.FromRgb(15, 23, 42));          // Slate 900 #0F172A
-            SafeSetBrushColor(BgSidebar, Color.FromRgb(30, 41, 59));      // Slate 800 #1E293B
-            SafeSetBrushColor(BgCard, Color.FromRgb(30, 41, 59));         // Slate 800 #1E293B
-            SafeSetBrushColor(BgCardAlt, Color.FromRgb(40, 53, 72));      // Slate 750
-            SafeSetBrushColor(BgBtn, Color.FromRgb(51, 65, 85));          // Slate 700
-            SafeSetBrushColor(BorderMuted, Color.FromRgb(51, 65, 85));    // Slate 700 #334155
-            SafeSetBrushColor(TextDark, Color.FromRgb(248, 250, 252));    // Slate 50 #F8FAFC
-            SafeSetBrushColor(TextSubtle, Color.FromRgb(148, 163, 184));  // Slate 400 #94A3B8
+            SvllBlue = new SolidColorBrush(Color.FromRgb(96, 165, 250));       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
+            SvllLightBlue = new SolidColorBrush(Color.FromRgb(147, 197, 253));  // Blue 300 #93C5FD - bright soft sky blue
+            BgApp = new SolidColorBrush(Color.FromRgb(15, 23, 42));          // Slate 900 #0F172A
+            BgSidebar = new SolidColorBrush(Color.FromRgb(30, 41, 59));      // Slate 800 #1E293B
+            BgCard = new SolidColorBrush(Color.FromRgb(30, 41, 59));         // Slate 800 #1E293B
+            BgCardAlt = new SolidColorBrush(Color.FromRgb(40, 53, 72));      // Slate 750
+            BgBtn = new SolidColorBrush(Color.FromRgb(51, 65, 85));          // Slate 700
+            BorderMuted = new SolidColorBrush(Color.FromRgb(51, 65, 85));    // Slate 700 #334155
+            TextDark = new SolidColorBrush(Color.FromRgb(248, 250, 252));    // Slate 50 #F8FAFC
+            TextSubtle = new SolidColorBrush(Color.FromRgb(148, 163, 184));  // Slate 400 #94A3B8
 
-            SafeSetBrushColor(SuccessBg, Color.FromRgb(6, 44, 28));
-            SafeSetBrushColor(SuccessBorder, Color.FromRgb(20, 83, 45));
-            SafeSetBrushColor(SuccessText, Color.FromRgb(110, 231, 183));
+            SuccessBg = new SolidColorBrush(Color.FromRgb(6, 44, 28));
+            SuccessBorder = new SolidColorBrush(Color.FromRgb(20, 83, 45));
+            SuccessText = new SolidColorBrush(Color.FromRgb(110, 231, 183));
 
-            SafeSetBrushColor(WarningBg, Color.FromRgb(45, 35, 10));
-            SafeSetBrushColor(WarningBorder, Color.FromRgb(113, 63, 18));
-            SafeSetBrushColor(WarningText, Color.FromRgb(253, 224, 71));
+            WarningBg = new SolidColorBrush(Color.FromRgb(45, 35, 10));
+            WarningBorder = new SolidColorBrush(Color.FromRgb(113, 63, 18));
+            WarningText = new SolidColorBrush(Color.FromRgb(253, 224, 71));
 
-            SafeSetBrushColor(DangerBg, Color.FromRgb(45, 15, 18));
-            SafeSetBrushColor(DangerBorder, Color.FromRgb(127, 29, 29));
-            SafeSetBrushColor(DangerText, Color.FromRgb(252, 165, 165));
+            DangerBg = new SolidColorBrush(Color.FromRgb(45, 15, 18));
+            DangerBorder = new SolidColorBrush(Color.FromRgb(127, 29, 29));
+            DangerText = new SolidColorBrush(Color.FromRgb(252, 165, 165));
 
-            SafeSetBrushColor(InfoBg, Color.FromRgb(15, 23, 42));
-            SafeSetBrushColor(InfoBorder, Color.FromRgb(59, 130, 246));   // Blue 500
-            SafeSetBrushColor(InfoText, Color.FromRgb(147, 197, 253));     // Blue 300
+            InfoBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
+            InfoBorder = new SolidColorBrush(Color.FromRgb(59, 130, 246));   // Blue 500
+            InfoText = new SolidColorBrush(Color.FromRgb(147, 197, 253));     // Blue 300
         }
         else
         {
-            SafeSetBrushColor(SvllBlue, Color.FromRgb(29, 78, 216));        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
-            SafeSetBrushColor(SvllLightBlue, Color.FromRgb(2, 132, 199));   // Sky 600 #0284C7
-            SafeSetBrushColor(BgApp, Color.FromRgb(248, 250, 252));       // #F8FAFC
-            SafeSetBrushColor(BgSidebar, Color.FromRgb(255, 255, 255));   // White
-            SafeSetBrushColor(BgCard, Color.FromRgb(255, 255, 255));      // White
-            SafeSetBrushColor(BgCardAlt, Color.FromRgb(241, 245, 249));
-            SafeSetBrushColor(BgBtn, Color.FromRgb(255, 255, 255));
-            SafeSetBrushColor(BorderMuted, Color.FromRgb(226, 232, 240)); // Slate 200 #E2E8F0
-            SafeSetBrushColor(TextDark, Color.FromRgb(15, 23, 42));       // Slate 900 #0F172A
-            SafeSetBrushColor(TextSubtle, Color.FromRgb(100, 116, 139));  // Slate 500 #64748B
+            SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
+            SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199));   // Sky 600 #0284C7
+            BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // #F8FAFC
+            BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // White
+            BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // White
+            BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+            BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 #E2E8F0
+            TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 #0F172A
+            TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 #64748B
 
-            SafeSetBrushColor(SuccessBg, Color.FromRgb(240, 253, 244));
-            SafeSetBrushColor(SuccessBorder, Color.FromRgb(187, 247, 208));
-            SafeSetBrushColor(SuccessText, Color.FromRgb(22, 101, 52));
+            SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
+            SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
+            SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
 
-            SafeSetBrushColor(WarningBg, Color.FromRgb(254, 252, 232));
-            SafeSetBrushColor(WarningBorder, Color.FromRgb(254, 240, 138));
-            SafeSetBrushColor(WarningText, Color.FromRgb(161, 98, 7));
+            WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
+            WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
+            WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
 
-            SafeSetBrushColor(DangerBg, Color.FromRgb(254, 242, 242));
-            SafeSetBrushColor(DangerBorder, Color.FromRgb(254, 202, 202));
-            SafeSetBrushColor(DangerText, Color.FromRgb(185, 28, 28));
+            DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
+            DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
+            DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
 
-            SafeSetBrushColor(InfoBg, Color.FromRgb(239, 246, 255));
-            SafeSetBrushColor(InfoBorder, Color.FromRgb(191, 219, 254));
-            SafeSetBrushColor(InfoText, Color.FromRgb(29, 78, 216));
+            InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+            InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
+            InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
         }
         Background = BgApp;
 
@@ -2289,15 +2314,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            Log($"[UPDATER] Checking GitHub API (kunal-dev-stack/svll-workstation) for updates. Installed version: v{CurrentVersion}...");
-
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation/" + CurrentVersion);
-
-            string json = await client.GetStringAsync("https://api.github.com/repos/kunal-dev-stack/svll-workstation/releases/latest");
-            using var doc = JsonDocument.Parse(json);
-            string tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            string releaseNotes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            Log($"[UPDATER] Checking update servers for latest release. Installed version: v{CurrentVersion}...");
 
 #if BUILD_ADMIN
             bool isUser = false;
@@ -2316,23 +2333,63 @@ public partial class MainWindow : Window
             catch { }
 
             string editionKey = isUser ? "User" : "Admin";
+            string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
+            if (string.IsNullOrEmpty(relayUrl)) relayUrl = "http://192.168.10.222:5000";
+
+            string tag = "";
+            string releaseNotes = "";
             string downloadUrl = "";
             string updateFileName = "";
 
-            if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            // 1. Check Local SVLL Relay Server first (high-speed gigabit LAN upgrade)
+            try
             {
-                foreach (var asset in assets.EnumerateArray())
+                using var relayClient = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+                string verJson = await relayClient.GetStringAsync($"{relayUrl.TrimEnd('/')}/api/version");
+                using var verDoc = JsonDocument.Parse(verJson);
+                string relayVer = verDoc.RootElement.GetProperty("version").GetString() ?? "";
+                if (!string.IsNullOrEmpty(relayVer))
                 {
-                    string name = asset.GetProperty("name").GetString() ?? "";
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                        name.Contains(editionKey, StringComparison.OrdinalIgnoreCase))
+                    tag = "v" + relayVer;
+                    releaseNotes = $"SVLL Official Release v{relayVer} with Turbo Gigabit Socket file share, selective disk cleanup, and modern UI tokens.";
+                    downloadUrl = isUser ? $"{relayUrl.TrimEnd('/')}/download/user" : $"{relayUrl.TrimEnd('/')}/download/admin";
+                    updateFileName = isUser ? $"SVLL-IT-Workstation-User-v{relayVer}-Setup.exe" : $"SVLL-IT-Workstation-Admin-v{relayVer}-Setup.exe";
+                }
+            }
+            catch
+            {
+                // Relay server unreachable, proceed to fallback
+            }
+
+            // 2. Fallback to GitHub Releases if Relay did not provide update info
+            if (string.IsNullOrEmpty(downloadUrl))
+            {
+                try
+                {
+                    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                    client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation/" + CurrentVersion);
+                    string json = await client.GetStringAsync("https://api.github.com/repos/kunal-dev-stack/svll-workstation/releases/latest");
+                    using var doc = JsonDocument.Parse(json);
+                    tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+                    releaseNotes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+
+                    if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
                     {
-                        downloadUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
-                        updateFileName = name;
-                        break;
+                        foreach (var asset in assets.EnumerateArray())
+                        {
+                            string name = asset.GetProperty("name").GetString() ?? "";
+                            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                                name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
+                                name.Contains(editionKey, StringComparison.OrdinalIgnoreCase))
+                            {
+                                downloadUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
+                                updateFileName = name;
+                                break;
+                            }
+                        }
                     }
                 }
+                catch { }
             }
 
             string cleanTag = tag.TrimStart('v', 'V');
@@ -2360,7 +2417,7 @@ public partial class MainWindow : Window
             else if (isNewer && string.IsNullOrEmpty(downloadUrl))
             {
                 MessageBox.Show(
-                    $"A new release tag '{tag}' was found on GitHub, but the {editionKey} installer (.exe) is still being finalized. Please check back shortly.",
+                    $"A new release tag '{tag}' was found, but the {editionKey} installer (.exe) is still being finalized. Please check back shortly.",
                     "Update Release Notice",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -2372,7 +2429,7 @@ public partial class MainWindow : Window
                     MessageBox.Show(
                         $"\u2714 You are running the latest version!\n\n" +
                         $"• Installed: v{CurrentVersion} ({editionKey} Edition)\n" +
-                        $"• Latest on GitHub: {tag}\n" +
+                        $"• Latest on Server: {tag}\n" +
                         $"• Release Channel: Production Stable\n\n" +
                         $"No updates required at this time.",
                         "Up to Date",
@@ -2386,7 +2443,7 @@ public partial class MainWindow : Window
             if (showPromptIfLatest)
             {
                 MessageBox.Show(
-                    $"Could not connect to update servers:\n{ex.Message}\n\nPlease check network connectivity or visit github.com/kunal-dev-stack/svll-workstation/releases.",
+                    $"Could not connect to update servers:\n{ex.Message}\n\nPlease verify network connection to SVLL Relay Server (192.168.10.222:5000).",
                     "Update Check Notice",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -2423,7 +2480,14 @@ public partial class MainWindow : Window
                 await contentStream.CopyToAsync(fileStream);
             }
 
-            Log($"[UPDATER] Download completed. Launching silent installer: {targetPath}");
+            Log($"[UPDATER] Download completed. Stopping any locked background tasks before installer launch: {targetPath}");
+
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = "schtasks.exe", Arguments = "/End /TN \"SVLL-MeshAgent-Boot\"", UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(1500);
+                Process.Start(new ProcessStartInfo { FileName = "schtasks.exe", Arguments = "/End /TN \"SVLL-MeshAgent\"", UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(1500);
+            }
+            catch { }
 
             var psi = new ProcessStartInfo
             {
