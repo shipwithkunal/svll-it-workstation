@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -388,7 +388,7 @@ public partial class MainWindow
         barFactory.SetValue(ProgressBar.MinimumProperty, 0.0);
         barFactory.SetValue(ProgressBar.MaximumProperty, 20.0);
         barFactory.SetValue(ProgressBar.HeightProperty, 7.0);
-        barFactory.SetValue(ProgressBar.ForegroundProperty, SvllLightBlue);
+        barFactory.SetValue(ProgressBar.ForegroundProperty, new SolidColorBrush(Color.FromRgb(2, 132, 199)));
         barFactory.SetBinding(ProgressBar.ValueProperty, new Binding("MemoryPercent"));
         barCol.CellTemplate = new DataTemplate { VisualTree = barFactory };
         gv.Columns.Add(barCol);

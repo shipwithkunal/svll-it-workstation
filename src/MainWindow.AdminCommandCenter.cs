@@ -1905,20 +1905,31 @@ public partial class MainWindow
         return btn;
     }
 
-    private static Border Hub7Badge(string text, Color fg, Color bg) => new Border
+    private static Border Hub7Badge(string text, Color fg, Color bg)
     {
-        Background = new SolidColorBrush(IsDarkMode ? Color.FromArgb(70, fg.R, fg.G, fg.B) : bg),
-        CornerRadius = new CornerRadius(4),
-        Padding = new Thickness(6, 2, 6, 2),
-        Margin = new Thickness(6, 0, 0, 0),
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock
+        Color textFg = fg;
+        if (IsDarkMode)
         {
-            Text = text,
-            FontSize = 9,
-            FontWeight = FontWeights.ExtraBold,
-            Foreground = new SolidColorBrush(IsDarkMode ? Color.FromRgb((byte)Math.Min(255, fg.R + 70), (byte)Math.Min(255, fg.G + 70), (byte)Math.Min(255, fg.B + 70)) : fg)
+            if (fg.B > 120 && fg.B > fg.R) textFg = Color.FromRgb(147, 197, 253); // Radiant Sky Blue
+            else if (fg.G > 120 && fg.G > fg.R) textFg = Color.FromRgb(110, 231, 183); // Emerald
+            else if (fg.R > 120 && fg.R > fg.B) textFg = Color.FromRgb(252, 165, 165); // Red / Amber
+            else textFg = Color.FromRgb(241, 245, 249);
         }
-    };
+        return new Border
+        {
+            Background = new SolidColorBrush(IsDarkMode ? Color.FromArgb(70, fg.R, fg.G, fg.B) : bg),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 2, 6, 2),
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(textFg)
+            }
+        };
+    }
 }
 #endif

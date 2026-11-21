@@ -28,6 +28,11 @@
     <Copyright>Copyright © 2026 Shree Vasu Logistics Limited</Copyright>
   </PropertyGroup>
 
+  <!-- Debug Configuration: Enables BUILD_ADMIN for development & unit testing -->
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <DefineConstants>BUILD_ADMIN;DEBUG</DefineConstants>
+  </PropertyGroup>
+
   <!-- Admin Edition: Full feature set including Fleet Console, Admin Desk, Remote Control -->
   <PropertyGroup Condition="'$(Configuration)'=='AdminRelease'">
     <DefineConstants>BUILD_ADMIN;RELEASE</DefineConstants>

@@ -66,34 +66,34 @@ public partial class MainWindow : Window
 
     public const string CurrentVersion = "1.2";
 
-    // Corporate Color Palette (Shree Vasu Logistics Limited) - Cyber-NOC Theme Defaults
-    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(96, 165, 250)); // High-contrast radiant blue in dark mode (#60A5FA)
-    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(147, 197, 253)); // Soft bright sky blue (#93C5FD)
+    // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
+    public static readonly SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
+    public static readonly SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199)); // Sky 600 (#0284C7) - Secondary interactive
     public static readonly SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-    public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(11, 15, 25));       // Deep Obsidian #0B0F19
-    public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(15, 23, 42));   // Slate 900 #0F172A
-    public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(19, 28, 49));      // Deep Navy Card #131C31
-    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(24, 34, 60));   // Dark Slate Alt #18223C
-    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(30, 41, 59));       // Slate Button
-    public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(36, 50, 82)); // Subdued Cyber Border
-    public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(248, 250, 252)); // Crisp White
-    public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(148, 163, 184));// Slate Muted
-    public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(9, 14, 26));
-    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(6, 44, 28));
-    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(20, 83, 45));
-    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(110, 231, 183));
-    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(45, 35, 10));
-    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(113, 63, 18));
-    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(253, 224, 71));
-    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(45, 15, 18));
-    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(127, 29, 29));
-    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(252, 165, 165));
-    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(30, 64, 175));
-    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(147, 197, 253));
+    public static readonly SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // Slate 50 (#F8FAFC) - Clean window background
+    public static readonly SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // Clean White (#FFFFFF)
+    public static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // Clean White (#FFFFFF)
+    public static readonly SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));   // Slate 100 (#F1F5F9) - Subdued card & list rows
+    public static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));       // Button White (#FFFFFF)
+    public static readonly SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 (#E2E8F0) - Subtle clean borders
+    public static readonly SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 (#0F172A) - Deep readable typography
+    public static readonly SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 (#64748B) - Crisp muted descriptions
+    public static readonly SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));     // Slate 900
+    public static readonly SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
+    public static readonly SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
+    public static readonly SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+    public static readonly SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
+    public static readonly SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
+    public static readonly SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
+    public static readonly SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
+    public static readonly SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
+    public static readonly SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+    public static readonly SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+    public static readonly SolidColorBrush InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
+    public static readonly SolidColorBrush InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
 
-    // Dark Mode Theme Engine & Telemetry Accessors (Default to Cyber Dark)
-    public static bool IsDarkMode { get; private set; } = true;
+    // Theme Engine Defaults (Default to Modern Light Mode)
+    public static bool IsDarkMode { get; private set; } = false;
     public static double LastCpuPercentage { get; set; } = 0.0;
     public static bool GetMemoryStatus(MEMORYSTATUSEX mem) => GlobalMemoryStatusEx(mem);
 
@@ -334,17 +334,17 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        // Load Theme Preference (Default to Cyber Dark)
+        // Load Theme Preference (Default to Modern Light Mode)
         try
         {
             string prefPath = System.IO.Path.Combine(AuditLogDirectory, "theme.pref");
-            if (File.Exists(prefPath) && File.ReadAllText(prefPath).Trim().Equals("light", StringComparison.OrdinalIgnoreCase))
+            if (File.Exists(prefPath) && File.ReadAllText(prefPath).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase))
             {
-                ApplyTheme(false);
+                ApplyTheme(true);
             }
             else
             {
-                ApplyTheme(true);
+                ApplyTheme(false);
             }
         }
         catch { }
@@ -1535,66 +1535,74 @@ public partial class MainWindow : Window
         SwitchHubSubTool(targetHub.Id, targetSubTag);
     }
 
+    private static void SafeSetBrushColor(SolidColorBrush? brush, Color targetColor)
+    {
+        if (brush != null && !brush.IsFrozen)
+        {
+            brush.Color = targetColor;
+        }
+    }
+
     public void ApplyTheme(bool isDark)
     {
         IsDarkMode = isDark;
         if (isDark)
         {
-            SvllBlue.Color = Color.FromRgb(96, 165, 250);       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
-            SvllLightBlue.Color = Color.FromRgb(147, 197, 253);  // Blue 300 #93C5FD - bright soft sky blue
-            BgApp.Color = Color.FromRgb(15, 23, 42);          // Slate 900 #0F172A
-            BgSidebar.Color = Color.FromRgb(30, 41, 59);      // Slate 800 #1E293B
-            BgCard.Color = Color.FromRgb(30, 41, 59);         // Slate 800 #1E293B
-            BgCardAlt.Color = Color.FromRgb(40, 53, 72);      // Slate 750
-            BgBtn.Color = Color.FromRgb(51, 65, 85);          // Slate 700
-            BorderMuted.Color = Color.FromRgb(51, 65, 85);    // Slate 700 #334155
-            TextDark.Color = Color.FromRgb(248, 250, 252);    // Slate 50 #F8FAFC
-            TextSubtle.Color = Color.FromRgb(148, 163, 184);  // Slate 400 #94A3B8
+            SafeSetBrushColor(SvllBlue, Color.FromRgb(96, 165, 250));       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
+            SafeSetBrushColor(SvllLightBlue, Color.FromRgb(147, 197, 253));  // Blue 300 #93C5FD - bright soft sky blue
+            SafeSetBrushColor(BgApp, Color.FromRgb(15, 23, 42));          // Slate 900 #0F172A
+            SafeSetBrushColor(BgSidebar, Color.FromRgb(30, 41, 59));      // Slate 800 #1E293B
+            SafeSetBrushColor(BgCard, Color.FromRgb(30, 41, 59));         // Slate 800 #1E293B
+            SafeSetBrushColor(BgCardAlt, Color.FromRgb(40, 53, 72));      // Slate 750
+            SafeSetBrushColor(BgBtn, Color.FromRgb(51, 65, 85));          // Slate 700
+            SafeSetBrushColor(BorderMuted, Color.FromRgb(51, 65, 85));    // Slate 700 #334155
+            SafeSetBrushColor(TextDark, Color.FromRgb(248, 250, 252));    // Slate 50 #F8FAFC
+            SafeSetBrushColor(TextSubtle, Color.FromRgb(148, 163, 184));  // Slate 400 #94A3B8
 
-            SuccessBg.Color = Color.FromRgb(6, 44, 28);
-            SuccessBorder.Color = Color.FromRgb(20, 83, 45);
-            SuccessText.Color = Color.FromRgb(110, 231, 183);
+            SafeSetBrushColor(SuccessBg, Color.FromRgb(6, 44, 28));
+            SafeSetBrushColor(SuccessBorder, Color.FromRgb(20, 83, 45));
+            SafeSetBrushColor(SuccessText, Color.FromRgb(110, 231, 183));
 
-            WarningBg.Color = Color.FromRgb(45, 35, 10);
-            WarningBorder.Color = Color.FromRgb(113, 63, 18);
-            WarningText.Color = Color.FromRgb(253, 224, 71);
+            SafeSetBrushColor(WarningBg, Color.FromRgb(45, 35, 10));
+            SafeSetBrushColor(WarningBorder, Color.FromRgb(113, 63, 18));
+            SafeSetBrushColor(WarningText, Color.FromRgb(253, 224, 71));
 
-            DangerBg.Color = Color.FromRgb(45, 15, 18);
-            DangerBorder.Color = Color.FromRgb(127, 29, 29);
-            DangerText.Color = Color.FromRgb(252, 165, 165);
+            SafeSetBrushColor(DangerBg, Color.FromRgb(45, 15, 18));
+            SafeSetBrushColor(DangerBorder, Color.FromRgb(127, 29, 29));
+            SafeSetBrushColor(DangerText, Color.FromRgb(252, 165, 165));
 
-            InfoBg.Color = Color.FromRgb(15, 23, 42);
-            InfoBorder.Color = Color.FromRgb(59, 130, 246);   // Blue 500
-            InfoText.Color = Color.FromRgb(147, 197, 253);     // Blue 300
+            SafeSetBrushColor(InfoBg, Color.FromRgb(15, 23, 42));
+            SafeSetBrushColor(InfoBorder, Color.FromRgb(59, 130, 246));   // Blue 500
+            SafeSetBrushColor(InfoText, Color.FromRgb(147, 197, 253));     // Blue 300
         }
         else
         {
-            SvllBlue.Color = Color.FromRgb(29, 78, 216);        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
-            SvllLightBlue.Color = Color.FromRgb(2, 132, 199);   // Sky 600 #0284C7
-            BgApp.Color = Color.FromRgb(248, 250, 252);       // #F8FAFC
-            BgSidebar.Color = Color.FromRgb(255, 255, 255);   // White
-            BgCard.Color = Color.FromRgb(255, 255, 255);      // White
-            BgCardAlt.Color = Color.FromRgb(241, 245, 249);
-            BgBtn.Color = Color.FromRgb(255, 255, 255);
-            BorderMuted.Color = Color.FromRgb(226, 232, 240); // Slate 200 #E2E8F0
-            TextDark.Color = Color.FromRgb(15, 23, 42);       // Slate 900 #0F172A
-            TextSubtle.Color = Color.FromRgb(100, 116, 139);  // Slate 500 #64748B
+            SafeSetBrushColor(SvllBlue, Color.FromRgb(29, 78, 216));        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
+            SafeSetBrushColor(SvllLightBlue, Color.FromRgb(2, 132, 199));   // Sky 600 #0284C7
+            SafeSetBrushColor(BgApp, Color.FromRgb(248, 250, 252));       // #F8FAFC
+            SafeSetBrushColor(BgSidebar, Color.FromRgb(255, 255, 255));   // White
+            SafeSetBrushColor(BgCard, Color.FromRgb(255, 255, 255));      // White
+            SafeSetBrushColor(BgCardAlt, Color.FromRgb(241, 245, 249));
+            SafeSetBrushColor(BgBtn, Color.FromRgb(255, 255, 255));
+            SafeSetBrushColor(BorderMuted, Color.FromRgb(226, 232, 240)); // Slate 200 #E2E8F0
+            SafeSetBrushColor(TextDark, Color.FromRgb(15, 23, 42));       // Slate 900 #0F172A
+            SafeSetBrushColor(TextSubtle, Color.FromRgb(100, 116, 139));  // Slate 500 #64748B
 
-            SuccessBg.Color = Color.FromRgb(240, 253, 244);
-            SuccessBorder.Color = Color.FromRgb(187, 247, 208);
-            SuccessText.Color = Color.FromRgb(22, 101, 52);
+            SafeSetBrushColor(SuccessBg, Color.FromRgb(240, 253, 244));
+            SafeSetBrushColor(SuccessBorder, Color.FromRgb(187, 247, 208));
+            SafeSetBrushColor(SuccessText, Color.FromRgb(22, 101, 52));
 
-            WarningBg.Color = Color.FromRgb(254, 252, 232);
-            WarningBorder.Color = Color.FromRgb(254, 240, 138);
-            WarningText.Color = Color.FromRgb(161, 98, 7);
+            SafeSetBrushColor(WarningBg, Color.FromRgb(254, 252, 232));
+            SafeSetBrushColor(WarningBorder, Color.FromRgb(254, 240, 138));
+            SafeSetBrushColor(WarningText, Color.FromRgb(161, 98, 7));
 
-            DangerBg.Color = Color.FromRgb(254, 242, 242);
-            DangerBorder.Color = Color.FromRgb(254, 202, 202);
-            DangerText.Color = Color.FromRgb(185, 28, 28);
+            SafeSetBrushColor(DangerBg, Color.FromRgb(254, 242, 242));
+            SafeSetBrushColor(DangerBorder, Color.FromRgb(254, 202, 202));
+            SafeSetBrushColor(DangerText, Color.FromRgb(185, 28, 28));
 
-            InfoBg.Color = Color.FromRgb(239, 246, 255);
-            InfoBorder.Color = Color.FromRgb(191, 219, 254);
-            InfoText.Color = Color.FromRgb(29, 78, 216);
+            SafeSetBrushColor(InfoBg, Color.FromRgb(239, 246, 255));
+            SafeSetBrushColor(InfoBorder, Color.FromRgb(191, 219, 254));
+            SafeSetBrushColor(InfoText, Color.FromRgb(29, 78, 216));
         }
         Background = BgApp;
 

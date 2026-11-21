@@ -112,6 +112,33 @@ if (Test-Path $vlcBin) {
     Write-Host "[OK] LibVLC native runtime and 400+ plugins copied to publish directories." -ForegroundColor Green
 }
 
+# 3.5 Corporate Authenticode Code Signing & Certificate Provisioning
+Write-Host "`n[3.5/5] Provisioning Corporate Code Signing Certificate & Signing Binaries..." -ForegroundColor Yellow
+$cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -like "*Shree Vasu*" } | Select-Object -First 1
+if (-not $cert) {
+    Write-Host "Creating enterprise self-signed code signing certificate for Shree Vasu Logistics Limited..." -ForegroundColor Cyan
+    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Shree Vasu Logistics Limited, O=Shree Vasu Logistics Limited, OU=IT Infrastructure" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(10) -HashAlgorithm "SHA256"
+}
+$certPath = Join-Path $installerDir "svll_cert.cer"
+Export-Certificate -Cert $cert -FilePath $certPath -Force | Out-Null
+Write-Host "Exported public certificate to: $certPath" -ForegroundColor Green
+
+# Sign published application binaries and MeshCentral service
+$binariesToSign = @(
+    $adminExePath,
+    $userExePath,
+    (Join-Path $publishAdminDir "tools\MeshService64.exe"),
+    (Join-Path $publishUserDir "tools\MeshService64.exe")
+)
+foreach ($bin in $binariesToSign) {
+    if (Test-Path $bin) {
+        try {
+            Set-AuthenticodeSignature -Certificate $cert -FilePath $bin -HashAlgorithm "SHA256" -ErrorAction SilentlyContinue | Out-Null
+            Write-Host "Signed: $bin" -ForegroundColor Green
+        } catch { }
+    }
+}
+
 # 4. Locate Inno Setup Compiler (ISCC.exe)
 Write-Host "`n[4/5] Searching for Inno Setup Compiler (ISCC.exe)..." -ForegroundColor Yellow
 
@@ -177,6 +204,13 @@ $adminPkg = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
 $userPkg = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.2-Setup.exe"
 $relayDownloads = "C:\svll-relay\downloads"
 if (-not (Test-Path $relayDownloads)) { New-Item -ItemType Directory -Path $relayDownloads -Force | Out-Null }
+
+# Sign the compiled installer packages with the corporate certificate
+if ($cert) {
+    if (Test-Path $adminPkg) { Set-AuthenticodeSignature -Certificate $cert -FilePath $adminPkg -HashAlgorithm "SHA256" -ErrorAction SilentlyContinue | Out-Null }
+    if (Test-Path $userPkg) { Set-AuthenticodeSignature -Certificate $cert -FilePath $userPkg -HashAlgorithm "SHA256" -ErrorAction SilentlyContinue | Out-Null }
+    Write-Host "  [OK] Digitally signed installer packages with Shree Vasu Logistics Corporate Certificate." -ForegroundColor Green
+}
 
 if (Test-Path $adminPkg) {
     $aMb = [Math]::Round(((Get-Item $adminPkg).Length / 1MB), 2)

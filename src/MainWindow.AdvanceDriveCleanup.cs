@@ -78,6 +78,88 @@ public partial class MainWindow
 
         var root = new StackPanel { Margin = new Thickness(0, 0, 0, 30) };
 
+        // Pre-initialize state labels to guarantee 100% null safety across all callbacks
+        _lblCleanupDriveTitle = new TextBlock
+        {
+            Text = "Drive C: [System]",
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextDark
+        };
+
+        _lblCleanupDriveSpace = new TextBlock
+        {
+            Text = "Free: calculating...  •  Total: calculating...",
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextSubtle
+        };
+
+        _pbCleanupDriveUsage = new ProgressBar
+        {
+            Height = 12,
+            Value = 0,
+            Maximum = 100,
+            Foreground = SvllBlue,
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(0)
+        };
+
+        _lblCleanupSelectedSummary = new TextBlock
+        {
+            Text = "Selected for Cleanup: 0 B  •  0 items selected",
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Margin = new Thickness(0, 0, 0, 4)
+        };
+
+        _lblCleanupActionStatus = new TextBlock
+        {
+            Text = "Ready to scan or execute selective drive cleanup.",
+            FontSize = 11,
+            Foreground = TextSubtle
+        };
+
+        _pbCleanupActionProgress = new ProgressBar
+        {
+            Height = 6,
+            Value = 0,
+            Maximum = 100,
+            Foreground = SvllBlue,
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            BorderThickness = new Thickness(0),
+            Margin = new Thickness(0, 8, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+
+        _btnExecuteCleanup = new Button
+        {
+            Content = "🧹 Clean Selected Items Now",
+            Height = 36,
+            Padding = new Thickness(18, 0, 18, 0),
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+
+        _txtCleanupLog = new TextBox
+        {
+            Height = 120,
+            Background = Brushes.Transparent,
+            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(203, 213, 225)) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+            BorderThickness = new Thickness(0),
+            FontFamily = new FontFamily("Consolas, Courier New"),
+            FontSize = 10.5,
+            IsReadOnly = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Text = $"[{DateTime.Now:HH:mm:ss}] Advance Drive Cleanup initialized. Select a drive and click 'Deep Scan Drive' to begin.\n"
+        };
+
         // 1. Top Executive Banner
         var topBanner = new Border
         {
@@ -98,25 +180,25 @@ public partial class MainWindow
 
         var badgeHub = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-            BorderBrush = SvllBlue,
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 8, 0)
         };
-        badgeHub.Child = new TextBlock { Text = "HUB 9 • ADMIN CENTER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SvllBlue };
+        badgeHub.Child = new TextBlock { Text = "HUB 9 • ADMIN CENTER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = InfoText };
         badgeStack.Children.Add(badgeHub);
 
         var badgeSecure = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(6, 78, 59)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 2, 8, 2)
         };
-        badgeSecure.Child = new TextBlock { Text = "ENTERPRISE DRIVE CLEANER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183)) };
+        badgeSecure.Child = new TextBlock { Text = "ENTERPRISE DRIVE CLEANER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SuccessText };
         badgeStack.Children.Add(badgeSecure);
         titleStack.Children.Add(badgeStack);
 
@@ -179,6 +261,22 @@ public partial class MainWindow
         _btnRunCleanupScan.Click += async (s, e) => await StartDeepCleanupScanAsync();
         rightControls.Children.Add(_btnRunCleanupScan);
 
+        var btnQuickClean = new Button
+        {
+            Content = "⚡ 1-Click Quick Clean",
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 4, 0)
+        };
+        btnQuickClean.Click += async (s, e) => await ExecuteQuickJunkCleanAsync();
+        rightControls.Children.Add(btnQuickClean);
+
         bannerGrid.Children.Add(rightControls);
         Grid.SetColumn(rightControls, 1);
 
@@ -204,35 +302,11 @@ public partial class MainWindow
         meterHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         meterHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _lblCleanupDriveTitle = new TextBlock
-        {
-            Text = "Drive C: [System]",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = TextDark
-        };
         meterHeader.Children.Add(_lblCleanupDriveTitle);
-
-        _lblCleanupDriveSpace = new TextBlock
-        {
-            Text = "Free: calculating...  •  Total: calculating...",
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = TextSubtle
-        };
         meterHeader.Children.Add(_lblCleanupDriveSpace);
         Grid.SetColumn(_lblCleanupDriveSpace, 1);
         meterGrid.Children.Add(meterHeader);
 
-        _pbCleanupDriveUsage = new ProgressBar
-        {
-            Height = 12,
-            Value = 0,
-            Maximum = 100,
-            Foreground = new SolidColorBrush(Color.FromRgb(14, 165, 233)),
-            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
-            BorderThickness = new Thickness(0)
-        };
         Grid.SetRow(_pbCleanupDriveUsage, 1);
         meterGrid.Children.Add(_pbCleanupDriveUsage);
 
@@ -411,53 +485,14 @@ public partial class MainWindow
         actionGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var actionLeft = new StackPanel();
-        _lblCleanupSelectedSummary = new TextBlock
-        {
-            Text = "Selected for Cleanup: 0 B  •  0 items selected",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
-            Margin = new Thickness(0, 0, 0, 4)
-        };
         actionLeft.Children.Add(_lblCleanupSelectedSummary);
         UpdateSelectedSummary();
 
-        _lblCleanupActionStatus = new TextBlock
-        {
-            Text = "Ready to scan or execute selective drive cleanup.",
-            FontSize = 11,
-            Foreground = TextSubtle
-        };
         actionLeft.Children.Add(_lblCleanupActionStatus);
-
-        _pbCleanupActionProgress = new ProgressBar
-        {
-            Height = 6,
-            Value = 0,
-            Maximum = 100,
-            Foreground = SvllBlue,
-            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
-            BorderThickness = new Thickness(0),
-            Margin = new Thickness(0, 8, 0, 0),
-            Visibility = Visibility.Collapsed
-        };
         actionLeft.Children.Add(_pbCleanupActionProgress);
         actionGrid.Children.Add(actionLeft);
 
         var actionButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-        _btnExecuteCleanup = new Button
-        {
-            Content = "🧹 Clean Selected Items Now",
-            Height = 36,
-            Padding = new Thickness(18, 0, 18, 0),
-            FontSize = 12,
-            FontWeight = FontWeights.Bold,
-            Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
-            Cursor = Cursors.Hand
-        };
         _btnExecuteCleanup.Click += async (s, e) => await ExecuteSelectedCleanupAsync();
         actionButtons.Children.Add(_btnExecuteCleanup);
 
@@ -470,7 +505,7 @@ public partial class MainWindow
         // 5. Cleanup Real-Time Log
         var logCard = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
@@ -487,19 +522,6 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 0, 6)
         });
 
-        _txtCleanupLog = new TextBox
-        {
-            Height = 120,
-            Background = Brushes.Transparent,
-            Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-            BorderThickness = new Thickness(0),
-            FontFamily = new FontFamily("Consolas, Courier New"),
-            FontSize = 10.5,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Text = $"[{DateTime.Now:HH:mm:ss}] Advance Drive Cleanup initialized. Select a drive and click 'Deep Scan Drive' to begin.\n"
-        };
         logStack.Children.Add(_txtCleanupLog);
         logCard.Child = logStack;
         root.Children.Add(logCard);
@@ -718,7 +740,7 @@ public partial class MainWindow
         {
             var card = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+                Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(24, 34, 60)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
@@ -764,7 +786,9 @@ public partial class MainWindow
                 Text = cat.FormattedSize,
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
-                Foreground = (cat.TotalBytes > 100 * 1024 * 1024) ? new SolidColorBrush(Color.FromRgb(245, 158, 11)) : TextDark,
+                Foreground = (cat.TotalBytes > 100 * 1024 * 1024) 
+                    ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(251, 191, 36)) : new SolidColorBrush(Color.FromRgb(217, 119, 6))) 
+                    : (cat.TotalBytes > 0 ? SvllBlue : TextSubtle),
                 HorizontalAlignment = HorizontalAlignment.Right
             };
             sizeStack.Children.Add(lblSize);
@@ -778,13 +802,17 @@ public partial class MainWindow
             };
             if (cat.RiskLevel == "SAFE")
             {
-                badgeBorder.Background = new SolidColorBrush(Color.FromRgb(6, 78, 59));
-                badgeBorder.Child = new TextBlock { Text = "SAFE TO PURGE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183)) };
+                badgeBorder.Background = SuccessBg;
+                badgeBorder.BorderBrush = SuccessBorder;
+                badgeBorder.BorderThickness = new Thickness(1);
+                badgeBorder.Child = new TextBlock { Text = "SAFE TO PURGE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = SuccessText };
             }
             else
             {
-                badgeBorder.Background = new SolidColorBrush(Color.FromRgb(120, 53, 15));
-                badgeBorder.Child = new TextBlock { Text = "RECOMMENDED", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(253, 230, 138)) };
+                badgeBorder.Background = WarningBg;
+                badgeBorder.BorderBrush = WarningBorder;
+                badgeBorder.BorderThickness = new Thickness(1);
+                badgeBorder.Child = new TextBlock { Text = "RECOMMENDED", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = WarningText };
             }
             sizeStack.Children.Add(badgeBorder);
 
@@ -794,7 +822,23 @@ public partial class MainWindow
             card.Child = grid;
             _stackCleanupCategories.Children.Add(card);
         }
+
         UpdateSelectedSummary();
+    }
+
+    private async Task ExecuteQuickJunkCleanAsync()
+    {
+        if (_isCleanupExecuting || _isCleanupScanning) return;
+
+        // Auto-select all SAFE categories (Temp, Logs, Recycle Bin, Thumbnail Cache)
+        foreach (var c in _cleanupCategories)
+        {
+            c.IsChecked = (c.RiskLevel == "SAFE");
+        }
+        RenderStorageCategoriesUI();
+        UpdateSelectedSummary();
+
+        await ExecuteSelectedCleanupAsync();
     }
 
     private void ToggleAllCategories(bool check)
@@ -806,11 +850,16 @@ public partial class MainWindow
     private void UpdateSelectedSummary()
     {
         if (_lblCleanupSelectedSummary == null) return;
-        long selBytes = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.TotalBytes);
-        int selCount = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.FileCount);
-        int catCount = _cleanupCategories.Count(c => c.IsChecked);
+        if (_cleanupCategories == null) return;
+        long selBytes = _cleanupCategories.Where(c => c != null && c.IsChecked).Sum(c => c.TotalBytes);
+        int selCount = _cleanupCategories.Where(c => c != null && c.IsChecked).Sum(c => c.FileCount);
+        int catCount = _cleanupCategories.Count(c => c != null && c.IsChecked);
 
         _lblCleanupSelectedSummary.Text = $"Selected for Cleanup: {FormatStorageBytes(selBytes)}  •  {selCount:N0} files in {catCount} categories";
+        if (_btnExecuteCleanup != null)
+        {
+            _btnExecuteCleanup.IsEnabled = catCount > 0 && !_isCleanupExecuting;
+        }
     }
 
     private async Task StartDeepCleanupScanAsync()

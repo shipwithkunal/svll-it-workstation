@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -514,7 +514,7 @@ public partial class MainWindow
         cmdFactory.SetBinding(TextBox.TextProperty, new Binding("SilentCommand") { Mode = BindingMode.TwoWay });
         cmdFactory.SetValue(TextBox.FontSizeProperty, 10.5);
         cmdFactory.SetValue(TextBox.PaddingProperty, new Thickness(4, 1, 4, 1));
-        cmdFactory.SetValue(TextBox.BorderBrushProperty, BorderMuted);
+        cmdFactory.SetValue(TextBox.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(226, 232, 240)));
         cmdFactory.SetValue(TextBox.BackgroundProperty, new SolidColorBrush(Color.FromRgb(248, 250, 252)));
         cmdCol.CellTemplate = new DataTemplate { VisualTree = cmdFactory };
         gv.Columns.Add(cmdCol);

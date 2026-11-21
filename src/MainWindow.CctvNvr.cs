@@ -845,10 +845,11 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 4, 0)
         });
 
-        leftStack.Children.Add(CreateGridModeButton("1x1 Focus", 1));
-        leftStack.Children.Add(CreateGridModeButton("2x2 Quad", 4));
-        leftStack.Children.Add(CreateGridModeButton("3x3 Multi", 9));
-        leftStack.Children.Add(CreateGridModeButton("4x4 Wall", 16));
+        leftStack.Children.Add(CreateGridModeButton("1x1", 1));
+        leftStack.Children.Add(CreateGridModeButton("2x2 (4)", 4));
+        leftStack.Children.Add(CreateGridModeButton("3x3 (9)", 9));
+        leftStack.Children.Add(CreateGridModeButton("4x4 (16)", 16));
+        leftStack.Children.Add(CreateGridModeButton("5x5 (25)", 25));
 
         _btnBackToMultiGridTop = new Button
         {
@@ -1121,6 +1122,8 @@ public partial class MainWindow
         }
     }
 
+    private readonly List<(Button Btn, int Cells)> _gridModeButtons = new();
+
     private Button CreateGridModeButton(string label, int totalCells)
     {
         var btn = new Button
@@ -1131,12 +1134,14 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 4, 0),
             FontSize = 11,
             FontWeight = (_cctvGridSize == totalCells) ? FontWeights.Bold : FontWeights.Normal,
-            Background = (_cctvGridSize == totalCells) ? SvllBlue : Brushes.White,
+            Background = (_cctvGridSize == totalCells) ? SvllBlue : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White),
             Foreground = (_cctvGridSize == totalCells) ? Brushes.White : TextDark,
-            BorderBrush = BorderMuted,
+            BorderBrush = (_cctvGridSize == totalCells) ? SvllBlue : BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
         };
+
+        _gridModeButtons.Add((btn, totalCells));
 
         btn.Click += (s, e) =>
         {
@@ -2732,6 +2737,15 @@ public partial class MainWindow
             _btnFsBackToMultiGrid.Content = $"◀ Back to {_previousMultiGridSize}x Multi-Grid";
         }
 
+        foreach (var (b, c) in _gridModeButtons)
+        {
+            bool isActive = (_cctvGridSize == c);
+            b.FontWeight = isActive ? FontWeights.Bold : FontWeights.Normal;
+            b.Background = isActive ? SvllBlue : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White);
+            b.Foreground = isActive ? Brushes.White : TextDark;
+            b.BorderBrush = isActive ? SvllBlue : BorderMuted;
+        }
+
         RebuildCctvGrid();
         TriggerImmediateStreamStart();
     }
@@ -2770,6 +2784,7 @@ public partial class MainWindow
             case 4: rows = 2; cols = 2; break;
             case 9: rows = 3; cols = 3; break;
             case 16: rows = 4; cols = 4; break;
+            case 25: rows = 5; cols = 5; break;
             default: rows = 2; cols = 2; break;
         }
 
@@ -2828,16 +2843,47 @@ public partial class MainWindow
         UpdateWallPageLabel(totalPages, totalCams);
     }
 
+    private void ToggleSlotMaximize(int slotIndex)
+    {
+        var state = GetSlotZoomState(slotIndex);
+        if (state.Zoom > 1.01f)
+        {
+            ResetSlotZoom(slotIndex);
+            return;
+        }
+
+        if (_cctvGridSize > 1)
+        {
+            _previousMultiGridSize = _cctvGridSize;
+            _cctvSelectedSlot = slotIndex;
+            SetCctvGridLayout(1);
+        }
+        else
+        {
+            SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+        }
+    }
+
     private UIElement BuildCameraCellUi(int slotIndex)
     {
         var border = new Border
         {
             Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-            BorderBrush = (slotIndex == _cctvSelectedSlot) ? SvllLightBlue : new SolidColorBrush(Color.FromRgb(51, 65, 85)),
-            BorderThickness = new Thickness(slotIndex == _cctvSelectedSlot ? 2 : 1),
+            BorderBrush = (slotIndex == _cctvSelectedSlot) ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : SvllLightBlue) : new SolidColorBrush(Color.FromRgb(51, 65, 85)),
+            BorderThickness = new Thickness(slotIndex == _cctvSelectedSlot ? 3 : 1),
             CornerRadius = new CornerRadius(6),
             Margin = new Thickness(3),
             ClipToBounds = true
+        };
+
+        border.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            if (e.ClickCount == 2)
+            {
+                ToggleSlotMaximize(slotIndex);
+                e.Handled = true;
+            }
         };
 
         var cellGrid = new Grid();
@@ -2937,20 +2983,11 @@ public partial class MainWindow
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
-            ToolTip = (_cctvGridSize == 1) ? "Return to multi-camera grid layout" : "Focus this camera in 1x1 full screen (Double-click also works)"
+            ToolTip = (_cctvGridSize == 1) ? "Return to multi-camera grid layout" : "Focus this camera in 1x1 full screen (Double-click or double-tap also works)"
         };
         btnCellFocus.Click += (s, e) =>
         {
-            if (_cctvGridSize > 1)
-            {
-                _previousMultiGridSize = _cctvGridSize;
-                _cctvSelectedSlot = slotIndex;
-                SetCctvGridLayout(1);
-            }
-            else
-            {
-                SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-            }
+            ToggleSlotMaximize(slotIndex);
             e.Handled = true;
         };
         Grid.SetColumn(btnCellFocus, 4);
@@ -2958,27 +2995,13 @@ public partial class MainWindow
 
         headerBar.Child = headGrid;
         headerBar.Cursor = Cursors.Hand;
-        headerBar.ToolTip = "Double-click to toggle 1x1 Focus & Multi-Grid  •  Right-click to zoom out / reset";
+        headerBar.ToolTip = "Double-click / double-tap to toggle 1x1 Focus & Multi-Grid  •  Right-click to zoom out / reset";
         headerBar.PreviewMouseLeftButtonDown += (s, e) =>
         {
             SelectCctvSlot(slotIndex);
             if (e.ClickCount == 2)
             {
-                var state = GetSlotZoomState(slotIndex);
-                if (state.Zoom > 1.01f)
-                {
-                    ResetSlotZoom(slotIndex);
-                }
-                else if (_cctvGridSize > 1)
-                {
-                    _previousMultiGridSize = _cctvGridSize;
-                    _cctvSelectedSlot = slotIndex;
-                    SetCctvGridLayout(1);
-                }
-                else
-                {
-                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-                }
+                ToggleSlotMaximize(slotIndex);
                 e.Handled = true;
             }
         };
@@ -3010,7 +3033,14 @@ public partial class MainWindow
                 if (!_slotMediaPlayers.TryGetValue(slotIndex, out var mp) || mp == null || mp.NativeReference == IntPtr.Zero)
                 {
                     mp = new MediaPlayer(_globalLibVLC);
+                    try { mp.EnableMouseInput = false; } catch { }
+                    try { mp.EnableKeyInput = false; } catch { }
                     _slotMediaPlayers[slotIndex] = mp;
+                }
+                else
+                {
+                    try { mp.EnableMouseInput = false; } catch { }
+                    try { mp.EnableKeyInput = false; } catch { }
                 }
 
                 vlcVideoView = new VideoView
@@ -3033,6 +3063,15 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = (_cctvUseSmoothStreaming && vlcVideoView != null) ? Visibility.Collapsed : Visibility.Visible
         };
+        videoImg.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            if (e.ClickCount == 2)
+            {
+                ToggleSlotMaximize(slotIndex);
+                e.Handled = true;
+            }
+        };
         feedHost.Children.Add(videoImg);
 
         // Standby Overlay
@@ -3040,6 +3079,15 @@ public partial class MainWindow
         {
             Background = new SolidColorBrush(Color.FromArgb(200, 15, 23, 42)),
             Visibility = Visibility.Visible
+        };
+        standbyOverlay.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            if (e.ClickCount == 2)
+            {
+                ToggleSlotMaximize(slotIndex);
+                e.Handled = true;
+            }
         };
         var standbyStack = new StackPanel
         {
@@ -3081,34 +3129,36 @@ public partial class MainWindow
         Point dragStart = new Point(0, 0);
         bool isPanning = false;
 
+        DateTime lastTouchTime = DateTime.MinValue;
+        void HandleTouchTap(object? sender, System.Windows.Input.TouchEventArgs e)
+        {
+            SelectCctvSlot(slotIndex);
+            var now = DateTime.Now;
+            if ((now - lastTouchTime).TotalMilliseconds < 350)
+            {
+                ToggleSlotMaximize(slotIndex);
+                lastTouchTime = DateTime.MinValue;
+            }
+            else
+            {
+                lastTouchTime = now;
+            }
+        }
+        feedHost.PreviewTouchDown += (s, e) => HandleTouchTap(s, e);
+
         void AttachFeedMouseHandlers(UIElement element)
         {
             element.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 SelectCctvSlot(slotIndex);
-                var state = GetSlotZoomState(slotIndex);
-
                 if (e.ClickCount == 2)
                 {
-                    // Priority 1: Double-click always toggles zoom out or focus
-                    if (state.Zoom > 1.01f)
-                    {
-                        ResetSlotZoom(slotIndex);
-                    }
-                    else if (_cctvGridSize > 1)
-                    {
-                        _previousMultiGridSize = _cctvGridSize;
-                        _cctvSelectedSlot = slotIndex;
-                        SetCctvGridLayout(1);
-                    }
-                    else
-                    {
-                        SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-                    }
+                    ToggleSlotMaximize(slotIndex);
                     e.Handled = true;
                     return;
                 }
 
+                var state = GetSlotZoomState(slotIndex);
                 if (state.Zoom > 1.01f)
                 {
                     dragStart = e.GetPosition(feedHost);
@@ -6004,9 +6054,19 @@ public partial class MainWindow
 
     private static Border CctvBadge(string text, Color fg, Color bg)
     {
+        Color actualBg = bg;
+        Color actualFg = fg;
+        if (IsDarkMode)
+        {
+            actualBg = Color.FromArgb(70, fg.R, fg.G, fg.B);
+            if (fg.B > 120 && fg.B > fg.R) actualFg = Color.FromRgb(147, 197, 253); // Radiant Sky Blue
+            else if (fg.G > 120 && fg.G > fg.R) actualFg = Color.FromRgb(110, 231, 183); // Emerald
+            else if (fg.R > 120 && fg.R > fg.B) actualFg = Color.FromRgb(252, 165, 165); // Red / Amber
+            else actualFg = Color.FromRgb(241, 245, 249);
+        }
         return new Border
         {
-            Background = new SolidColorBrush(bg),
+            Background = new SolidColorBrush(actualBg),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(6, 0, 0, 0),
@@ -6015,7 +6075,7 @@ public partial class MainWindow
                 Text = text,
                 FontSize = 9.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(fg)
+                Foreground = new SolidColorBrush(actualFg)
             }
         };
     }

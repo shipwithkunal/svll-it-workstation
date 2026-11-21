@@ -179,7 +179,7 @@ public partial class MainWindow
             Height = 36,
             FontSize = 12,
             Padding = new Thickness(12, 8, 12, 8),
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -212,8 +212,8 @@ public partial class MainWindow
             {
                 bool isSel = (c == _activeUserGuideCategory);
                 b.FontWeight = isSel ? FontWeights.Bold : FontWeights.Normal;
-                b.Background = isSel ? SvllBlue : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)));
-                b.Foreground = isSel ? Brushes.White : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(226, 232, 240)) : new SolidColorBrush(Color.FromRgb(51, 65, 85)));
+                b.Background = isSel ? SvllBlue : BgCardAlt;
+                b.Foreground = isSel ? Brushes.White : TextDark;
                 b.BorderBrush = isSel ? SvllBlue : BorderMuted;
             }
         }
@@ -801,7 +801,7 @@ public partial class MainWindow
 
         var badge = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
@@ -842,7 +842,7 @@ public partial class MainWindow
         // 3. Pre-execution Under-the-hood Changes Preview Strip
         var previewChanges = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromArgb(50, 15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
@@ -1037,7 +1037,7 @@ public partial class MainWindow
     {
         var box = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
