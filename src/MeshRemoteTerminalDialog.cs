@@ -1,8 +1,7 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v1.1 — Inbuilt Remote Interactive Terminal Dialog
 // Runs interactive PowerShell/CMD commands on remote User PC via AegisMesh socket.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -286,4 +285,3 @@ public class MeshRemoteTerminalDialog : Window
         });
     }
 }
-#endif

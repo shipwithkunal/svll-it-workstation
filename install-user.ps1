@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
-# Target: SVLL IT Support Workstation (User Edition v1.3)
+# Target: SVLL IT Support Workstation (User Edition v1.4)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -26,7 +26,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -ForegroundColor Cyan
-Write-Host "   Version: User Edition v1.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: User Edition v1.4 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -75,20 +75,21 @@ Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Pr
 Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.4-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
     "$ServerUrl/download/user",
     "$ServerUrl/user.exe",
     "$ServerUrl/download/user.exe",
     "$ServerUrl/download/user-setup",
     "$ServerUrl/d/u",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.4-Setup.exe",
     "http://192.168.10.222:5000/download/user"
 )
-$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.3-Setup.exe"
+$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-v1.4-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
-Write-Host "[1/3] Downloading latest SVLL Workstation User v1.3..." -ForegroundColor Yellow
+Write-Host "[1/3] Downloading latest SVLL Workstation User v1.4..." -ForegroundColor Yellow
 $downloadSuccess = $false
 foreach ($u in $downloadCandidates) {
     try {

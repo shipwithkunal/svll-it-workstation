@@ -1277,7 +1277,7 @@ public partial class MainWindow
             }
 
             sb.AppendLine("================================================================================");
-            sb.AppendLine("Certified by: SVLL IT Workstation Suite v1.3 Enterprise Edition");
+            sb.AppendLine("Certified by: SVLL IT Workstation Suite v1.4 Enterprise Edition");
             sb.AppendLine("================================================================================");
 
             File.WriteAllText(sfd.FileName, sb.ToString());

@@ -324,7 +324,9 @@ public partial class MainWindow
                     "--no-sub-autodetect-file",
                     "--no-stats",
                     "--no-video-title-show",       // Strictly hide any video title OSD overlay or window title
-                    "--embedded-video"             // Strictly demand embedded video output inside host HWND
+                    "--embedded-video",            // Strictly demand embedded video output inside host HWND
+                    "--no-embedded-video-popup",   // Never spawn a detached Direct3D11 / Win32 popup window
+                    "--vout=direct3d11,none"       // Force direct3d11 without external fallback
                 );
             }
             catch (Exception ex)
@@ -2862,7 +2864,9 @@ public partial class MainWindow
         }
         else
         {
-            SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+            // Toggle back to 4x4 (16 cells) or previously active multi-grid layout
+            int targetGrid = (_previousMultiGridSize > 1) ? _previousMultiGridSize : 16;
+            SetCctvGridLayout(targetGrid);
         }
     }
 
@@ -3446,7 +3450,11 @@ public partial class MainWindow
 
     private void AssignChannelToSlot(int slotIndex, NvrDevice device, int channel)
     {
-        if (slotIndex >= _cctvGridSize)
+        if (_cctvGridSize == 1)
+        {
+            slotIndex = _cctvSelectedSlot;
+        }
+        else if (slotIndex >= _cctvGridSize)
         {
             slotIndex = 0;
             _cctvSelectedSlot = 0;
@@ -3463,8 +3471,11 @@ public partial class MainWindow
         // Start hardware smooth stream or fast snapshot
         StartStreamForSlot(slotIndex, device, channel);
 
-        // Advance to next slot
-        SelectCctvSlot((slotIndex + 1) % _cctvGridSize);
+        // Advance to next slot only in multi-grid mode
+        if (_cctvGridSize > 1)
+        {
+            SelectCctvSlot((slotIndex + 1) % _cctvGridSize);
+        }
     }
 
     private static async Task<bool> FastProbeHostAsync(string host, int port, int timeoutMs, CancellationToken token)
@@ -3494,6 +3505,16 @@ public partial class MainWindow
 
     private void StartStreamForSlot(int slotIndex, NvrDevice device, int channel)
     {
+        // 100% Popup Prevention: Never start streaming if this slot is not currently visible in the active layout
+        if (_cctvGridSize == 1 && slotIndex != _cctvSelectedSlot)
+        {
+            return;
+        }
+        if (_cctvGridSize > 1 && slotIndex >= _cctvGridSize)
+        {
+            return;
+        }
+
         CancellationToken token;
         lock (_slotCts)
         {
@@ -3696,11 +3717,41 @@ public partial class MainWindow
 
     private void TriggerImmediateStreamStart()
     {
+        if (_cctvGridSize == 1)
+        {
+            // In 1x1 Focus mode, ONLY stream the selected slot inside the embedded host!
+            int targetSlot = _cctvSelectedSlot;
+
+            // Stop all other slots to prevent LibVLC from opening detached Direct3D11 popup windows
+            foreach (var kvp in _slotMediaPlayers)
+            {
+                if (kvp.Key != targetSlot)
+                {
+                    try { if (kvp.Value.NativeReference != IntPtr.Zero && kvp.Value.IsPlaying) kvp.Value.Stop(); } catch { }
+                }
+            }
+
+            if (_cctvSlots.TryGetValue(targetSlot, out var selSlot))
+            {
+                StartStreamForSlot(targetSlot, selSlot.Device, selSlot.Channel);
+            }
+            else if (_cctvSlots.TryGetValue(0, out var slot0))
+            {
+                _cctvSelectedSlot = 0;
+                StartStreamForSlot(0, slot0.Device, slot0.Channel);
+            }
+            return;
+        }
+
         foreach (var kvp in _cctvSlots)
         {
             if (kvp.Key < _cctvGridSize)
             {
                 StartStreamForSlot(kvp.Key, kvp.Value.Device, kvp.Value.Channel);
+            }
+            else if (_slotMediaPlayers.TryGetValue(kvp.Key, out var mp))
+            {
+                try { if (mp.NativeReference != IntPtr.Zero && mp.IsPlaying) mp.Stop(); } catch { }
             }
         }
     }

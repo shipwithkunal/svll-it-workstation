@@ -341,12 +341,16 @@ public partial class MainWindow
             new() { Title = "Emergency Incident Forensics & Triage Collector", Subtitle = "1-click forensic package: processes, sockets, event logs, autoruns", Category = "SECURITY", Icon = "📦", TargetTag = "ForensicsCollector" },
             new() { Title = "SSL/TLS & Corporate Domain Health Inspector", Subtitle = "Live certificate expiry, TLS protocol and latency for svll.in & APIs", Category = "SECURITY", Icon = "🌐", TargetTag = "CertHealthInspector" },
 
-#if BUILD_ADMIN
             // Hub 7: Admin Command Center & CCTV Surveillance
             new() { Title = "Fleet Device Management & Admin Console", Subtitle = "Live monitor and 1-click AnyDesk connection to all fleet workstations", Category = "ADMIN", Icon = "👑", TargetTag = "AdminCommandCenter" },
             new() { Title = "CCTV & NVR Camera Surveillance Monitor", Subtitle = "Live multi-view camera feeds from Hikvision, CP PLUS, Dahua & Uniview NVRs/DVRs", Category = "ADMIN", Icon = "📹", TargetTag = "CctvNvrMonitor" },
             new() { Title = "Deep OS & System Repair Studio", Subtitle = "DISM scan/restore, SFC scannow, Windows Update cache purge, network overhaul", Category = "ADMIN", Icon = "🩺", TargetTag = "AdminSystemRepairs" },
-#endif
+            new() { Title = "Roomy Storage & Drive Cleanup", Subtitle = "Disk space analyzer, cache purge, temp clean & space map", Category = "ADMIN", Icon = "🧹", TargetTag = "AdvanceDriveCleanup" },
+            new() { Title = "Stirling-PDF Document Studio", Subtitle = "Merge, split, convert, encrypt, OCR and compress PDF documents locally", Category = "ADMIN", Icon = "📄", TargetTag = "StirlingPdfStudio" },
+            new() { Title = "Prism Turbo Download Manager", Subtitle = "Multi-threaded segmented download accelerator with bandwidth radar", Category = "ADMIN", Icon = "⚡", TargetTag = "PrismDownloader" },
+            new() { Title = "The Book of Secret Knowledge & CLI Vault", Subtitle = "100+ curated sysadmin, security, network diagnostics & forensic cheat sheets", Category = "ADMIN", Icon = "📖", TargetTag = "SecretKnowledgeVault" },
+            new() { Title = "Filee Deep Search & Disk Organizer", Subtitle = "Duplicate file detector, large file hunter & automated type sorter", Category = "ADMIN", Icon = "🔍", TargetTag = "FileeOrganizer" },
+            new() { Title = "GitHub Repo Vault & Tool Store", Subtitle = "Catalog, clone and manage enterprise GitHub repositories & subtools", Category = "ADMIN", Icon = "📦", TargetTag = "AdminRepoVault" },
 
             // Fast Instant Actions
             new() {

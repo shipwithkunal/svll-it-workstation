@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
-    public const string CurrentVersion = "1.3";
+    public const string CurrentVersion = "1.4";
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
     public static SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
@@ -289,16 +289,13 @@ public partial class MainWindow : Window
             Glyph = "\uE8F2",
             SubTools = new()
             {
-#if BUILD_ADMIN
                 ("AdminTickets", "Active Helpdesk Tickets", "🎫"),
-#endif
                 ("SubmitComplaint", "Submit IT Complaint", "📝"),
                 ("MyTickets", "My Support Tickets", "📋"),
                 ("AiComplaintBot", "AI IT Copilot", "🤖"),
                 ("BarcodeScanner", "Barcode Scanner / Generator", "🏷️")
             }
         },
-#if BUILD_ADMIN
         new HubInfo
         {
             Id = "Hub_AdminCenter",
@@ -310,10 +307,13 @@ public partial class MainWindow : Window
                 ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
                 ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺"),
                 ("AdvanceDriveCleanup", "Roomy Storage & Drive Cleanup", "🧹"),
+                ("StirlingPdfStudio", "Stirling-PDF Document Studio", "📄"),
+                ("PrismDownloader", "Prism Turbo Download Manager", "⚡"),
+                ("SecretKnowledgeVault", "Book of Secret Knowledge", "📖"),
+                ("FileeOrganizer", "Filee Deep Search & Organizer", "🔍"),
                 ("AdminRepoVault", "GitHub Repos & Tool Store", "📦")
             }
         }
-#endif
     };
 
     private readonly Dictionary<string, (Border Container, ContentControl Host, Dictionary<string, Button> SubButtons, string ActiveSubTag)> _hubViews 
@@ -391,10 +391,8 @@ public partial class MainWindow : Window
             Log($"[DEVICE AUDIT] Session started on host {Environment.MachineName} (User: {Environment.UserName}). Build: {BuildConstants.BuildEdition}. Initial state verified.");
             await HandleCommandLineArgsAsync(args);
 
-#if BUILD_ADMIN
             // Pre-warm LibVLC CCTV Engine in background so opening CCTV tab is instant (0ms delay)
             _ = Task.Run(() => InitializeLibVlcEngine());
-#endif
 
             // v8.0: Start cloud sync (heartbeat + fleet poll + reply poll)
             string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
@@ -430,11 +428,11 @@ public partial class MainWindow : Window
 #if BUILD_ADMIN
             // Admin build: Start Inbuilt Mesh Listener and subscribe to live fleet updates
             try { SvllMeshListener.Instance.Start(SvllMeshListener.DefaultPort); } catch { }
-            CloudSyncService.Instance.FleetUpdated += OnCloudFleetUpdated;
 #else
             // User build: Auto-start the Inbuilt Mesh Agent service (connects to Hub 7 Listener)
             try { SvllMeshAgentService.Instance.Start(); } catch { }
 #endif
+            CloudSyncService.Instance.FleetUpdated += OnCloudFleetUpdated;
         };
 
         PreviewKeyDown += (s, e) =>
@@ -457,9 +455,9 @@ public partial class MainWindow : Window
 
                 // v8.0: Send offline status to relay before closing
                 CloudSyncService.Instance.Stop();
+                try { DisposeCctvResources(); } catch { }
 #if BUILD_ADMIN
                 try { SvllMeshListener.Instance.Stop(); } catch { }
-                try { DisposeCctvResources(); } catch { }
 #else
                 try { SvllMeshAgentService.Instance.Stop(); } catch { }
 #endif
@@ -481,7 +479,6 @@ public partial class MainWindow : Window
     // v8.0 Cloud sync event handlers
     // -------------------------------------------------------------------------
 
-#if BUILD_ADMIN
     private void OnCloudFleetUpdated(List<SVLL_IT_Workstation.Models.RemoteDeviceItem> devices)
     {
         // Invalidate cached views so they re-render with fresh data
@@ -500,7 +497,6 @@ public partial class MainWindow : Window
             catch { }
         });
     }
-#endif
 
     private void BuildMainLayout()
     {
@@ -1105,7 +1101,6 @@ public partial class MainWindow : Window
         itemRemote.Click += (s, e) => NavigateTo("RemoteClient");
         quickMenu.Items.Add(itemRemote);
 
-#if BUILD_ADMIN
         var itemFleet = new MenuItem { Header = "👑  Fleet Device Admin Console", FontWeight = FontWeights.SemiBold };
         itemFleet.Click += (s, e) => NavigateTo("FleetAdminConsole");
         quickMenu.Items.Add(itemFleet);
@@ -1113,7 +1108,6 @@ public partial class MainWindow : Window
         var itemCctv = new MenuItem { Header = "📹  CCTV & NVR Camera Surveillance", FontWeight = FontWeights.SemiBold };
         itemCctv.Click += (s, e) => NavigateTo("CctvNvrMonitor");
         quickMenu.Items.Add(itemCctv);
-#endif
 
         quickMenu.Items.Add(new Separator());
 
@@ -1728,14 +1722,16 @@ public partial class MainWindow : Window
             "AiComplaintBot" => BuildAiComplaintBotView(),
             "CctvNvrMonitor" => BuildCctvNvrMonitorView(),
             "CctvDiagnostics" => BuildCctvDiagnosticView(),
-#if BUILD_ADMIN
             "FleetAdminConsole" => BuildAdminCommandCenterView(), // legacy redirect
             "AdminCommandCenter" => BuildAdminCommandCenterView(),
             "AdminTickets" => BuildTicketAdminDeskView(),
             "AdminSystemRepairs" => BuildAdminSystemRepairsView(),
             "AdvanceDriveCleanup" => BuildAdvanceDriveCleanupView(),
+            "StirlingPdfStudio" => BuildStirlingPdfStudioView(),
+            "PrismDownloader" => BuildPrismDownloaderView(),
+            "SecretKnowledgeVault" => BuildSecretKnowledgeVaultView(),
+            "FileeOrganizer" => BuildFileeOrganizerView(),
             "AdminRepoVault" => BuildAdminRepoVaultView(),
-#endif
             "ProcessShield" => BuildProcessShieldView(),
             "SecurityHardening" => BuildSecurityHardeningView(),
             "UsbDlpGuardian" => BuildUsbDlpGuardianView(),

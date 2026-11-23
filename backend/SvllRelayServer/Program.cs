@@ -133,11 +133,12 @@ Func<IResult> userDownloadHandler = () =>
 {
     string[] candidatePaths = new[]
     {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.3-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.4-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.3-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.2-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.3-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.4-Setup.exe",
         @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-Setup.exe"
     };
     foreach (var path in candidatePaths)
@@ -152,11 +153,12 @@ Func<IResult> adminDownloadHandler = () =>
 {
     string[] candidatePaths = new[]
     {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe",
+        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
         @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
         @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-Setup.exe"
     };
     foreach (var path in candidatePaths)
@@ -219,7 +221,7 @@ Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>
     // If accessed via a browser directly, serve the installer EXE download!
     if (isBrowser)
     {
-        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-User-v1.3-Setup.exe");
+        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-User-v1.4-Setup.exe");
         return;
     }
 
@@ -248,7 +250,7 @@ Func<HttpContext, Task> adminScriptHandler = async (HttpContext ctx) =>
     // If accessed via a browser directly, serve the installer EXE download!
     if (isBrowser)
     {
-        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe");
+        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-Admin-v1.4-Setup.exe");
         return;
     }
 
@@ -298,14 +300,14 @@ app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 app.MapMethods("/api/health", new[] { "GET", "HEAD" }, () => Results.Ok(new
 {
     status = "ok",
-    server = "SVLL IT Relay Server v1.3",
+    server = "SVLL IT Relay Server v1.4",
     timestamp = DateTime.UtcNow,
     uptime = Environment.TickCount64 / 1000 + "s"
 }));
 
 app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () => Results.Ok(new
 {
-    version = "1.3",
+    version = "1.4",
     adminUrl = "/download/admin",
     userUrl = "/download/user",
     publishedAt = DateTime.UtcNow

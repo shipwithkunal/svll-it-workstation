@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -524,17 +524,18 @@ public class ComplaintTicketService
             SaveTickets();
             NotifyTicketsChanged();
 
-#if BUILD_ADMIN
-            // v8.0: Sync resolution & reply to cloud relay
-            _ = Task.Run(async () =>
+            if (BuildConstants.IsAdminBuild || AdminAuthService.Instance.IsAdminMode)
             {
-                try
+                // v8.0: Sync resolution & reply to cloud relay
+                _ = Task.Run(async () =>
                 {
-                    await CloudSyncService.Instance.ResolveTicketAsync(ticket.CloudTicketId ?? ticket.TicketId, status, ticket.AdminReply ?? adminNotes, adminNotes);
-                }
-                catch { }
-            });
-#endif
+                    try
+                    {
+                        await CloudSyncService.Instance.ResolveTicketAsync(ticket.CloudTicketId ?? ticket.TicketId, status, ticket.AdminReply ?? adminNotes, adminNotes);
+                    }
+                    catch { }
+                });
+            }
 
             return true;
         }

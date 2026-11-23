@@ -1,8 +1,7 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v1.1 — Inbuilt Remote Process Manager Dialog
 // Inspects and terminates processes on remote User PC via AegisMesh socket.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -235,4 +234,3 @@ public class MeshProcessManagerDialog : Window
         _lblCount.Text = $" ({filtered.Count} processes)";
     }
 }
-#endif

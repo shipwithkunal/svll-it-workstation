@@ -1,6 +1,5 @@
-#if BUILD_ADMIN
 // =============================================================================
-// SVLL IT Workstation v1.3 — Hub 9: GitHub Repo Vault & Enterprise Tool Store
+// SVLL IT Workstation v1.4 — Hub 9: GitHub Repo Vault & Enterprise Tool Store
 // Stores, categorizes, clones, and organizes essential GitHub repositories
 // and standalone tools locally for NOC administration and future tool integration.
 // =============================================================================
@@ -242,6 +241,37 @@ public partial class MainWindow
     }
 
     public UIElement BuildAdminRepoVaultView()
+    {
+        var rootGrid = new Grid();
+
+        void ShowContent()
+        {
+            rootGrid.Children.Clear();
+            rootGrid.Children.Add(BuildActualAdminRepoVaultContent());
+        }
+
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            rootGrid.Children.Add(BuildAdminLockScreen("GitHub Repos & Tool Store", ShowContent));
+        }
+        else
+        {
+            ShowContent();
+        }
+
+        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin)
+            {
+                rootGrid.Children.Clear();
+                rootGrid.Children.Add(BuildAdminLockScreen("GitHub Repos & Tool Store", ShowContent));
+            }
+        });
+
+        return rootGrid;
+    }
+
+    private UIElement BuildActualAdminRepoVaultContent()
     {
         LoadRepoVaultItems();
 
@@ -1151,4 +1181,3 @@ public partial class MainWindow
         win.ShowDialog();
     }
 }
-#endif

@@ -12,7 +12,9 @@ public class AdminAuthService
     private static AdminAuthService? _instance;
     public static AdminAuthService Instance => _instance ??= new AdminAuthService();
 
-    public const string DefaultAdminPassword = "SVLL@Admin2026";
+    public const string DefaultAdminId = "Admin";
+    public const string DefaultAdminPassword = "Asta@#9131";
+    public const string LegacyAdminPassword = "SVLL@Admin2026";
     private readonly string _configFilePath;
     private AdminSecurityConfig _config = new();
 
@@ -117,22 +119,44 @@ public class AdminAuthService
         return Convert.ToBase64String(hash);
     }
 
+    public bool VerifyCredentials(string? id, string? inputPassword)
+    {
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrEmpty(inputPassword)) return false;
+
+        bool idMatches = string.Equals(id.Trim(), DefaultAdminId, StringComparison.OrdinalIgnoreCase);
+        if (!idMatches) return false;
+
+        if (string.Equals(inputPassword, DefaultAdminPassword, StringComparison.Ordinal)) return true;
+        if (string.Equals(inputPassword, LegacyAdminPassword, StringComparison.Ordinal)) return true;
+        if (VerifyPassword(inputPassword)) return true;
+
+        return false;
+    }
+
     public bool VerifyPassword(string inputPassword)
     {
         if (string.IsNullOrEmpty(inputPassword)) return false;
+        if (string.Equals(inputPassword, DefaultAdminPassword, StringComparison.Ordinal)) return true;
+        if (string.Equals(inputPassword, LegacyAdminPassword, StringComparison.Ordinal)) return true;
+        if (string.IsNullOrEmpty(_config.PasswordSalt) || string.IsNullOrEmpty(_config.PasswordHash)) return false;
         string computed = HashPasswordWithSalt(inputPassword, _config.PasswordSalt);
         return string.Equals(computed, _config.PasswordHash, StringComparison.Ordinal);
     }
 
-    public bool UnlockAdmin(string inputPassword)
+    public bool UnlockAdmin(string id, string inputPassword)
     {
-        if (VerifyPassword(inputPassword))
+        if (VerifyCredentials(id, inputPassword))
         {
             IsAdminMode = true;
             AdminModeChanged?.Invoke(true);
             return true;
         }
         return false;
+    }
+
+    public bool UnlockAdmin(string inputPassword)
+    {
+        return UnlockAdmin(DefaultAdminId, inputPassword);
     }
 
     public void LockAdmin()

@@ -1,4 +1,3 @@
-#if BUILD_ADMIN
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -75,6 +74,37 @@ public partial class MainWindow
     private const uint SHERB_NOSOUND = 0x00000004;
 
     public UIElement BuildAdvanceDriveCleanupView()
+    {
+        var rootGrid = new Grid();
+
+        void ShowContent()
+        {
+            rootGrid.Children.Clear();
+            rootGrid.Children.Add(BuildActualAdvanceDriveCleanupContent());
+        }
+
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            rootGrid.Children.Add(BuildAdminLockScreen("Roomy Storage & Drive Cleanup", ShowContent));
+        }
+        else
+        {
+            ShowContent();
+        }
+
+        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin)
+            {
+                rootGrid.Children.Clear();
+                rootGrid.Children.Add(BuildAdminLockScreen("Roomy Storage & Drive Cleanup", ShowContent));
+            }
+        });
+
+        return rootGrid;
+    }
+
+    private UIElement BuildActualAdvanceDriveCleanupContent()
     {
         var scroll = new ScrollViewer
         {
@@ -1363,4 +1393,3 @@ public partial class MainWindow
         return $"{bytes / (1024.0 * 1024.0 * 1024.0):0.00} GB";
     }
 }
-#endif

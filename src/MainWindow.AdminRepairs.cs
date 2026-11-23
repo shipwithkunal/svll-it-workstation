@@ -1,11 +1,9 @@
 // =============================================================================
 // SVLL IT Workstation v1.2 — Admin Deep OS & System Repair Studio
-// Exclusively included in the Admin Edition (#if BUILD_ADMIN).
 // Advanced IT repair scripts, DISM component store repair, SFC live output,
 // network stack overhaul, Windows Update cache purge, BSOD crash dump analyzer,
 // and 1-click remote push to fleet workstations via AegisMesh socket.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -31,6 +29,37 @@ public partial class MainWindow
     private Process? _activeRepairProcess;
 
     private UIElement BuildAdminSystemRepairsView()
+    {
+        var rootGrid = new Grid();
+
+        void ShowContent()
+        {
+            rootGrid.Children.Clear();
+            rootGrid.Children.Add(BuildActualAdminSystemRepairsContent());
+        }
+
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            rootGrid.Children.Add(BuildAdminLockScreen("Deep OS & System Repair Studio", ShowContent));
+        }
+        else
+        {
+            ShowContent();
+        }
+
+        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin)
+            {
+                rootGrid.Children.Clear();
+                rootGrid.Children.Add(BuildAdminLockScreen("Deep OS & System Repair Studio", ShowContent));
+            }
+        });
+
+        return rootGrid;
+    }
+
+    private UIElement BuildActualAdminSystemRepairsContent()
     {
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
@@ -493,4 +522,3 @@ public partial class MainWindow
         });
     }
 }
-#endif

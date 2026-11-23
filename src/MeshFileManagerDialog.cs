@@ -3,7 +3,6 @@
 // Provides full remote filesystem traversal, download, upload, and folder management
 // over AegisMesh TCP socket (Port 5055) without requiring SMB shares or blocked ports.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -721,4 +720,3 @@ public class MeshFileManagerDialog : Window
         _btnRefresh.IsEnabled = true;
     }
 }
-#endif

@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
-# Target: SVLL IT Support Workstation (Admin Edition v1.3)
+# Target: SVLL IT Support Workstation (Admin Edition v1.4)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -26,7 +26,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - ADMIN CONSOLE DEPLOYMENT" -ForegroundColor Cyan
-Write-Host "   Version: Admin Edition v1.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: Admin Edition v1.4 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -65,20 +65,21 @@ Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Pr
 Start-Sleep -Seconds 1
 
 $downloadCandidates = @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
     "$ServerUrl/download/admin",
     "$ServerUrl/admin.exe",
     "$ServerUrl/download/admin.exe",
     "$ServerUrl/download/admin-setup",
     "$ServerUrl/d/a",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
     "http://192.168.10.222:5000/download/admin"
 )
-$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-v1.3-Setup.exe"
+$tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-v1.4-Setup.exe"
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 
-Write-Host "[1/2] Downloading latest SVLL Workstation Admin v1.3..." -ForegroundColor Yellow
+Write-Host "[1/2] Downloading latest SVLL Workstation Admin v1.4..." -ForegroundColor Yellow
 $downloadSuccess = $false
 foreach ($u in $downloadCandidates) {
     try {
@@ -150,7 +151,7 @@ if (Test-Path $adminExe) {
 }
 
 Write-Host "`n=========================================================================" -ForegroundColor Green
-Write-Host "   [+] SVLL ADMIN WORKSTATION v1.3 INSTALLED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host "   [+] SVLL ADMIN WORKSTATION v1.4 INSTALLED SUCCESSFULLY!" -ForegroundColor Green
 Write-Host "=========================================================================" -ForegroundColor Green
 Write-Host "   Edition:        Admin Edition (Full IT Control & Fleet Management)" -ForegroundColor White
 Write-Host "   Relay Server:   $ServerUrl" -ForegroundColor Cyan

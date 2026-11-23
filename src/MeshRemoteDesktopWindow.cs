@@ -4,7 +4,6 @@
 // Direct LAN & WAN Mesh control: 60 FPS streaming, mouse & keyboard injection,
 // dual-mode P2P connector, live ping diagnostic radar, and RDP 1-click fallback.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Diagnostics;
@@ -985,4 +984,3 @@ public class MeshRemoteDesktopWindow : Window
         }
     }
 }
-#endif

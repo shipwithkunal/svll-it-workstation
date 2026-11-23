@@ -3,7 +3,6 @@
 // Centralized Executive NOC Deck: 1-Click "Take Remote" + Live Connected Fleet
 // Inbuilt SVLL Mesh Agent Listener, Direct LAN Port 21118, and Real-time Vitals.
 // =============================================================================
-#if BUILD_ADMIN
 
 using System;
 using System.Collections.Generic;
@@ -1925,4 +1924,3 @@ public partial class MainWindow
         };
     }
 }
-#endif

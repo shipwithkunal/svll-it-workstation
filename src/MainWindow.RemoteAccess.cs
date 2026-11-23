@@ -963,12 +963,8 @@ public partial class MainWindow
         {
             string target = txtDirectTarget.Text.Trim();
             if (string.IsNullOrEmpty(target)) { MessageBox.Show("Please enter an IP address or hostname.", "Target Missing", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-#if BUILD_ADMIN
             try { new MeshFileManagerDialog(target, target) { Owner = this }.Show(); }
             catch { FleetRegistryService.LaunchFileExplorer(target); }
-#else
-            FleetRegistryService.LaunchFileExplorer(target);
-#endif
         };
         fastInputRow.Children.Add(btnFastShare);
 
@@ -1484,7 +1480,6 @@ public partial class MainWindow
         };
         btnShare.Click += (s, e) =>
         {
-#if BUILD_ADMIN
             try
             {
                 new MeshFileManagerDialog(dev.Hostname, dev.IpAddress) { Owner = this }.Show();
@@ -1495,10 +1490,6 @@ public partial class MainWindow
                 FleetRegistryService.LaunchFileExplorer(dev.IpAddress);
                 Log($"[REMOTE ACCESS] Admin opened C$ share for {dev.Hostname} ({dev.IpAddress}).");
             }
-#else
-            FleetRegistryService.LaunchFileExplorer(dev.IpAddress);
-            Log($"[REMOTE ACCESS] Admin opened C$ share for {dev.Hostname} ({dev.IpAddress}).");
-#endif
         };
         col2.Children.Add(btnShare);
 
@@ -1621,12 +1612,43 @@ public partial class MainWindow
 
         sp.Children.Add(new TextBlock
         {
-            Text = "Access to this centralized administration console is protected by master password. Standard user distribution does not have access to this screen.",
+            Text = "Access to this centralized administration console is protected by IT Administrator credentials. Enter your Administrator ID and Password to unlock.",
             FontSize = 11,
             Foreground = TextSubtle,
             TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center,
-            Margin = new Thickness(0, 6, 0, 16)
+            Margin = new Thickness(0, 6, 0, 14)
+        });
+
+        // Administrator ID Field
+        sp.Children.Add(new TextBlock
+        {
+            Text = "ADMINISTRATOR ID",
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+
+        var idBox = new TextBox
+        {
+            Text = "Admin",
+            Height = 34,
+            Padding = new Thickness(8, 4, 8, 4),
+            FontSize = 13,
+            BorderBrush = BorderMuted,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        sp.Children.Add(idBox);
+
+        // Administrator Password Field
+        sp.Children.Add(new TextBlock
+        {
+            Text = "ADMINISTRATOR PASSWORD",
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 0, 0, 4)
         });
 
         var passBox = new PasswordBox
@@ -1653,7 +1675,7 @@ public partial class MainWindow
 
         var btnUnlock = new Button
         {
-            Content = "👑 Unlock IT Admin Console",
+            Content = "👑 Authenticate & Unlock Console",
             Height = 36,
             Background = SvllBlue,
             Foreground = Brushes.White,
@@ -1665,13 +1687,13 @@ public partial class MainWindow
 
         void DoUnlock()
         {
-            if (AdminAuthService.Instance.UnlockAdmin(passBox.Password))
+            if (AdminAuthService.Instance.UnlockAdmin(idBox.Text, passBox.Password))
             {
                 onUnlocked();
             }
             else
             {
-                lblErr.Text = "❌ Invalid IT Admin Password. Access Denied.";
+                lblErr.Text = "❌ Invalid Administrator ID or Password. Access Denied.";
                 lblErr.Visibility = Visibility.Visible;
                 passBox.SelectAll();
                 passBox.Focus();
@@ -1679,6 +1701,13 @@ public partial class MainWindow
         }
 
         btnUnlock.Click += (s, e) => DoUnlock();
+        idBox.KeyDown += (s, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                passBox.Focus();
+            }
+        };
         passBox.KeyDown += (s, e) =>
         {
             if (e.Key == Key.Enter) DoUnlock();

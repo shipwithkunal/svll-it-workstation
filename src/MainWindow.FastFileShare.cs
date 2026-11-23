@@ -1,5 +1,5 @@
 // =============================================================================
-// SVLL IT Workstation v1.3 — Turbo LAN File Share Engine & UI
+// SVLL IT Workstation v1.4 — Turbo LAN File Share Engine & UI
 // High-speed direct P2P socket stream on Port 5056 for near-line-rate gigabit
 // file transfers (>100 MB/s) between workstations on the local network.
 // =============================================================================
@@ -341,7 +341,7 @@ public partial class MainWindow
                 connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
                 if (await Task.WhenAny(connectTask, Task.Delay(5000)) != connectTask)
                 {
-                    throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}.\n\nThe target PC is online, but SVLL Workstation receiver on Port 5056 is not responding.\nEnsure SVLL Workstation v1.3 is running on the target PC, or use the '🛡️ Auto-Config Port 5056' button above.");
+                    throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}.\n\nThe target PC is online, but SVLL Workstation receiver on Port 5056 is not responding.\nEnsure SVLL Workstation v1.4 is running on the target PC, or use the '🛡️ Auto-Config Port 5056' button above.");
                 }
             }
 
@@ -417,7 +417,7 @@ public partial class MainWindow
             _lblTurboSpeed.Text = $"Failed: {ex.Message}";
             _listTurboHistory.Items.Refresh();
             Log($"[TURBO SHARE] Send failed to {targetIp}: {ex.Message}");
-            MessageBox.Show($"Transfer failed:\n{ex.Message}\n\nMake sure target machine ({targetIp}) has SVLL Workstation v1.3 installed/running.\nv1.3 automatically opens Port 5056 and starts the receiver on boot.", "Transfer Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Transfer failed:\n{ex.Message}\n\nMake sure target machine ({targetIp}) has SVLL Workstation v1.4 installed/running.\nv1.4 automatically opens Port 5056 and starts the receiver on boot.", "Transfer Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

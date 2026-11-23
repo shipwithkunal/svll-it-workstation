@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v8.0 - Cloud Sync Service
 // Runs in background on both Admin and User builds.
 //
@@ -91,9 +91,10 @@ public class CloudSyncService
         if (IsRelayReachable)
         {
             await SendHeartbeatAsync();
-#if BUILD_ADMIN
-            await PollFleetAsync();
-#endif
+            if (BuildConstants.IsAdminBuild || AdminAuthService.Instance.IsAdminMode)
+            {
+                await PollFleetAsync();
+            }
         }
 
         int heartbeatTick = 0;
@@ -123,14 +124,15 @@ public class CloudSyncService
                     await SendHeartbeatAsync();
                 }
 
-#if BUILD_ADMIN
-                // Fleet poll: every 30 seconds (Admin build only)
-                if (fleetPollTick >= 30)
+                if (BuildConstants.IsAdminBuild || AdminAuthService.Instance.IsAdminMode)
                 {
-                    fleetPollTick = 0;
-                    await PollFleetAsync();
+                    // Fleet poll: every 30 seconds
+                    if (fleetPollTick >= 30)
+                    {
+                        fleetPollTick = 0;
+                        await PollFleetAsync();
+                    }
                 }
-#endif
 
             }
             catch (OperationCanceledException) { break; }
