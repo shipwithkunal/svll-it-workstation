@@ -309,7 +309,8 @@ public partial class MainWindow : Window
             {
                 ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
                 ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺"),
-                ("AdvanceDriveCleanup", "Roomy Storage & Drive Cleanup", "🧹")
+                ("AdvanceDriveCleanup", "Roomy Storage & Drive Cleanup", "🧹"),
+                ("AdminRepoVault", "GitHub Repos & Tool Store", "📦")
             }
         }
 #endif
@@ -1733,6 +1734,7 @@ public partial class MainWindow : Window
             "AdminTickets" => BuildTicketAdminDeskView(),
             "AdminSystemRepairs" => BuildAdminSystemRepairsView(),
             "AdvanceDriveCleanup" => BuildAdvanceDriveCleanupView(),
+            "AdminRepoVault" => BuildAdminRepoVaultView(),
 #endif
             "ProcessShield" => BuildProcessShieldView(),
             "SecurityHardening" => BuildSecurityHardeningView(),

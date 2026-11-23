@@ -915,7 +915,7 @@ public class SvllMeshAgentService
             }
             catch { }
 
-            // 3. Configure Windows Firewall Rules for Unattended Ports
+            // 3. Configure Windows Firewall Rules for Unattended Ports (RDP 3389, Mesh 5055, Turbo Share 5056)
             try
             {
                 using var pFw1 = Process.Start(new ProcessStartInfo
@@ -944,6 +944,37 @@ public class SvllMeshAgentService
                     CreateNoWindow = true
                 });
                 pFw3?.WaitForExit(1500);
+
+                // Port 5056 Turbo LAN File Share Rules
+                using var pFw4 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw4?.WaitForExit(1500);
+
+                using var pFw5 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw5?.WaitForExit(1500);
+
+                // Workstation Executable Full Path Inbound Rule
+                using var pFw6 = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = $"advfirewall firewall add rule name=\"SVLL IT Workstation App\" dir=in action=allow program=\"{exe}\" enable=yes profile=any",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                });
+                pFw6?.WaitForExit(1500);
+
+                MainWindow.EnsureTurboFirewallConfigured();
             }
             catch { }
 

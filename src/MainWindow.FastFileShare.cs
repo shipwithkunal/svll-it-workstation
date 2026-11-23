@@ -324,24 +324,24 @@ public partial class MainWindow
             client = new TcpClient { NoDelay = true, SendBufferSize = 524288 };
 
             var connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
-            if (await Task.WhenAny(connectTask, Task.Delay(4000)) != connectTask)
+            if (await Task.WhenAny(connectTask, Task.Delay(3500)) != connectTask)
             {
                 // Auto-remediation: Port 5056 not reachable yet. Try waking receiver & firewall via InbuiltMesh
-                _lblTurboSpeed.Text = "Port 5056 standby... waking target via InbuiltMesh...";
+                _lblTurboSpeed.Text = $"Port 5056 standby... auto-opening firewall & waking {targetIp}...";
                 try
                 {
-                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; schtasks /Run /TN \"SVLL-MeshAgent-Boot\"";
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
                     await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(targetIp, "turbo_wake_" + DateTime.Now.Ticks, fwCmd, "powershell");
                 }
                 catch { }
 
-                await Task.Delay(2000);
+                await Task.Delay(2500);
                 client.Dispose();
                 client = new TcpClient { NoDelay = true, SendBufferSize = 524288 };
                 connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
-                if (await Task.WhenAny(connectTask, Task.Delay(6000)) != connectTask)
+                if (await Task.WhenAny(connectTask, Task.Delay(5000)) != connectTask)
                 {
-                    throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}. Ensure SVLL Workstation v1.3 is running on target PC.");
+                    throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}.\n\nThe target PC is online, but SVLL Workstation receiver on Port 5056 is not responding.\nEnsure SVLL Workstation v1.3 is running on the target PC, or use the '🛡️ Auto-Config Port 5056' button above.");
                 }
             }
 
@@ -492,23 +492,37 @@ public partial class MainWindow
             EnsureTurboFirewallConfigured();
             string selectedTarget = _cmbTurboTarget != null ? ExtractIpFromString(_cmbTurboTarget.Text.Trim()) : "";
             bool remoteConfigured = false;
+            bool port5056Live = false;
             if (!string.IsNullOrEmpty(selectedTarget) && selectedTarget != "127.0.0.1")
             {
                 try
                 {
-                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
                     remoteConfigured = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(selectedTarget, "fw_config_" + DateTime.Now.Ticks, fwCmd, "powershell");
+                }
+                catch { }
+
+                await Task.Delay(1500);
+                try
+                {
+                    using var testClient = new TcpClient();
+                    var connectTask = testClient.ConnectAsync(selectedTarget, TurboTransferPort);
+                    port5056Live = await Task.WhenAny(connectTask, Task.Delay(2500)) == connectTask && testClient.Connected;
                 }
                 catch { }
             }
 
-            if (remoteConfigured)
+            if (port5056Live)
             {
-                MessageBox.Show($"Windows Firewall rules for Port 5056 and Port 5055 configured successfully on both LOCAL PC and TARGET PC ({selectedTarget}) via InbuiltMesh!\nPort 5056 is now open for high-speed file transfers.", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"✅ SUCCESS!\n\nTarget PC ({selectedTarget}) Port 5056 is confirmed OPEN and READY for high-speed file transfers!\n\nBoth Local and Target firewalls are configured.", "Port 5056 Verified Ready", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else if (remoteConfigured)
+            {
+                MessageBox.Show($"Windows Firewall configuration command dispatched to TARGET PC ({selectedTarget}) via InbuiltMesh.\nLocal firewall rules are also applied.\n\nPort 5056 standby.", "Port 5056 Config Dispatched", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                MessageBox.Show("Windows Firewall rules for Turbo LAN Share (Port 5056), Mesh Agent (Port 5055), and SVLL Workstation app have been applied successfully!", "Port 5056 Auto-Configured", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Windows Firewall rules for Turbo LAN Share (Port 5056), Mesh Agent (Port 5055), and SVLL Workstation app have been applied successfully on this machine!", "Local Port 5056 Configured", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         };
         rightActions.Children.Add(btnAutoConfigFw);

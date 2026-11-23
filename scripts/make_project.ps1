@@ -109,6 +109,13 @@ if (Test-Path $toolsSrc) {
     Write-Host "[OK] Bundled tools copied to publish directories." -ForegroundColor Green
 }
 
+$repoStoreSrc = Join-Path $projectRoot "tools\repo_store"
+if (Test-Path $repoStoreSrc) {
+    $destAdminRepoStore = Join-Path $publishAdminDir "tools\repo_store"
+    Copy-Item -Path $repoStoreSrc -Destination $destAdminRepoStore -Recurse -Force
+    Write-Host "[OK] Repo Store catalog and tools copied to Admin publish directory." -ForegroundColor Green
+}
+
 $vlcBin = Join-Path $srcDir "bin\AdminRelease\net9.0-windows7.0\win-x64\libvlc"
 if (-not (Test-Path $vlcBin)) {
     $vlcBin = Join-Path $srcDir "bin\AdminRelease\net8.0-windows7.0\win-x64\libvlc"

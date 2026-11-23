@@ -25,3 +25,7 @@ app/build/
 local.properties
 .idea/
 *.iml
+
+# Cloned Repositories Storage (preserve catalog.json)
+tools/repo_store/*
+!tools/repo_store/catalog.json
