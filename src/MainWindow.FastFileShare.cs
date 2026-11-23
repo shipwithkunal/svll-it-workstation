@@ -318,65 +318,83 @@ public partial class MainWindow
 
         var sw = Stopwatch.StartNew();
 
+        TcpClient? client = null;
         try
         {
-            using var client = new TcpClient();
-            client.NoDelay = true;
-            client.SendBufferSize = 524288; // 512 KB
+            client = new TcpClient { NoDelay = true, SendBufferSize = 524288 };
 
             var connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
-            if (await Task.WhenAny(connectTask, Task.Delay(8000)) != connectTask)
+            if (await Task.WhenAny(connectTask, Task.Delay(4000)) != connectTask)
             {
-                throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}. Ensure SVLL Workstation is running on target PC.");
-            }
-
-            using var stream = client.GetStream();
-            using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-
-            // 1. Write 4-byte Magic "SVLL"
-            writer.Write(new byte[] { 0x53, 0x56, 0x4C, 0x4C });
-            // 2. Write Version
-            writer.Write((short)1);
-            // 3. Write Filename
-            byte[] nameBytes = Encoding.UTF8.GetBytes(fileName);
-            writer.Write(nameBytes.Length);
-            writer.Write(nameBytes);
-            // 4. Write Total File Size
-            writer.Write(totalBytes);
-            await stream.FlushAsync();
-
-            // 5. High-speed stream transfer
-            byte[] buffer = new byte[262144]; // 256 KB chunk
-            long sentBytes = 0;
-            var lastUpdate = Stopwatch.StartNew();
-            long lastSentBytes = 0;
-
-            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, FileOptions.SequentialScan))
-            {
-                int read;
-                while ((read = await fs.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+                // Auto-remediation: Port 5056 not reachable yet. Try waking receiver & firewall via InbuiltMesh
+                _lblTurboSpeed.Text = "Port 5056 standby... waking target via InbuiltMesh...";
+                try
                 {
-                    await stream.WriteAsync(buffer.AsMemory(0, read));
-                    sentBytes += read;
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; schtasks /Run /TN \"SVLL-MeshAgent-Boot\"";
+                    await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(targetIp, "turbo_wake_" + DateTime.Now.Ticks, fwCmd, "powershell");
+                }
+                catch { }
 
-                    if (lastUpdate.ElapsedMilliseconds > 200)
-                    {
-                        double intervalSec = lastUpdate.Elapsed.TotalSeconds;
-                        double curSpeedMBs = ((sentBytes - lastSentBytes) / (1024.0 * 1024.0)) / intervalSec;
-                        double percent = (double)sentBytes / totalBytes * 100.0;
-                        double remainingSec = (curSpeedMBs > 0) ? (totalBytes - sentBytes) / (curSpeedMBs * 1024.0 * 1024.0) : 0;
-
-                        _pbTurboTransfer.Value = percent;
-                        _lblTurboSpeed.Text = $"⚡ {curSpeedMBs:0.0} MB/s  •  ETA: {remainingSec:0}s";
-                        _lblTurboProgressText.Text = $"{percent:0.0}%  •  {FormatBytesHelper(sentBytes)} / {FormatBytesHelper(totalBytes)}";
-
-                        lastSentBytes = sentBytes;
-                        lastUpdate.Restart();
-                    }
+                await Task.Delay(2000);
+                client.Dispose();
+                client = new TcpClient { NoDelay = true, SendBufferSize = 524288 };
+                connectTask = client.ConnectAsync(targetIp, TurboTransferPort);
+                if (await Task.WhenAny(connectTask, Task.Delay(6000)) != connectTask)
+                {
+                    throw new TimeoutException($"Connection timed out to {targetIp}:{TurboTransferPort}. Ensure SVLL Workstation v1.3 is running on target PC.");
                 }
             }
 
-            await stream.FlushAsync();
+            using (client)
+            {
+                using var stream = client.GetStream();
+                using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+
+                // 1. Write 4-byte Magic "SVLL"
+                writer.Write(new byte[] { 0x53, 0x56, 0x4C, 0x4C });
+                // 2. Write Version
+                writer.Write((short)1);
+                // 3. Write Filename
+                byte[] nameBytes = Encoding.UTF8.GetBytes(fileName);
+                writer.Write(nameBytes.Length);
+                writer.Write(nameBytes);
+                // 4. Write Total File Size
+                writer.Write(totalBytes);
+                await stream.FlushAsync();
+
+                // 5. High-speed stream transfer
+                byte[] buffer = new byte[262144]; // 256 KB chunk
+                long sentBytes = 0;
+                var lastUpdate = Stopwatch.StartNew();
+                long lastSentBytes = 0;
+
+                using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, FileOptions.SequentialScan))
+                {
+                    int read;
+                    while ((read = await fs.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+                    {
+                        await stream.WriteAsync(buffer.AsMemory(0, read));
+                        sentBytes += read;
+
+                        if (lastUpdate.ElapsedMilliseconds > 200)
+                        {
+                            double intervalSec = lastUpdate.Elapsed.TotalSeconds;
+                            double curSpeedMBs = ((sentBytes - lastSentBytes) / (1024.0 * 1024.0)) / intervalSec;
+                            double percent = (double)sentBytes / totalBytes * 100.0;
+                            double remainingSec = (curSpeedMBs > 0) ? (totalBytes - sentBytes) / (curSpeedMBs * 1024.0 * 1024.0) : 0;
+
+                            _pbTurboTransfer.Value = percent;
+                            _lblTurboSpeed.Text = $"⚡ {curSpeedMBs:0.0} MB/s  •  ETA: {remainingSec:0}s";
+                            _lblTurboProgressText.Text = $"{percent:0.0}%  •  {FormatBytesHelper(sentBytes)} / {FormatBytesHelper(totalBytes)}";
+
+                            lastSentBytes = sentBytes;
+                            lastUpdate.Restart();
+                        }
+                    }
+                }
+
+                await stream.FlushAsync();
+            }
             sw.Stop();
 
             double totalElapsed = Math.Max(0.001, sw.Elapsed.TotalSeconds);
@@ -478,7 +496,7 @@ public partial class MainWindow
             {
                 try
                 {
-                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any";
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
                     remoteConfigured = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(selectedTarget, "fw_config_" + DateTime.Now.Ticks, fwCmd, "powershell");
                 }
                 catch { }

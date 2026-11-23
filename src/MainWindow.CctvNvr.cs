@@ -322,7 +322,9 @@ public partial class MainWindow
                     "--avcodec-threads=2",         // Limit decode threads per feed to prevent CPU thread starvation
                     "--no-audio",                  // Multi-channel CCTV surveillance focus
                     "--no-sub-autodetect-file",
-                    "--no-stats"
+                    "--no-stats",
+                    "--no-video-title-show",       // Strictly hide any video title OSD overlay or window title
+                    "--embedded-video"             // Strictly demand embedded video output inside host HWND
                 );
             }
             catch (Exception ex)
@@ -381,7 +383,7 @@ public partial class MainWindow
             {
                 _cctvLiveContent = BuildCctvLiveView();
                 _cctvMainContainer.Children.Add(_cctvLiveContent);
-                InitializeDefaultSlots();
+                // Do not auto-stream default slots on load to prevent unwanted auto-playback
             }
 
             _cctvLiveContent.Visibility = Visibility.Visible;
@@ -3049,6 +3051,10 @@ public partial class MainWindow
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch
                 };
+                vlcVideoView.Loaded += (s, e) =>
+                {
+                    try { vlcVideoView.MediaPlayer = mp; } catch { }
+                };
                 _slotVideoViews[slotIndex] = vlcVideoView;
                 feedHost.Children.Add(vlcVideoView);
             }
@@ -3554,6 +3560,32 @@ public partial class MainWindow
 
                     if (token.IsCancellationRequested) return;
 
+                    // Ensure the WPF VideoView has completed its layout and loaded event before starting playback,
+                    // which guarantees LibVLC binds to the embedded view and never falls back to an external Direct3D11 popup window!
+                    await Dispatcher.InvokeAsync(async () =>
+                    {
+                        if (_slotVideoViews.TryGetValue(slotIndex, out var vv) && vv != null)
+                        {
+                            if (!vv.IsLoaded)
+                            {
+                                var tcs = new TaskCompletionSource<bool>();
+                                RoutedEventHandler onLoaded = null!;
+                                onLoaded = (s, e) =>
+                                {
+                                    vv.Loaded -= onLoaded;
+                                    tcs.TrySetResult(true);
+                                };
+                                vv.Loaded += onLoaded;
+                                if (vv.IsLoaded) tcs.TrySetResult(true);
+                                await Task.WhenAny(tcs.Task, Task.Delay(800));
+                            }
+
+                            vv.MediaPlayer = mp;
+                        }
+                    }, DispatcherPriority.Render);
+
+                    if (token.IsCancellationRequested) return;
+
                     var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
                     string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
 
@@ -3567,6 +3599,8 @@ public partial class MainWindow
                     media.AddOption(":skip-frames");
                     media.AddOption(":avcodec-hw=any");
                     media.AddOption(":avcodec-fast");
+                    media.AddOption(":no-video-title-show");
+                    media.AddOption(":embedded-video");
 
                     bool streamPlaying = false;
                     EventHandler<EventArgs>? onPlaying = null;
@@ -3759,7 +3793,10 @@ public partial class MainWindow
         };
         _cctvRefreshTimer.Start();
 
-        TriggerImmediateStreamStart();
+        if (_cctvSlots.Count > 0)
+        {
+            TriggerImmediateStreamStart();
+        }
     }
 
     private void StopCctvMonitoring()
@@ -4337,6 +4374,10 @@ public partial class MainWindow
                     MediaPlayer = _playbackMediaPlayer,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch
+                };
+                _playbackVideoView.Loaded += (s, e) =>
+                {
+                    try { _playbackVideoView.MediaPlayer = _playbackMediaPlayer; } catch { }
                 };
                 videoSurfaceHost.Children.Add(_playbackVideoView);
             }
@@ -5041,6 +5082,11 @@ public partial class MainWindow
 
             try { if (_playbackMediaPlayer.NativeReference != IntPtr.Zero) _playbackMediaPlayer.Stop(); } catch { }
 
+            if (_playbackVideoView != null)
+            {
+                try { _playbackVideoView.MediaPlayer = _playbackMediaPlayer; } catch { }
+            }
+
             _lblPlaybackStatus.Text = $"Connecting to playback stream: {descriptor}...";
             using var media = new Media(_globalLibVLC, streamUrl, FromType.FromLocation);
             media.AddOption(":rtsp-tcp");
@@ -5050,6 +5096,8 @@ public partial class MainWindow
             media.AddOption(":skip-frames");
             media.AddOption(":avcodec-hw=any");
             media.AddOption(":avcodec-fast");
+            media.AddOption(":no-video-title-show");
+            media.AddOption(":embedded-video");
 
             _playbackMediaPlayer.EncounteredError -= OnPlaybackStudioError;
             _playbackMediaPlayer.EncounteredError += OnPlaybackStudioError;
