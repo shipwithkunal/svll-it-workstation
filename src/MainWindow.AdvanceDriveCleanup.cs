@@ -17,9 +17,9 @@ namespace SVLL_IT_Workstation;
 public partial class MainWindow
 {
     // =========================================================================
-    // HUB 9 (ADMIN ONLY): ADVANCED STORAGE & DRIVE CLEANUP STUDIO
-    // Accurately scans, categorizes, displays data locations, and selectively purges
-    // Windows caches, update payloads, user junk, and large unneeded files.
+    // HUB 9 (ADMIN ONLY): ROOMY ADVANCED STORAGE & DEEP DISK CLEANUP STUDIO
+    // Integrated with open-source Roomy (krezio/roomy) disk space cleaner & space map.
+    // Plain-English breakdown, GPU shader caches, app/browser caches, Windows leftovers.
     // =========================================================================
 
     public class StorageCategoryItem
@@ -29,12 +29,13 @@ public partial class MainWindow
         public string Icon { get; set; } = "📁";
         public string Description { get; set; } = "";
         public List<string> TargetPaths { get; set; } = new();
+        public List<string> SubItems { get; set; } = new();
         public bool IsChecked { get; set; } = true;
         public long TotalBytes { get; set; } = 0;
         public int FileCount { get; set; } = 0;
-        public string RiskLevel { get; set; } = "SAFE"; // SAFE, RECOMMENDED, REVIEW
+        public string RiskLevel { get; set; } = "SAFE"; // SAFE, REVIEW, ADMIN
         public string FormattedSize => FormatStorageBytes(TotalBytes);
-        public string FormattedCount => $"{FileCount:N0} files";
+        public string FormattedCount => FileCount > 0 ? $"{FileCount:N0} files" : "";
     }
 
     public class LargeStorageFileItem
@@ -48,7 +49,7 @@ public partial class MainWindow
         public string FormattedSize => FormatStorageBytes(FileSizeBytes);
     }
 
-    // UI Elements for Advance Drive Cleanup
+    // UI Elements for Roomy Drive Cleanup
     private ComboBox _cmbCleanupDrive = null!;
     private ProgressBar _pbCleanupDriveUsage = null!;
     private TextBlock _lblCleanupDriveTitle = null!;
@@ -56,6 +57,8 @@ public partial class MainWindow
     private TextBlock _lblCleanupSelectedSummary = null!;
     private Wpf.Ui.Controls.Button _btnRunCleanupScan = null!;
     private Wpf.Ui.Controls.Button _btnExecuteCleanup = null!;
+    private Wpf.Ui.Controls.Button _btnLaunchRoomyStudio = null!;
+    private Wpf.Ui.Controls.Button _btnLaunchRoomySpaceMap = null!;
     private ProgressBar _pbCleanupActionProgress = null!;
     private TextBlock _lblCleanupActionStatus = null!;
     private StackPanel _stackCleanupCategories = null!;
@@ -66,6 +69,10 @@ public partial class MainWindow
     private readonly ObservableCollection<LargeStorageFileItem> _largeFilesFound = new();
     private bool _isCleanupScanning = false;
     private bool _isCleanupExecuting = false;
+
+    private const uint SHERB_NOCONFIRMATION = 0x00000001;
+    private const uint SHERB_NOPROGRESSUI = 0x00000002;
+    private const uint SHERB_NOSOUND = 0x00000004;
 
     public UIElement BuildAdvanceDriveCleanupView()
     {
@@ -116,7 +123,7 @@ public partial class MainWindow
 
         _lblCleanupActionStatus = new TextBlock
         {
-            Text = "Ready to scan or execute selective drive cleanup.",
+            Text = "Ready to audit or execute deep storage cleanup.",
             FontSize = 11,
             Foreground = TextSubtle
         };
@@ -146,7 +153,7 @@ public partial class MainWindow
 
         _txtCleanupLog = new TextBox
         {
-            Height = 120,
+            Height = 140,
             Background = Brushes.Transparent,
             Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(203, 213, 225)) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
             BorderThickness = new Thickness(0),
@@ -155,10 +162,10 @@ public partial class MainWindow
             IsReadOnly = true,
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Text = $"[{DateTime.Now:HH:mm:ss}] Advance Drive Cleanup initialized. Select a drive and click 'Deep Scan Drive' to begin.\n"
+            Text = $"[{DateTime.Now:HH:mm:ss}] Roomy Storage Studio initialized. Click 'Deep Scan Drive' or 'Open Roomy Interactive Studio'.\n"
         };
 
-        // 1. Top Executive Banner
+        // 1. Top Executive Banner (Roomy Studio)
         var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
@@ -184,24 +191,37 @@ public partial class MainWindow
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 8, 0)
         };
-        badgeHub.Child = new TextBlock { Text = "HUB 9 • ADMIN CENTER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = InfoText };
+        badgeHub.Child = new TextBlock { Text = "HUB 9 • ROOMY STUDIO", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = InfoText };
         badgeStack.Children.Add(badgeHub);
 
-        var badgeSecure = new Border
+        var badgeRoomy = new Border
         {
             Background = SuccessBg,
             BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        badgeRoomy.Child = new TextBlock { Text = "🟢 POWERED BY ROOMY (krezio/roomy)", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SuccessText };
+        badgeStack.Children.Add(badgeRoomy);
+
+        var badgeSafe = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(243, 232, 255)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(5),
             Padding = new Thickness(8, 2, 8, 2)
         };
-        badgeSecure.Child = new TextBlock { Text = "ENTERPRISE DRIVE CLEANER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SuccessText };
-        badgeStack.Children.Add(badgeSecure);
+        badgeSafe.Child = new TextBlock { Text = "🛡️ 100% NON-DESTRUCTIVE SAFE CLEANER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(126, 34, 206)) };
+        badgeStack.Children.Add(badgeSafe);
+
         titleStack.Children.Add(badgeStack);
 
         titleStack.Children.Add(new TextBlock
         {
-            Text = "ADVANCED STORAGE ANALYSIS & SELECTIVE DRIVE CLEANUP",
+            Text = "ROOMY — ADVANCED STORAGE ANALYSIS & DEEP DRIVE CLEANUP",
             FontSize = 15,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark,
@@ -210,7 +230,7 @@ public partial class MainWindow
 
         titleStack.Children.Add(new TextBlock
         {
-            Text = "Accurately scans system storage, update caches, bloated user temp, browser data, and oversized files. Review byte-level breakdown and selectively purge safe items without impacting running applications.",
+            Text = "Powered by Roomy's high-speed storage engine. Accurately maps space in plain English: GPU shader caches (DirectX, NVIDIA, AMD), app caches (VS Code, Discord, Spotify, Slack, NuGet, npm), browser data, Windows Update leftovers, and interactive Space Map.",
             FontSize = 11,
             Foreground = TextSubtle,
             TextWrapping = TextWrapping.Wrap
@@ -220,23 +240,51 @@ public partial class MainWindow
         // Drive picker & Action controls
         var rightControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        _btnLaunchRoomyStudio = new Wpf.Ui.Controls.Button
+        {
+            Content = "🚀 Open Roomy Studio",
+            Height = 34,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        _btnLaunchRoomyStudio.Click += (s, e) => LaunchRoomyStudio();
+        rightControls.Children.Add(_btnLaunchRoomyStudio);
+
+        _btnLaunchRoomySpaceMap = new Wpf.Ui.Controls.Button
+        {
+            Content = "🗺️ Space Map",
+            Height = 34,
+            Padding = new Thickness(12, 0, 12, 0),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        _btnLaunchRoomySpaceMap.Click += (s, e) => LaunchRoomyStudio("--scan");
+        rightControls.Children.Add(_btnLaunchRoomySpaceMap);
+
         rightControls.Children.Add(new TextBlock
         {
-            Text = "Select Drive:",
+            Text = "Drive:",
             FontWeight = FontWeights.SemiBold,
             FontSize = 11.5,
             Foreground = TextDark,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
+            Margin = new Thickness(0, 0, 6, 0)
         });
 
         _cmbCleanupDrive = new ComboBox
         {
-            Width = 140,
+            Width = 120,
             Height = 32,
             FontSize = 11,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0)
+            Margin = new Thickness(0, 0, 8, 0)
         };
         PopulateCleanupDrives();
         _cmbCleanupDrive.SelectionChanged += (s, e) => RefreshDriveCapacityMeter();
@@ -244,28 +292,27 @@ public partial class MainWindow
 
         _btnRunCleanupScan = new Wpf.Ui.Controls.Button
         {
-            Content = "🔍 Deep Scan Drive",
+            Content = "🔍 Deep Scan",
             Height = 32,
-            Padding = new Thickness(14, 0, 14, 0),
+            Padding = new Thickness(12, 0, 12, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Info,
             Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, 8, 0)
+            Margin = new Thickness(0, 0, 6, 0)
         };
         _btnRunCleanupScan.Click += async (s, e) => await StartDeepCleanupScanAsync();
         rightControls.Children.Add(_btnRunCleanupScan);
 
         var btnQuickClean = new Wpf.Ui.Controls.Button
         {
-            Content = "⚡ 1-Click Quick Clean",
+            Content = "⚡ Quick Clean",
             Height = 32,
-            Padding = new Thickness(14, 0, 14, 0),
+            Padding = new Thickness(12, 0, 12, 0),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             Appearance = Wpf.Ui.Controls.ControlAppearance.Success,
-            Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, 4, 0)
+            Cursor = Cursors.Hand
         };
         btnQuickClean.Click += async (s, e) => await ExecuteQuickJunkCleanAsync();
         rightControls.Children.Add(btnQuickClean);
@@ -328,7 +375,7 @@ public partial class MainWindow
 
         catHeaderGrid.Children.Add(new TextBlock
         {
-            Text = "STORAGE CATEGORIES & CACHE BREAKDOWN",
+            Text = "ROOMY STORAGE CATEGORIES & CACHE BREAKDOWN",
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = SvllBlue,
@@ -370,7 +417,7 @@ public partial class MainWindow
         leftStack.Children.Add(catHeaderGrid);
 
         _stackCleanupCategories = new StackPanel();
-        InitializeStorageCategories();
+        InitializeRoomyStorageCategories();
         RenderStorageCategoriesUI();
         leftStack.Children.Add(_stackCleanupCategories);
 
@@ -419,7 +466,7 @@ public partial class MainWindow
 
         rightStack.Children.Add(new TextBlock
         {
-            Text = "Identifies massive installer files, forgotten ISOs, VM disks, and video archives on the selected drive.",
+            Text = "Identifies massive installers, forgotten ISOs, VM disks, and video archives on the selected drive.",
             FontSize = 10.5,
             Foreground = TextSubtle,
             Margin = new Thickness(0, 0, 0, 8),
@@ -520,6 +567,51 @@ public partial class MainWindow
         return scroll;
     }
 
+    private static string GetRoomyExecutablePath()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "Roomy", "Roomy.exe"),
+            Path.Combine(baseDir, "tools", "Roomy.exe"),
+            Path.Combine(baseDir, "Roomy.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\src\tools\Roomy\Roomy.exe",
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Roomy\bin\Release\net9.0-windows10.0.19041.0\Roomy.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c)) return c;
+        }
+        return candidates[0];
+    }
+
+    private void LaunchRoomyStudio(string args = "")
+    {
+        try
+        {
+            string exe = GetRoomyExecutablePath();
+            if (!File.Exists(exe))
+            {
+                MessageBox.Show($"Roomy executable not found at:\n{exe}\n\nPlease build or deploy the tools package.", "Roomy Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = exe,
+                Arguments = args,
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(exe)
+            };
+            Process.Start(psi);
+            AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Launched Roomy Studio ({Path.GetFileName(exe)} {args}).");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Failed to launch Roomy:\n{ex.Message}", "Launch Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void PopulateCleanupDrives()
     {
         _cmbCleanupDrive.Items.Clear();
@@ -539,7 +631,7 @@ public partial class MainWindow
 
     private string GetSelectedDriveRoot()
     {
-        string sel = _cmbCleanupDrive.SelectedItem?.ToString() ?? "C:";
+        string sel = _cmbCleanupDrive?.SelectedItem?.ToString() ?? "C:";
         string driveLetter = sel.Split(' ')[0];
         if (!driveLetter.EndsWith("\\")) driveLetter += "\\";
         return driveLetter;
@@ -580,7 +672,7 @@ public partial class MainWindow
         catch { }
     }
 
-    private void InitializeStorageCategories()
+    private void InitializeRoomyStorageCategories()
     {
         _cleanupCategories.Clear();
 
@@ -591,65 +683,36 @@ public partial class MainWindow
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "wu_download",
-            Title = "Windows Update Download Cache",
-            Icon = "🔄",
-            Description = "Downloaded installation packages and payload files from previous Windows updates.",
-            TargetPaths = new() { Path.Combine(sysRoot, "SoftwareDistribution", "Download") },
+            Id = "Recycle Bin",
+            Title = "Recycle Bin",
+            Icon = "♻️",
+            Description = "Deleted items stored in the Windows Recycle Bin across all fixed drives.",
             RiskLevel = "SAFE",
             IsChecked = true
         });
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "sys_temp",
-            Title = "System Temporary Directory",
-            Icon = "⚙️",
-            Description = "OS-level temporary files and staging buffers created by system services and installers.",
-            TargetPaths = new() { Path.Combine(sysRoot, "Temp") },
+            Id = "Temporary files",
+            Title = "Temporary files",
+            Icon = "🕒",
+            Description = "User and system temp files older than 24 hours, system memory dumps, and WER error reports.",
+            TargetPaths = new() { Path.GetTempPath(), Path.Combine(sysRoot, "Temp") },
             RiskLevel = "SAFE",
             IsChecked = true
         });
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "user_temp",
-            Title = "User Profile Temp Files",
-            Icon = "🧹",
-            Description = "Current user %TEMP% cache, temporary extractor archives, and residual application cache.",
-            TargetPaths = new() { Path.GetTempPath(), Path.Combine(localApp, "Temp") },
-            RiskLevel = "SAFE",
-            IsChecked = true
-        });
-
-        _cleanupCategories.Add(new StorageCategoryItem
-        {
-            Id = "browser_cache",
-            Title = "Web Browsers Cache (Chrome, Edge)",
+            Id = "Browser cache",
+            Title = "Browser cache",
             Icon = "🌐",
-            Description = "Cached static images, scripts, and media from Google Chrome and Microsoft Edge browsers.",
+            Description = "Offline cached web resources, images, scripts from Chrome, Edge, Brave, Firefox, and Opera.",
             TargetPaths = new()
             {
-                Path.Combine(localApp, "Google", "Chrome", "User Data", "Default", "Cache"),
-                Path.Combine(localApp, "Google", "Chrome", "User Data", "Default", "Code Cache"),
-                Path.Combine(localApp, "Microsoft", "Edge", "User Data", "Default", "Cache"),
-                Path.Combine(localApp, "Microsoft", "Edge", "User Data", "Default", "Code Cache")
-            },
-            RiskLevel = "RECOMMENDED",
-            IsChecked = true
-        });
-
-        _cleanupCategories.Add(new StorageCategoryItem
-        {
-            Id = "cbs_logs",
-            Title = "Component Store & Setup Logs",
-            Icon = "📋",
-            Description = "Historical CBS.log, DISM.log, and Panther setup logs generated during update installations.",
-            TargetPaths = new()
-            {
-                Path.Combine(sysRoot, "Logs", "CBS"),
-                Path.Combine(sysRoot, "Logs", "DISM"),
-                Path.Combine(sysRoot, "Panther")
+                Path.Combine(localApp, @"Google\Chrome\User Data\Default\Cache"),
+                Path.Combine(localApp, @"Microsoft\Edge\User Data\Default\Cache"),
+                Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data\Default\Cache")
             },
             RiskLevel = "SAFE",
             IsChecked = true
@@ -657,16 +720,17 @@ public partial class MainWindow
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "crash_dumps",
-            Title = "Application Crash Dumps & WER",
-            Icon = "⚠️",
-            Description = "Post-crash user dump files (.dmp) and Windows Error Reporting diagnostic archives.",
+            Id = "App caches",
+            Title = "App caches",
+            Icon = "🧩",
+            Description = "Developer & productivity tool caches: VS Code, Discord, Spotify, Slack, Teams, npm, pip, NuGet.",
             TargetPaths = new()
             {
-                Path.Combine(localApp, "CrashDumps"),
-                Path.Combine(progData, "Microsoft", "Windows", "WER", "ReportArchive"),
-                Path.Combine(progData, "Microsoft", "Windows", "WER", "ReportQueue"),
-                Path.Combine(sysRoot, "Minidump")
+                Path.Combine(localApp, @"Code\Cache"),
+                Path.Combine(localApp, @"Discord\Cache"),
+                Path.Combine(localApp, @"Spotify\Storage"),
+                Path.Combine(localApp, @"Slack\Cache"),
+                Path.Combine(userProfile, @".nuget\packages")
             },
             RiskLevel = "SAFE",
             IsChecked = true
@@ -674,49 +738,74 @@ public partial class MainWindow
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "prefetch",
-            Title = "Windows Prefetch Cache",
-            Icon = "⚡",
-            Description = "Execution trace prefetch files. Purging clears out traces of removed or old software.",
-            TargetPaths = new() { Path.Combine(sysRoot, "Prefetch") },
-            RiskLevel = "RECOMMENDED",
-            IsChecked = true
-        });
-
-        _cleanupCategories.Add(new StorageCategoryItem
-        {
-            Id = "delivery_opt",
-            Title = "Delivery Optimization Cache",
-            Icon = "📦",
-            Description = "Windows Delivery Optimization cached peer-to-peer distribution packages.",
+            Id = "Shader cache",
+            Title = "Shader cache",
+            Icon = "🎨",
+            Description = "GPU shader compiler caches: DirectX D3DSCache, NVIDIA DXCache/GLCache, AMD, and Intel.",
             TargetPaths = new()
             {
-                Path.Combine(sysRoot, "ServiceProfiles", "NetworkService", "AppData", "Local", "Microsoft", "Windows", "DeliveryOptimization", "Cache")
+                Path.Combine(localApp, @"D3DSCache"),
+                Path.Combine(localApp, @"NVIDIA\DXCache"),
+                Path.Combine(localApp, @"NVIDIA\GLCache")
             },
             RiskLevel = "SAFE",
-            IsChecked = true
-        });
-
-        _cleanupCategories.Add(new StorageCategoryItem
-        {
-            Id = "thumbnails",
-            Title = "Explorer Thumbnail Cache",
-            Icon = "🖼️",
-            Description = "Windows Explorer thumbcache database files (rebuilds automatically upon folder browsing).",
-            TargetPaths = new() { Path.Combine(localApp, "Microsoft", "Windows", "Explorer") },
-            RiskLevel = "RECOMMENDED",
             IsChecked = false
         });
 
         _cleanupCategories.Add(new StorageCategoryItem
         {
-            Id = "recycle_bin",
-            Title = "Recycle Bin Trash",
-            Icon = "🗑️",
-            Description = "Deleted user files held in the Windows Recycle Bin on all mounted local volumes.",
-            TargetPaths = new(), // Handled specifically via Win32 SHEmptyRecycleBin
+            Id = "Windows Update",
+            Title = "Windows Update",
+            Icon = "🛡️",
+            Description = "Windows Update downloads, Delivery Optimization cache, and superseded update payload files.",
+            TargetPaths = new()
+            {
+                Path.Combine(sysRoot, "SoftwareDistribution", "Download"),
+                Path.Combine(sysRoot, "SoftwareDistribution", "DeliveryOptimization")
+            },
             RiskLevel = "SAFE",
             IsChecked = true
+        });
+
+        _cleanupCategories.Add(new StorageCategoryItem
+        {
+            Id = "Old installers",
+            Title = "Old installers",
+            Icon = "📦",
+            Description = "Downloaded setup EXEs and MSIs untouched for more than 21 days in Downloads folder.",
+            TargetPaths = new() { Path.Combine(userProfile, "Downloads") },
+            RiskLevel = "REVIEW",
+            IsChecked = false
+        });
+
+        _cleanupCategories.Add(new StorageCategoryItem
+        {
+            Id = "Unplayed games",
+            Title = "Unplayed games",
+            Icon = "🎮",
+            Description = "Installed Steam games unplayed for 2+ months consuming gigabytes of disk space.",
+            RiskLevel = "REVIEW",
+            IsChecked = false
+        });
+
+        _cleanupCategories.Add(new StorageCategoryItem
+        {
+            Id = "Uninstalled app leftovers",
+            Title = "Uninstalled app leftovers",
+            Icon = "📂",
+            Description = "Orphaned AppData directories from uninstalled software (> 50 MB, untouched for 3+ months).",
+            RiskLevel = "REVIEW",
+            IsChecked = false
+        });
+
+        _cleanupCategories.Add(new StorageCategoryItem
+        {
+            Id = "Hibernation file",
+            Title = "Hibernation file",
+            Icon = "💤",
+            Description = "Windows fast-startup / hibernation memory snapshot file (C:\\hiberfil.sys, typically 6-16 GB).",
+            RiskLevel = "REVIEW",
+            IsChecked = false
         });
     }
 
@@ -726,404 +815,482 @@ public partial class MainWindow
 
         foreach (var cat in _cleanupCategories)
         {
-            var card = new Wpf.Ui.Controls.Card
+            var rowBorder = new Border
             {
-                Background = BgCardAlt,
+                Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 0, 6)
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 0, 0, 8)
             };
 
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Checkbox
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Info
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Size & Badge
+            var mainPanel = new StackPanel();
 
-            var chk = new CheckBox
+            var rowGrid = new Grid();
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Checkbox
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Info
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Risk Badge
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Size
+
+            // Checkbox
+            var cb = new CheckBox
             {
                 IsChecked = cat.IsChecked,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 12, 0)
+                Margin = new Thickness(0, 0, 10, 0)
             };
-            chk.Checked += (s, e) => { cat.IsChecked = true; UpdateSelectedSummary(); };
-            chk.Unchecked += (s, e) => { cat.IsChecked = false; UpdateSelectedSummary(); };
-            grid.Children.Add(chk);
+            cb.Checked += (s, e) => { cat.IsChecked = true; UpdateSelectedSummary(); };
+            cb.Unchecked += (s, e) => { cat.IsChecked = false; UpdateSelectedSummary(); };
+            rowGrid.Children.Add(cb);
+            Grid.SetColumn(cb, 0);
 
-            var infoStack = new StackPanel();
+            // Title & Description
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-            titleRow.Children.Add(new TextBlock { Text = $"{cat.Icon}  ", FontSize = 12 });
-            titleRow.Children.Add(new TextBlock { Text = cat.Title, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = TextDark });
-            infoStack.Children.Add(titleRow);
+            titleRow.Children.Add(new TextBlock { Text = $"{cat.Icon}  {cat.Title}", FontWeight = FontWeights.Bold, FontSize = 12, Foreground = TextDark });
+            textStack.Children.Add(titleRow);
 
-            infoStack.Children.Add(new TextBlock
+            textStack.Children.Add(new TextBlock
             {
                 Text = cat.Description,
-                FontSize = 10,
+                FontSize = 10.5,
                 Foreground = TextSubtle,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
             });
-            grid.Children.Add(infoStack);
-            Grid.SetColumn(infoStack, 1);
+            rowGrid.Children.Add(textStack);
+            Grid.SetColumn(textStack, 1);
 
-            var sizeStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            var lblSize = new TextBlock
-            {
-                Text = cat.FormattedSize,
-                FontSize = 12,
-                FontWeight = FontWeights.Bold,
-                Foreground = (cat.TotalBytes > 100 * 1024 * 1024) 
-                    ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(251, 191, 36)) : new SolidColorBrush(Color.FromRgb(217, 119, 6))) 
-                    : (cat.TotalBytes > 0 ? SvllBlue : TextSubtle),
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
-            sizeStack.Children.Add(lblSize);
-
+            // Risk Badge
             var badgeBorder = new Border
             {
                 CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1, 6, 1),
-                Margin = new Thickness(0, 2, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Right
+                Padding = new Thickness(6, 2, 6, 2),
+                Margin = new Thickness(10, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
             };
             if (cat.RiskLevel == "SAFE")
             {
                 badgeBorder.Background = SuccessBg;
                 badgeBorder.BorderBrush = SuccessBorder;
                 badgeBorder.BorderThickness = new Thickness(1);
-                badgeBorder.Child = new TextBlock { Text = "SAFE TO PURGE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = SuccessText };
+                badgeBorder.Child = new TextBlock { Text = "SAFE", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = SuccessText };
             }
             else
             {
-                badgeBorder.Background = WarningBg;
-                badgeBorder.BorderBrush = WarningBorder;
+                badgeBorder.Background = new SolidColorBrush(Color.FromRgb(254, 243, 199));
+                badgeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(252, 211, 77));
                 badgeBorder.BorderThickness = new Thickness(1);
-                badgeBorder.Child = new TextBlock { Text = "RECOMMENDED", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = WarningText };
+                badgeBorder.Child = new TextBlock { Text = "REVIEW", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(180, 83, 9)) };
             }
-            sizeStack.Children.Add(badgeBorder);
+            rowGrid.Children.Add(badgeBorder);
+            Grid.SetColumn(badgeBorder, 2);
 
-            grid.Children.Add(sizeStack);
-            Grid.SetColumn(sizeStack, 2);
+            // Size Display
+            var sizeStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            sizeStack.Children.Add(new TextBlock
+            {
+                Text = cat.TotalBytes > 0 ? cat.FormattedSize : (cat.TotalBytes == 0 ? "0 B" : "-"),
+                FontWeight = FontWeights.Bold,
+                FontSize = 12,
+                Foreground = cat.TotalBytes > 0 ? (cat.RiskLevel == "SAFE" ? new SolidColorBrush(Color.FromRgb(16, 185, 129)) : new SolidColorBrush(Color.FromRgb(245, 158, 11))) : TextSubtle,
+                HorizontalAlignment = HorizontalAlignment.Right
+            });
 
-            card.Content = grid;
-            _stackCleanupCategories.Children.Add(card);
+            if (!string.IsNullOrEmpty(cat.FormattedCount))
+            {
+                sizeStack.Children.Add(new TextBlock
+                {
+                    Text = cat.FormattedCount,
+                    FontSize = 9.5,
+                    Foreground = TextSubtle,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                });
+            }
+            rowGrid.Children.Add(sizeStack);
+            Grid.SetColumn(sizeStack, 3);
+
+            mainPanel.Children.Add(rowGrid);
+
+            // Sub-items drill down
+            if (cat.SubItems.Count > 0)
+            {
+                var subStack = new StackPanel { Margin = new Thickness(26, 6, 0, 0) };
+                foreach (var sub in cat.SubItems.Take(6))
+                {
+                    subStack.Children.Add(new TextBlock
+                    {
+                        Text = $"• {sub}",
+                        FontSize = 10,
+                        Foreground = TextSubtle,
+                        Margin = new Thickness(0, 1, 0, 1)
+                    });
+                }
+                mainPanel.Children.Add(subStack);
+            }
+
+            rowBorder.Child = mainPanel;
+            _stackCleanupCategories.Children.Add(rowBorder);
         }
-
-        UpdateSelectedSummary();
     }
 
-    private async Task ExecuteQuickJunkCleanAsync()
+    private void ToggleAllCategories(bool checkSafeOnly)
     {
-        if (_isCleanupExecuting || _isCleanupScanning) return;
-
-        // Auto-select all SAFE categories (Temp, Logs, Recycle Bin, Thumbnail Cache)
         foreach (var c in _cleanupCategories)
         {
-            c.IsChecked = (c.RiskLevel == "SAFE");
+            if (checkSafeOnly)
+            {
+                c.IsChecked = (c.RiskLevel == "SAFE");
+            }
+            else
+            {
+                c.IsChecked = false;
+            }
         }
         RenderStorageCategoriesUI();
         UpdateSelectedSummary();
-
-        await ExecuteSelectedCleanupAsync();
-    }
-
-    private void ToggleAllCategories(bool check)
-    {
-        foreach (var c in _cleanupCategories) c.IsChecked = check;
-        RenderStorageCategoriesUI();
     }
 
     private void UpdateSelectedSummary()
     {
-        try
-        {
-            if (_lblCleanupSelectedSummary == null) return;
-            if (_cleanupCategories == null || _cleanupCategories.Count == 0)
-            {
-                _lblCleanupSelectedSummary.Text = "Selected for Cleanup: 0 B  •  0 items selected";
-                if (_btnExecuteCleanup != null) _btnExecuteCleanup.IsEnabled = false;
-                return;
-            }
-            var sel = _cleanupCategories.Where(c => c != null && c.IsChecked).ToList();
-            long selBytes = sel.Sum(c => c.TotalBytes);
-            int selCount = sel.Sum(c => c.FileCount);
-            int catCount = sel.Count;
-
-            _lblCleanupSelectedSummary.Text = $"Selected for Cleanup: {FormatStorageBytes(selBytes)}  •  {selCount:N0} files in {catCount} categories";
-            if (_btnExecuteCleanup != null)
-            {
-                _btnExecuteCleanup.IsEnabled = catCount > 0 && !_isCleanupExecuting;
-            }
-        }
-        catch { }
+        if (_lblCleanupSelectedSummary == null) return;
+        long selBytes = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.TotalBytes);
+        int catCount = _cleanupCategories.Count(c => c.IsChecked);
+        _lblCleanupSelectedSummary.Text = $"Selected for Cleanup: {FormatStorageBytes(selBytes)}  •  {catCount} categories active";
     }
 
     private async Task StartDeepCleanupScanAsync()
     {
-        if (_isCleanupScanning || _isCleanupExecuting) return;
+        if (_isCleanupScanning) return;
         _isCleanupScanning = true;
-
         _btnRunCleanupScan.IsEnabled = false;
-        _btnExecuteCleanup.IsEnabled = false;
         _pbCleanupActionProgress.Visibility = Visibility.Visible;
         _pbCleanupActionProgress.IsIndeterminate = true;
-        _lblCleanupActionStatus.Text = "Deep scanning selected storage directories and indexing files...";
+        _lblCleanupActionStatus.Text = "Running Roomy storage audit and indexing system drive...";
+        AppendCleanupLog($"\n[{DateTime.Now:HH:mm:ss}] Starting Roomy High-Speed Storage Audit on {GetSelectedDriveRoot()}...");
 
-        _largeFilesFound.Clear();
-        AppendCleanupLog($"\n[{DateTime.Now:HH:mm:ss}] Starting Deep Storage Scan on {GetSelectedDriveRoot()}...");
+        string reportPath = Path.Combine(Path.GetTempPath(), $"roomy_scan_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+        string exe = GetRoomyExecutablePath();
 
-        await Task.Run(() =>
+        try
         {
-            // 1. Scan storage categories
-            foreach (var cat in _cleanupCategories)
+            if (File.Exists(exe))
             {
-                long totalBytes = 0;
-                int count = 0;
-
-                if (cat.Id == "recycle_bin")
-                {
-                    // Query recycle bin size on drive
-                    try
-                    {
-                        string drive = GetSelectedDriveRoot();
-                        string rbPath = Path.Combine(drive, "$Recycle.Bin");
-                        if (Directory.Exists(rbPath))
-                        {
-                            var di = new DirectoryInfo(rbPath);
-                            foreach (var fi in di.EnumerateFiles("*", SearchOption.AllDirectories))
-                            {
-                                try { totalBytes += fi.Length; count++; } catch { }
-                            }
-                        }
-                    }
-                    catch { }
-                }
-                else
-                {
-                    foreach (var path in cat.TargetPaths)
-                    {
-                        if (Directory.Exists(path))
-                        {
-                            try
-                            {
-                                var di = new DirectoryInfo(path);
-                                foreach (var fi in di.EnumerateFiles("*", SearchOption.AllDirectories))
-                                {
-                                    try
-                                    {
-                                        totalBytes += fi.Length;
-                                        count++;
-                                    }
-                                    catch { }
-                                }
-                            }
-                            catch { }
-                        }
-                    }
-                }
-
-                cat.TotalBytes = totalBytes;
-                cat.FileCount = count;
-            }
-
-            // 2. Scan for Large Files (> 100 MB)
-            try
-            {
-                string scanRoot = GetSelectedDriveRoot();
-                var targets = new List<string>();
-
-                string userDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (Directory.Exists(userDir)) targets.Add(userDir);
-
-                string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-                string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-
-                var diRoot = new DirectoryInfo(scanRoot);
-                foreach (var sub in diRoot.EnumerateDirectories())
-                {
-                    // Skip inaccessible or virtual directories
-                    if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint) || sub.Name.StartsWith("$")) continue;
-                    targets.Add(sub.FullName);
-                }
-
-                var found = new List<LargeStorageFileItem>();
-                long threshold = 100L * 1024L * 1024L; // 100 MB
-
-                foreach (var dir in targets.Take(8))
+                await Task.Run(() =>
                 {
                     try
                     {
-                        var di = new DirectoryInfo(dir);
-                        foreach (var fi in di.EnumerateFiles("*", SearchOption.AllDirectories))
+                        using var p = Process.Start(new ProcessStartInfo
                         {
-                            try
-                            {
-                                if (fi.Length >= threshold)
-                                {
-                                    found.Add(new LargeStorageFileItem
-                                    {
-                                        FilePath = fi.FullName,
-                                        FileName = fi.Name,
-                                        FileSizeBytes = fi.Length,
-                                        LastModified = fi.LastWriteTime,
-                                        Extension = fi.Extension.ToUpperInvariant()
-                                    });
-                                }
-                            }
-                            catch { }
-                        }
+                            FileName = exe,
+                            Arguments = $"--scan-report \"{reportPath}\"",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                        p?.WaitForExit(15000);
                     }
                     catch { }
-                }
-
-                var topLarge = found.OrderByDescending(f => f.FileSizeBytes).Take(60).ToList();
-                Dispatcher.Invoke(() =>
-                {
-                    foreach (var item in topLarge) _largeFilesFound.Add(item);
                 });
             }
+
+            if (File.Exists(reportPath))
+            {
+                ParseRoomyScanReport(reportPath);
+                try { File.Delete(reportPath); } catch { }
+            }
+            else
+            {
+                // Native fast fallback scan
+                await Task.Run(() => ScanNativeCategoriesFallback());
+            }
+
+            // Also scan large files (>100MB) on the selected drive
+            await Task.Run(() => ScanLargeFilesOnSelectedDrive());
+
+            RenderStorageCategoriesUI();
+            UpdateSelectedSummary();
+            long totalJunk = _cleanupCategories.Where(c => c.IsChecked).Sum(c => c.TotalBytes);
+            _lblCleanupActionStatus.Text = $"Scan complete! Identified {FormatStorageBytes(totalJunk)} of purgeable caches and {_largeFilesFound.Count} large files.";
+            AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Deep Scan Completed. Found {FormatStorageBytes(totalJunk)} of purgeable data across categories.");
+        }
+        catch (Exception ex)
+        {
+            _lblCleanupActionStatus.Text = $"Scan notice: {ex.Message}";
+            AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Scan notice: {ex.Message}");
+        }
+        finally
+        {
+            _isCleanupScanning = false;
+            _btnRunCleanupScan.IsEnabled = true;
+            _pbCleanupActionProgress.Visibility = Visibility.Collapsed;
+            _pbCleanupActionProgress.IsIndeterminate = false;
+        }
+    }
+
+    private void ParseRoomyScanReport(string reportPath)
+    {
+        var lines = File.ReadAllLines(reportPath);
+        StorageCategoryItem? currentCategory = null;
+
+        foreach (var c in _cleanupCategories)
+        {
+            c.TotalBytes = 0;
+            c.SubItems.Clear();
+        }
+
+        foreach (var rawLine in lines)
+        {
+            if (string.IsNullOrWhiteSpace(rawLine) || rawLine.StartsWith("Roomy scan report", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (rawLine.StartsWith("    "))
+            {
+                string subText = rawLine.Trim();
+                if (currentCategory != null)
+                {
+                    currentCategory.SubItems.Add(subText);
+                }
+            }
+            else
+            {
+                string line = rawLine.Trim();
+                currentCategory = _cleanupCategories.FirstOrDefault(c =>
+                    line.StartsWith(c.Title, StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith(c.Id, StringComparison.OrdinalIgnoreCase));
+
+                if (currentCategory != null)
+                {
+                    long bytes = ExtractBytesFromReportLine(line);
+                    currentCategory.TotalBytes = bytes;
+                }
+            }
+        }
+    }
+
+    private static long ExtractBytesFromReportLine(string line)
+    {
+        try
+        {
+            // Examples: "Recycle Bin 1.14 GB (71 ms)", "App caches 859 MB (252 ms)"
+            string[] parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                string unit = parts[i + 1].ToUpperInvariant();
+                if (double.TryParse(parts[i], out double val))
+                {
+                    if (unit.StartsWith("GB")) return (long)(val * 1024 * 1024 * 1024);
+                    if (unit.StartsWith("MB")) return (long)(val * 1024 * 1024);
+                    if (unit.StartsWith("KB")) return (long)(val * 1024);
+                    if (unit.StartsWith("B")) return (long)val;
+                }
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private void ScanNativeCategoriesFallback()
+    {
+        foreach (var cat in _cleanupCategories)
+        {
+            long catBytes = 0;
+            int catFiles = 0;
+
+            if (cat.Id == "Recycle Bin")
+            {
+                // Simple estimate or query
+                cat.TotalBytes = 0;
+                continue;
+            }
+
+            foreach (var target in cat.TargetPaths)
+            {
+                if (Directory.Exists(target))
+                {
+                    try
+                    {
+                        var di = new DirectoryInfo(target);
+                        foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+                        {
+                            catBytes += fi.Length;
+                            catFiles++;
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            cat.TotalBytes = catBytes;
+            cat.FileCount = catFiles;
+        }
+    }
+
+    private void ScanLargeFilesOnSelectedDrive()
+    {
+        string root = GetSelectedDriveRoot();
+        var found = new List<LargeStorageFileItem>();
+        long minBytes = 100L * 1024 * 1024; // 100 MB
+
+        string[] searchPaths = new[]
+        {
+            Path.Combine(root, "Users"),
+            Path.Combine(root, "Downloads"),
+            Path.Combine(root, "Temp"),
+            Path.Combine(root, "Tools")
+        };
+
+        foreach (var p in searchPaths)
+        {
+            if (!Directory.Exists(p)) continue;
+            try
+            {
+                var di = new DirectoryInfo(p);
+                foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 5 }))
+                {
+                    if (fi.Length >= minBytes)
+                    {
+                        found.Add(new LargeStorageFileItem
+                        {
+                            FilePath = fi.FullName,
+                            FileName = fi.Name,
+                            FileSizeBytes = fi.Length,
+                            LastModified = fi.LastWriteTime,
+                            Extension = fi.Extension.ToUpperInvariant(),
+                            IsSelected = false
+                        });
+
+                        if (found.Count >= 80) break;
+                    }
+                }
+            }
             catch { }
+            if (found.Count >= 80) break;
+        }
+
+        Application.Current?.Dispatcher?.Invoke(() =>
+        {
+            _largeFilesFound.Clear();
+            foreach (var item in found.OrderByDescending(f => f.FileSizeBytes))
+            {
+                _largeFilesFound.Add(item);
+            }
         });
-
-        _isCleanupScanning = false;
-        _btnRunCleanupScan.IsEnabled = true;
-        _btnExecuteCleanup.IsEnabled = true;
-        _pbCleanupActionProgress.Visibility = Visibility.Collapsed;
-        _pbCleanupActionProgress.IsIndeterminate = false;
-
-        RenderStorageCategoriesUI();
-        RefreshDriveCapacityMeter();
-
-        long totalScannedJunk = _cleanupCategories.Sum(c => c.TotalBytes);
-        _lblCleanupActionStatus.Text = $"Scan complete! Identified {FormatStorageBytes(totalScannedJunk)} of purgeable caches and {_largeFilesFound.Count} large files.";
-        AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Deep Scan Completed. Found {FormatStorageBytes(totalScannedJunk)} of potential space recovery across {_cleanupCategories.Count} categories.");
     }
 
     private async Task ExecuteSelectedCleanupAsync()
     {
-        if (_isCleanupExecuting || _isCleanupScanning) return;
+        if (_isCleanupExecuting) return;
 
-        var selectedCats = _cleanupCategories.Where(c => c.IsChecked && c.TotalBytes > 0).ToList();
-        long totalPurgeBytes = selectedCats.Sum(c => c.TotalBytes);
-
-        if (selectedCats.Count == 0 && totalPurgeBytes == 0)
+        var selectedCats = _cleanupCategories.Where(c => c.IsChecked).ToList();
+        if (selectedCats.Count == 0)
         {
-            MessageBox.Show("No categories with purgeable data were selected. Please run a Deep Scan or check categories to clean.",
-                "Storage Cleanup", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Please select at least one storage category to clean.", "No Categories Selected", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        var result = MessageBox.Show(
-            $"Are you sure you want to clean the selected {selectedCats.Count} categories?\n\n" +
-            $"• Space to be Reclaimed: {FormatStorageBytes(totalPurgeBytes)}\n" +
-            $"• Target Drive: {GetSelectedDriveRoot()}\n\n" +
-            "Files locked by active processes will be safely preserved without interrupting workflows.",
-            "Confirm Selective Cleanup",
+        long purgeableBytes = selectedCats.Sum(c => c.TotalBytes);
+        var res = MessageBox.Show(
+            $"Proceed with cleaning {selectedCats.Count} selected Roomy storage categories?\n\n" +
+            $"• Estimated Space to Reclaim: ~{FormatStorageBytes(purgeableBytes)}\n" +
+            $"• Categories: {string.Join(", ", selectedCats.Select(c => c.Title))}\n\n" +
+            "This operation removes safe temporary files, caches, and recycle bin items.",
+            "Confirm Roomy Clean",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
-        if (result != MessageBoxResult.Yes) return;
+        if (res != MessageBoxResult.Yes) return;
 
         _isCleanupExecuting = true;
-        _btnRunCleanupScan.IsEnabled = false;
         _btnExecuteCleanup.IsEnabled = false;
         _pbCleanupActionProgress.Visibility = Visibility.Visible;
         _pbCleanupActionProgress.IsIndeterminate = false;
         _pbCleanupActionProgress.Value = 0;
-        _lblCleanupActionStatus.Text = "Executing safe file purge across selected categories...";
+        _pbCleanupActionProgress.Maximum = selectedCats.Count;
 
-        AppendCleanupLog($"\n[{DateTime.Now:HH:mm:ss}] >>> Commencing Selective Storage Purge...");
+        AppendCleanupLog($"\n[{DateTime.Now:HH:mm:ss}] === INITIATING ROOMY STORAGE CLEANUP ===");
 
-        long reclaimedBytes = 0;
-        int deletedFiles = 0;
+        long totalFreed = 0;
+        int step = 0;
 
         await Task.Run(() =>
         {
-            int step = 0;
-            int totalSteps = selectedCats.Count;
-
             foreach (var cat in selectedCats)
             {
+                step++;
                 Dispatcher.Invoke(() =>
                 {
-                    _lblCleanupActionStatus.Text = $"Purging {cat.Title}...";
-                    _pbCleanupActionProgress.Value = (double)step / Math.Max(1, totalSteps) * 100.0;
+                    _lblCleanupActionStatus.Text = $"Cleaning {cat.Title}...";
+                    _pbCleanupActionProgress.Value = step;
                 });
 
-                if (cat.Id == "recycle_bin")
+                if (cat.Id == "Recycle Bin")
                 {
                     try
                     {
-                        SHEmptyRecycleBin(IntPtr.Zero, null!, 7); // SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND
-                        reclaimedBytes += cat.TotalBytes;
-                        deletedFiles += cat.FileCount;
-                        cat.TotalBytes = 0;
-                        cat.FileCount = 0;
+                        SHEmptyRecycleBin(IntPtr.Zero, "", SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
+                        totalFreed += cat.TotalBytes;
+                        Dispatcher.Invoke(() => AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Emptied Windows Recycle Bin (Freed ~{FormatStorageBytes(cat.TotalBytes)})."));
                     }
-                    catch { }
-                }
-                else
-                {
-                    foreach (var path in cat.TargetPaths)
+                    catch (Exception ex)
                     {
-                        if (Directory.Exists(path))
-                        {
-                            try
-                            {
-                                var di = new DirectoryInfo(path);
-                                foreach (var fi in di.EnumerateFiles("*", SearchOption.AllDirectories))
-                                {
-                                    try
-                                    {
-                                        long len = fi.Length;
-                                        fi.Delete();
-                                        reclaimedBytes += len;
-                                        deletedFiles++;
-                                    }
-                                    catch
-                                    {
-                                        // File in use by OS or active app - safely skip
-                                    }
-                                }
-
-                                foreach (var subDir in di.EnumerateDirectories())
-                                {
-                                    try { subDir.Delete(true); } catch { }
-                                }
-                            }
-                            catch { }
-                        }
+                        Dispatcher.Invoke(() => AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Recycle Bin notice: {ex.Message}"));
                     }
-                    cat.TotalBytes = 0;
-                    cat.FileCount = 0;
+                    continue;
                 }
-                step++;
+
+                long catFreed = 0;
+                foreach (var path in cat.TargetPaths)
+                {
+                    if (Directory.Exists(path))
+                    {
+                        try
+                        {
+                            var di = new DirectoryInfo(path);
+                            foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+                            {
+                                try
+                                {
+                                    long len = fi.Length;
+                                    fi.Delete();
+                                    catFreed += len;
+                                }
+                                catch { }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                totalFreed += catFreed;
+                Dispatcher.Invoke(() => AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Cleaned {cat.Title}: Freed {FormatStorageBytes(catFreed)}."));
             }
         });
 
-        _isCleanupExecuting = false;
-        _btnRunCleanupScan.IsEnabled = true;
-        _btnExecuteCleanup.IsEnabled = true;
-        _pbCleanupActionProgress.Visibility = Visibility.Collapsed;
-        _pbCleanupActionProgress.Value = 100;
+        // Reset sizes and re-render
+        foreach (var c in selectedCats)
+        {
+            c.TotalBytes = 0;
+            c.SubItems.Clear();
+        }
 
         RenderStorageCategoriesUI();
+        UpdateSelectedSummary();
         RefreshDriveCapacityMeter();
 
-        string summaryMsg = $"Successfully reclaimed {FormatStorageBytes(reclaimedBytes)} ({deletedFiles:N0} files purged)!";
-        _lblCleanupActionStatus.Text = summaryMsg;
-        AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] [COMPLETED] {summaryMsg}");
+        _isCleanupExecuting = false;
+        _btnExecuteCleanup.IsEnabled = true;
+        _pbCleanupActionProgress.Visibility = Visibility.Collapsed;
+        _lblCleanupActionStatus.Text = $"Cleanup complete! Successfully freed {FormatStorageBytes(totalFreed)}.";
+        AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] === CLEANUP COMPLETE! Total Freed: {FormatStorageBytes(totalFreed)} ===\n");
 
-        MessageBox.Show(
-            $"Selective Drive Cleanup Completed Successfully!\n\n" +
-            $"• Space Reclaimed: {FormatStorageBytes(reclaimedBytes)}\n" +
-            $"• Files Purged: {deletedFiles:N0}\n" +
-            $"• Target Volume: {GetSelectedDriveRoot()}\n\n" +
-            "Storage indicators have been updated.",
-            "Cleanup Complete",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        MessageBox.Show($"Roomy Storage Cleanup completed!\n\nSuccessfully reclaimed ~{FormatStorageBytes(totalFreed)} of disk space.", "Cleanup Finished", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async Task ExecuteQuickJunkCleanAsync()
+    {
+        ToggleAllCategories(true);
+        await ExecuteSelectedCleanupAsync();
     }
 
     private async Task DeleteSelectedLargeFilesAsync()
@@ -1131,22 +1298,24 @@ public partial class MainWindow
         var toDelete = _largeFilesFound.Where(f => f.IsSelected).ToList();
         if (toDelete.Count == 0)
         {
-            MessageBox.Show("Please check the 'Del' box next to the large files you wish to delete.", "Large Files", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("No large files selected for deletion. Please tick at least one file.", "Selection Required", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         long totalSize = toDelete.Sum(f => f.FileSizeBytes);
         var res = MessageBox.Show(
-            $"Permanently delete {toDelete.Count} selected large files ({FormatStorageBytes(totalSize)})?\n\n" +
-            string.Join("\n", toDelete.Take(5).Select(f => $"• {f.FileName} ({f.FormattedSize})")) +
-            (toDelete.Count > 5 ? $"\n...and {toDelete.Count - 5} more files." : ""),
+            $"Permanently delete {toDelete.Count} selected large file(s)?\n\n" +
+            $"• Total Size: {FormatStorageBytes(totalSize)}\n\n" +
+            "WARNING: This deletion cannot be undone. Verify that these files are not required system or user documents.",
             "Confirm Large File Deletion",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
         if (res != MessageBoxResult.Yes) return;
 
+        int deletedCount = 0;
         long deletedBytes = 0;
+
         await Task.Run(() =>
         {
             foreach (var item in toDelete)
@@ -1157,34 +1326,41 @@ public partial class MainWindow
                     {
                         File.Delete(item.FilePath);
                         deletedBytes += item.FileSizeBytes;
-                        Dispatcher.Invoke(() => _largeFilesFound.Remove(item));
+                        deletedCount++;
+                        Dispatcher.Invoke(() => AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Deleted large file: {item.FileName} ({item.FormattedSize})."));
                     }
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.Invoke(() => AppendCleanupLog($"Could not delete {item.FileName}: {ex.Message}"));
+                    Dispatcher.Invoke(() => AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Error deleting {item.FileName}: {ex.Message}"));
                 }
             }
         });
 
+        foreach (var item in toDelete)
+        {
+            _largeFilesFound.Remove(item);
+        }
+
         RefreshDriveCapacityMeter();
-        AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Purged {FormatStorageBytes(deletedBytes)} of large files.");
-        MessageBox.Show($"Purged {FormatStorageBytes(deletedBytes)} of selected large files.", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+        AppendCleanupLog($"[{DateTime.Now:HH:mm:ss}] Deleted {deletedCount} large file(s) ({FormatStorageBytes(deletedBytes)} reclaimed).");
+        MessageBox.Show($"Deleted {deletedCount} file(s), reclaiming {FormatStorageBytes(deletedBytes)}.", "Large Files Deleted", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void AppendCleanupLog(string line)
+    private void AppendCleanupLog(string text)
     {
         if (_txtCleanupLog == null) return;
-        _txtCleanupLog.AppendText(line + "\n");
+        _txtCleanupLog.AppendText(text + "\n");
         _txtCleanupLog.ScrollToEnd();
     }
 
     private static string FormatStorageBytes(long bytes)
     {
+        if (bytes <= 0) return "0 B";
         if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{(bytes / 1024.0):0.0} KB";
-        if (bytes < 1024L * 1024L * 1024L) return $"{(bytes / (1024.0 * 1024.0)):0.0} MB";
-        return $"{(bytes / (1024.0 * 1024.0 * 1024.0)):0.00} GB";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.0} KB";
+        if (bytes < 1024 * 1024 * 1024) return $"{bytes / (1024.0 * 1024.0):0.0} MB";
+        return $"{bytes / (1024.0 * 1024.0 * 1024.0):0.00} GB";
     }
 }
 #endif

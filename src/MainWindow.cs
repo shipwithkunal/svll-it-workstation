@@ -309,7 +309,7 @@ public partial class MainWindow : Window
             {
                 ("AdminCommandCenter", "Fleet & Remote Control", "👑"),
                 ("AdminSystemRepairs", "Deep OS & System Repair Studio", "🩺"),
-                ("AdvanceDriveCleanup", "Advanced Storage & Drive Cleanup", "🧹")
+                ("AdvanceDriveCleanup", "Roomy Storage & Drive Cleanup", "🧹")
             }
         }
 #endif

@@ -90,6 +90,17 @@ if (-not (Test-Path $userExePath)) {
 $userMb = [Math]::Round(((Get-Item $userExePath).Length / 1MB), 2)
 Write-Host "[OK] User Edition published: $userExePath ($userMb MB)" -ForegroundColor Green
 
+# Compile Roomy disk cleaner tool
+$roomyProj = Join-Path $projectRoot "tools\Roomy\Roomy.csproj"
+if (Test-Path $roomyProj) {
+    Write-Host "`n[*] Compiling and publishing Roomy Disk Cleaner Studio..." -ForegroundColor Yellow
+    $roomyOut = Join-Path $srcDir "tools\Roomy"
+    & dotnet publish $roomyProj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o $roomyOut
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "[OK] Roomy Disk Cleaner published successfully: $roomyOut\Roomy.exe" -ForegroundColor Green
+    }
+}
+
 # Ensure bundled tools and LibVLC native runtime are present in both publish directories
 $toolsSrc = Join-Path $srcDir "tools"
 if (Test-Path $toolsSrc) {
@@ -129,7 +140,9 @@ $binariesToSign = @(
     $adminExePath,
     $userExePath,
     (Join-Path $publishAdminDir "tools\MeshService64.exe"),
-    (Join-Path $publishUserDir "tools\MeshService64.exe")
+    (Join-Path $publishUserDir "tools\MeshService64.exe"),
+    (Join-Path $publishAdminDir "tools\Roomy\Roomy.exe"),
+    (Join-Path $publishUserDir "tools\Roomy\Roomy.exe")
 )
 foreach ($bin in $binariesToSign) {
     if (Test-Path $bin) {
