@@ -1,6 +1,7 @@
 # Shree Vasu Logistics - SVLL IT Workstation & AegisMesh Suite (v8.6)
 
-> **Antigravity Context & Instructions**: This file is automatically loaded by Google Antigravity across all devices when opening this workspace.
+> **Antigravity Context & Instructions**: This file is automatically loaded by Google Antigravity across all devices when opening this workspace.  
+> **Master Development Rule**: Governed by [.agents/rules/master-development-rule.md](../.agents/rules/master-development-rule.md) (Antigravity AI Master Development Rule v1.0). All development must adhere to the 16 core sections, mandatory testing, and final response format.
 
 ---
 
