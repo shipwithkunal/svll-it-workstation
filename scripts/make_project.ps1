@@ -133,8 +133,15 @@ if (Test-Path $launcherProj) {
 # Ensure bundled tools and LibVLC native runtime are present in both publish directories
 $toolsSrc = Join-Path $srcDir "tools"
 if (Test-Path $toolsSrc) {
-    Copy-Item -Path $toolsSrc -Destination (Join-Path $publishAdminDir "tools") -Recurse -Force
-    Copy-Item -Path $toolsSrc -Destination (Join-Path $publishUserDir "tools") -Recurse -Force
+    $adminTools = Join-Path $publishAdminDir "tools"
+    $userTools = Join-Path $publishUserDir "tools"
+    if (-not (Test-Path $adminTools)) { New-Item -ItemType Directory -Path $adminTools -Force | Out-Null }
+    if (-not (Test-Path $userTools)) { New-Item -ItemType Directory -Path $userTools -Force | Out-Null }
+    Copy-Item -Path "$toolsSrc\*" -Destination $adminTools -Recurse -Force
+    Copy-Item -Path "$toolsSrc\*" -Destination $userTools -Recurse -Force
+    # Clean any accidental nested tools\tools directory
+    Remove-Item (Join-Path $adminTools "tools") -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $userTools "tools") -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "[OK] Bundled tools copied to publish directories." -ForegroundColor Green
 }
 

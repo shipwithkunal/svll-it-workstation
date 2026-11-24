@@ -39,8 +39,8 @@ public partial class MainWindow
     private static LibVLC? _globalLibVLC;
 
     // Live Grid & Monitoring State
-    private int _cctvGridSize = 4; // 1 (1x1), 4 (2x2), 9 (3x3), 16 (4x4)
-    private int _previousMultiGridSize = 4; // Used to restore multi-grid from 1x1 zoom
+    private int _cctvGridSize = 16; // 1 (1x1), 4 (2x2), 9 (3x3), 16 (4x4)
+    private int _previousMultiGridSize = 16; // Used to restore multi-grid from 1x1 zoom
     private int _cctvSelectedSlot = 0;
     private bool _cctvUseSmoothStreaming = true; // True = RTSP 30 FPS, False = Snapshot polling
     private bool _cctvIsMonitoring = false;
@@ -324,9 +324,7 @@ public partial class MainWindow
                     "--no-sub-autodetect-file",
                     "--no-stats",
                     "--no-video-title-show",       // Strictly hide any video title OSD overlay or window title
-                    "--embedded-video",            // Strictly demand embedded video output inside host HWND
-                    "--no-embedded-video-popup",   // Never spawn a detached Direct3D11 / Win32 popup window
-                    "--vout=direct3d11,none"       // Force direct3d11 without external fallback
+                    "--embedded-video"             // Strictly demand embedded video output inside host HWND
                 );
             }
             catch (Exception ex)
@@ -381,11 +379,15 @@ public partial class MainWindow
 
         if (mode == "LIVE")
         {
+            if (_cctvSlots.Count == 0)
+            {
+                InitializeDefaultSlots();
+            }
+
             if (_cctvLiveContent == null)
             {
                 _cctvLiveContent = BuildCctvLiveView();
                 _cctvMainContainer.Children.Add(_cctvLiveContent);
-                // Do not auto-stream default slots on load to prevent unwanted auto-playback
             }
 
             _cctvLiveContent.Visibility = Visibility.Visible;
@@ -1801,11 +1803,8 @@ public partial class MainWindow
                 chRow.MouseLeave += (s, e) => chRow.Background = Brushes.Transparent;
                 chRow.MouseLeftButtonDown += (s, e) =>
                 {
-                    if (e.ClickCount == 2)
-                    {
-                        AssignChannelToSlot(_cctvSelectedSlot, device, chNum);
-                        e.Handled = true;
-                    }
+                    AssignChannelToSlot(_cctvSelectedSlot, device, chNum);
+                    e.Handled = true;
                 };
 
                 chListStack.Children.Add(chRow);
@@ -3059,6 +3058,15 @@ public partial class MainWindow
                 {
                     try { vlcVideoView.MediaPlayer = mp; } catch { }
                 };
+                vlcVideoView.PreviewMouseLeftButtonDown += (s, e) =>
+                {
+                    SelectCctvSlot(slotIndex);
+                    if (e.ClickCount == 2)
+                    {
+                        ToggleSlotMaximize(slotIndex);
+                        e.Handled = true;
+                    }
+                };
                 _slotVideoViews[slotIndex] = vlcVideoView;
                 feedHost.Children.Add(vlcVideoView);
             }
@@ -3583,125 +3591,131 @@ public partial class MainWindow
 
                     // Ensure the WPF VideoView has completed its layout and loaded event before starting playback,
                     // which guarantees LibVLC binds to the embedded view and never falls back to an external Direct3D11 popup window!
-                    await Dispatcher.InvokeAsync(async () =>
+                    await Dispatcher.InvokeAsync(() =>
                     {
-                        if (_slotVideoViews.TryGetValue(slotIndex, out var vv) && vv != null)
-                        {
-                            if (!vv.IsLoaded)
-                            {
-                                var tcs = new TaskCompletionSource<bool>();
-                                RoutedEventHandler onLoaded = null!;
-                                onLoaded = (s, e) =>
-                                {
-                                    vv.Loaded -= onLoaded;
-                                    tcs.TrySetResult(true);
-                                };
-                                vv.Loaded += onLoaded;
-                                if (vv.IsLoaded) tcs.TrySetResult(true);
-                                await Task.WhenAny(tcs.Task, Task.Delay(800));
-                            }
+                        if (token.IsCancellationRequested) return;
+                        if (!_slotVideoViews.TryGetValue(slotIndex, out var vv) || vv == null) return;
 
-                            vv.MediaPlayer = mp;
+                        Action startPlay = () =>
+                        {
+                            if (token.IsCancellationRequested) return;
+                            try
+                            {
+                                vv.MediaPlayer = mp;
+                                var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
+                                string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
+
+                                var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
+                                media.AddOption(":rtsp-tcp");
+                                media.AddOption(":network-caching=250");
+                                media.AddOption(":live-caching=250");
+                                media.AddOption(":clock-jitter=0");
+                                media.AddOption(":clock-synchro=0");
+                                media.AddOption(":drop-late-frames");
+                                media.AddOption(":skip-frames");
+                                media.AddOption(":avcodec-hw=any");
+                                media.AddOption(":avcodec-fast");
+                                media.AddOption(":no-video-title-show");
+                                media.AddOption(":embedded-video");
+
+                                bool streamPlaying = false;
+                                EventHandler<EventArgs>? onPlaying = null;
+                                EventHandler<EventArgs>? onError = null;
+
+                                onPlaying = (s, e) =>
+                                {
+                                    streamPlaying = true;
+                                    try { mp.Playing -= onPlaying; } catch { }
+                                    try { mp.EncounteredError -= onError; } catch { }
+
+                                    Dispatcher.InvokeAsync(() =>
+                                    {
+                                        if (token.IsCancellationRequested) return;
+                                        if (_cellUiCache.TryGetValue(slotIndex, out var ui))
+                                        {
+                                            ui.StandbyOverlay.Visibility = Visibility.Collapsed;
+                                            string qLabel = (streamQuality == StreamQuality.SubStream) ? "SUB (30 FPS)" : "MAIN (1080P HD)";
+                                            ui.OsdStats.Text = $"🟢 {qLabel}";
+                                            ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(34, 197, 94));
+                                        }
+                                    });
+                                };
+
+                                onError = (s, e) =>
+                                {
+                                    streamPlaying = false;
+                                    try { mp.Playing -= onPlaying; } catch { }
+                                    try { mp.EncounteredError -= onError; } catch { }
+
+                                    Dispatcher.InvokeAsync(() =>
+                                    {
+                                        if (token.IsCancellationRequested) return;
+                                        if (_cellUiCache.TryGetValue(slotIndex, out var ui))
+                                        {
+                                            ui.StandbyOverlay.Visibility = Visibility.Visible;
+                                            ui.OsdStats.Text = "🔴 RTSP ERROR";
+                                            ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                                            ui.StandbyMessage.Text = $"⚠️ Stream Offline / Unreachable\n{device.Name} (Ch {channel:D2})\nHost: {device.CleanHost}:{device.RtspPort}\nCheck branch network connection.";
+                                        }
+                                    });
+                                };
+
+                                mp.Playing += onPlaying;
+                                mp.EncounteredError += onError;
+
+                                mp.Play(media);
+
+                                // 5-second connection watchdog
+                                _ = Task.Run(async () =>
+                                {
+                                    try
+                                    {
+                                        await Task.Delay(5000, token);
+                                    }
+                                    catch { return; }
+
+                                    if (token.IsCancellationRequested) return;
+
+                                    if (!streamPlaying)
+                                    {
+                                        try { mp.Playing -= onPlaying; } catch { }
+                                        try { mp.EncounteredError -= onError; } catch { }
+
+                                        await Dispatcher.InvokeAsync(() =>
+                                        {
+                                            if (token.IsCancellationRequested) return;
+                                            if (_cellUiCache.TryGetValue(slotIndex, out var ui))
+                                            {
+                                                ui.StandbyOverlay.Visibility = Visibility.Visible;
+                                                ui.OsdStats.Text = "⚠️ TIMEOUT";
+                                                ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+                                                ui.StandbyMessage.Text = $"⚠️ Connection Timeout\n{device.Name} (Ch {channel:D2})\nNo RTSP response from {device.CleanHost}:{device.RtspPort}.";
+                                            }
+                                        });
+                                    }
+                                }, token);
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine($"Error playing RTSP stream for slot {slotIndex}: {ex.Message}");
+                            }
+                        };
+
+                        if (!vv.IsLoaded)
+                        {
+                            RoutedEventHandler? onLoaded = null;
+                            onLoaded = (s, e) =>
+                            {
+                                vv.Loaded -= onLoaded;
+                                startPlay();
+                            };
+                            vv.Loaded += onLoaded;
+                        }
+                        else
+                        {
+                            startPlay();
                         }
                     }, DispatcherPriority.Render);
-
-                    if (token.IsCancellationRequested) return;
-
-                    var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
-                    string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
-
-                    using var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
-                    media.AddOption(":rtsp-tcp");
-                    media.AddOption(":network-caching=250");
-                    media.AddOption(":live-caching=250");
-                    media.AddOption(":clock-jitter=0");
-                    media.AddOption(":clock-synchro=0");
-                    media.AddOption(":drop-late-frames");
-                    media.AddOption(":skip-frames");
-                    media.AddOption(":avcodec-hw=any");
-                    media.AddOption(":avcodec-fast");
-                    media.AddOption(":no-video-title-show");
-                    media.AddOption(":embedded-video");
-
-                    bool streamPlaying = false;
-                    EventHandler<EventArgs>? onPlaying = null;
-                    EventHandler<EventArgs>? onError = null;
-
-                    onPlaying = (s, e) =>
-                    {
-                        streamPlaying = true;
-                        try { mp.Playing -= onPlaying; } catch { }
-                        try { mp.EncounteredError -= onError; } catch { }
-
-                        Dispatcher.InvokeAsync(() =>
-                        {
-                            if (token.IsCancellationRequested) return;
-                            if (_cellUiCache.TryGetValue(slotIndex, out var ui))
-                            {
-                                ui.StandbyOverlay.Visibility = Visibility.Collapsed;
-                                string qLabel = (streamQuality == StreamQuality.SubStream) ? "SUB (30 FPS)" : "MAIN (1080P HD)";
-                                ui.OsdStats.Text = $"🟢 {qLabel}";
-                                ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(34, 197, 94));
-                            }
-                        });
-                    };
-
-                    onError = (s, e) =>
-                    {
-                        streamPlaying = false;
-                        try { mp.Playing -= onPlaying; } catch { }
-                        try { mp.EncounteredError -= onError; } catch { }
-
-                        Dispatcher.InvokeAsync(() =>
-                        {
-                            if (token.IsCancellationRequested) return;
-                            if (_cellUiCache.TryGetValue(slotIndex, out var ui))
-                            {
-                                ui.StandbyOverlay.Visibility = Visibility.Visible;
-                                ui.OsdStats.Text = "🔴 RTSP ERROR";
-                                ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-                                ui.StandbyMessage.Text = $"⚠️ Stream Offline / Unreachable\n{device.Name} (Ch {channel:D2})\nHost: {device.CleanHost}:{device.RtspPort}\nCheck branch network connection.";
-                            }
-                        });
-                    };
-
-                    mp.Playing += onPlaying;
-                    mp.EncounteredError += onError;
-
-                    mp.Play(media);
-
-                    // 5-second watchdog
-                    try
-                    {
-                        await Task.Delay(5000, token);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        try { mp.Playing -= onPlaying; } catch { }
-                        try { mp.EncounteredError -= onError; } catch { }
-                        return;
-                    }
-
-                    if (token.IsCancellationRequested) return;
-
-                    // Safe C# boolean check - NEVER call unmanaged mp.IsPlaying!
-                    if (!streamPlaying)
-                    {
-                        try { mp.Playing -= onPlaying; } catch { }
-                        try { mp.EncounteredError -= onError; } catch { }
-
-                        await Dispatcher.InvokeAsync(() =>
-                        {
-                            if (token.IsCancellationRequested) return;
-                            if (_cellUiCache.TryGetValue(slotIndex, out var ui))
-                            {
-                                ui.StandbyOverlay.Visibility = Visibility.Visible;
-                                ui.OsdStats.Text = "⚠️ TIMEOUT";
-                                ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-                                ui.StandbyMessage.Text = $"⚠️ Connection Timeout\n{device.Name} (Ch {channel:D2})\nNo RTSP response from {device.CleanHost}:{device.RtspPort}.";
-                            }
-                        });
-                    }
                 }
                 else
                 {
@@ -3727,7 +3741,7 @@ public partial class MainWindow
             {
                 if (kvp.Key != targetSlot)
                 {
-                    try { if (kvp.Value.NativeReference != IntPtr.Zero && kvp.Value.IsPlaying) kvp.Value.Stop(); } catch { }
+                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
                 }
             }
 
@@ -3751,7 +3765,7 @@ public partial class MainWindow
             }
             else if (_slotMediaPlayers.TryGetValue(kvp.Key, out var mp))
             {
-                try { if (mp.NativeReference != IntPtr.Zero && mp.IsPlaying) mp.Stop(); } catch { }
+                try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); } catch { }
             }
         }
     }
@@ -3805,18 +3819,16 @@ public partial class MainWindow
         var devices = NvrDeviceStorage.Instance.GetDevices();
         if (devices.Count == 0) return;
 
-        _cctvSlots[0] = (devices[0], 1);
-        if (devices[0].ChannelCount >= 2) _cctvSlots[1] = (devices[0], 2);
-
-        if (devices.Count > 1)
+        int slot = 0;
+        int maxSlots = Math.Max(16, _cctvGridSize);
+        foreach (var dev in devices)
         {
-            _cctvSlots[2] = (devices[1], 1);
-            if (devices[1].ChannelCount >= 2) _cctvSlots[3] = (devices[1], 2);
-        }
-        else if (devices[0].ChannelCount >= 4)
-        {
-            _cctvSlots[2] = (devices[0], 3);
-            _cctvSlots[3] = (devices[0], 4);
+            for (int ch = 1; ch <= dev.ChannelCount; ch++)
+            {
+                if (slot >= maxSlots) break;
+                _cctvSlots[slot++] = (dev, ch);
+            }
+            if (slot >= maxSlots) break;
         }
     }
 
