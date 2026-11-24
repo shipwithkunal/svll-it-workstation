@@ -101,6 +101,35 @@ if (Test-Path $roomyProj) {
     }
 }
 
+# Compile and publish ToolLauncher for standalone GitHub tool executables
+$launcherProj = Join-Path $projectRoot "tools\ToolLauncher\ToolLauncher.csproj"
+if (Test-Path $launcherProj) {
+    Write-Host "`n[*] Compiling and publishing standalone Tool Launchers..." -ForegroundColor Yellow
+    $launcherOut = Join-Path $projectRoot "tools\ToolLauncher\bin\publish"
+    & dotnet publish $launcherProj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o $launcherOut
+    if ($LASTEXITCODE -eq 0) {
+        $launcherBin = Join-Path $launcherOut "ToolLauncher.exe"
+        $toolSpecs = @(
+            @{ Name = "StirlingPDF.exe"; Dirs = @("tools\Stirling-PDF", "tools\repo_store\Stirling-PDF") },
+            @{ Name = "PrismDownloader.exe"; Dirs = @("tools\prism-download-manager", "tools\repo_store\prism-download-manager") },
+            @{ Name = "SecretKnowledgeVault.exe"; Dirs = @("tools\the-book-of-secret-knowledge", "tools\repo_store\the-book-of-secret-knowledge") },
+            @{ Name = "Filee.exe"; Dirs = @("tools\Filee", "tools\repo_store\Filee") }
+        )
+        foreach ($spec in $toolSpecs) {
+            foreach ($subDir in $spec.Dirs) {
+                $targetDir = Join-Path $projectRoot $subDir
+                if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+                Copy-Item -Path $launcherBin -Destination (Join-Path $targetDir $spec.Name) -Force
+
+                $srcTargetDir = Join-Path $srcDir $subDir
+                if (-not (Test-Path $srcTargetDir)) { New-Item -ItemType Directory -Path $srcTargetDir -Force | Out-Null }
+                Copy-Item -Path $launcherBin -Destination (Join-Path $srcTargetDir $spec.Name) -Force
+            }
+        }
+        Write-Host "[OK] Standalone tool launchers generated for Stirling-PDF, Prism, Secret Knowledge, and Filee." -ForegroundColor Green
+    }
+}
+
 # Ensure bundled tools and LibVLC native runtime are present in both publish directories
 $toolsSrc = Join-Path $srcDir "tools"
 if (Test-Path $toolsSrc) {
@@ -151,7 +180,15 @@ $binariesToSign = @(
     (Join-Path $publishAdminDir "tools\MeshService64.exe"),
     (Join-Path $publishUserDir "tools\MeshService64.exe"),
     (Join-Path $publishAdminDir "tools\Roomy\Roomy.exe"),
-    (Join-Path $publishUserDir "tools\Roomy\Roomy.exe")
+    (Join-Path $publishUserDir "tools\Roomy\Roomy.exe"),
+    (Join-Path $publishAdminDir "tools\Stirling-PDF\StirlingPDF.exe"),
+    (Join-Path $publishUserDir "tools\Stirling-PDF\StirlingPDF.exe"),
+    (Join-Path $publishAdminDir "tools\prism-download-manager\PrismDownloader.exe"),
+    (Join-Path $publishUserDir "tools\prism-download-manager\PrismDownloader.exe"),
+    (Join-Path $publishAdminDir "tools\the-book-of-secret-knowledge\SecretKnowledgeVault.exe"),
+    (Join-Path $publishUserDir "tools\the-book-of-secret-knowledge\SecretKnowledgeVault.exe"),
+    (Join-Path $publishAdminDir "tools\Filee\Filee.exe"),
+    (Join-Path $publishUserDir "tools\Filee\Filee.exe")
 )
 foreach ($bin in $binariesToSign) {
     if (Test-Path $bin) {

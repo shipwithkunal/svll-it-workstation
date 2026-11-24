@@ -170,6 +170,21 @@ public partial class MainWindow
         // Header Actions
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        var btnLaunchPopup = new Button
+        {
+            Content = "🚀 Launch Dedicated Popup Tool",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 6, 12, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchPopup.Click += (s, e) => PrismDownloaderWindow.Launch();
+        topActions.Children.Add(btnLaunchPopup);
+
         var btnOpenFolder = new Button
         {
             Content = "📁 Open Repo Folder",

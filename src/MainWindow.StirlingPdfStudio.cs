@@ -149,9 +149,24 @@ public partial class MainWindow
         // Header Action Buttons
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        var btnLaunchPopup = new Button
+        {
+            Content = "🚀 Launch Dedicated Popup Tool",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 6, 12, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchPopup.Click += (s, e) => StirlingPdfStudioWindow.Launch();
+        topActions.Children.Add(btnLaunchPopup);
+
         var btnLaunchWeb = new Button
         {
-            Content = "🚀 Launch Stirling-PDF Web UI",
+            Content = "🌐 Stirling Web UI",
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(12, 6, 12, 6),

@@ -697,9 +697,30 @@ public partial class MainWindow
                 {
                     Text = $"🏷️ {item.Tags}",
                     FontSize = 9.5,
-                    Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
+                    Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                    Margin = new Thickness(0, 0, 0, 4)
                 });
             }
+
+            var cardActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+            var btnCardLaunch = new Button
+            {
+                Content = "🚀 Launch Tool Popup",
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Padding = new Thickness(10, 3, 10, 3),
+                Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+            btnCardLaunch.Click += (s, e) =>
+            {
+                e.Handled = true;
+                LaunchRepoTool(item);
+            };
+            cardActions.Children.Add(btnCardLaunch);
+            cardStack.Children.Add(cardActions);
 
             card.Child = cardStack;
             card.MouseDown += (s, e) =>
@@ -720,6 +741,56 @@ public partial class MainWindow
         int total = _repoVaultItems.Count;
         int cloned = _repoVaultItems.Count(r => r.IsCloned);
         _lblRepoVaultStats.Text = $"Catalog: {total} Repositories  •  {cloned} Cloned Locally  •  Store Path: {GetRepoVaultRootDir()}";
+    }
+
+    private void LaunchRepoTool(GitHubRepoItem item)
+    {
+        string id = item.Id?.ToLowerInvariant() ?? "";
+        string name = item.Name?.ToLowerInvariant() ?? "";
+
+        if (id.Contains("roomy") || name.Contains("roomy"))
+        {
+            LaunchRoomyStudio();
+        }
+        else if (id.Contains("stirling") || name.Contains("stirling"))
+        {
+            StirlingPdfStudioWindow.Launch();
+        }
+        else if (id.Contains("prism") || name.Contains("prism"))
+        {
+            PrismDownloaderWindow.Launch();
+        }
+        else if (id.Contains("secret") || name.Contains("secret"))
+        {
+            SecretKnowledgeVaultWindow.Launch();
+        }
+        else if (id.Contains("filee") || name.Contains("filee"))
+        {
+            FileeOrganizerWindow.Launch();
+        }
+        else
+        {
+            string rootDir = GetRepoVaultRootDir();
+            string fullFolder = Path.IsPathRooted(item.LocalFolderPath) ? item.LocalFolderPath : Path.Combine(rootDir, Path.GetFileName(item.LocalFolderPath));
+            if (Directory.Exists(fullFolder))
+            {
+                var exe = Directory.EnumerateFiles(fullFolder, "*.exe", SearchOption.AllDirectories).FirstOrDefault();
+                if (!string.IsNullOrEmpty(exe))
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+                        return;
+                    }
+                    catch { }
+                }
+                Process.Start("explorer.exe", fullFolder);
+            }
+            else if (!string.IsNullOrEmpty(item.RepoUrl))
+            {
+                try { Process.Start(new ProcessStartInfo(item.RepoUrl) { UseShellExecute = true }); } catch { }
+            }
+        }
     }
 
     private void SelectRepoItem(GitHubRepoItem item)
@@ -789,6 +860,21 @@ public partial class MainWindow
 
         // 2. Action Toolbar
         var toolBar = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
+
+        var btnLaunchTool = new Button
+        {
+            Content = "🚀 Launch Tool Popup",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(14, 6, 14, 6),
+            Margin = new Thickness(0, 0, 8, 6),
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchTool.Click += (s, e) => LaunchRepoTool(item);
+        toolBar.Children.Add(btnLaunchTool);
 
         var btnOpenFolder = new Button
         {

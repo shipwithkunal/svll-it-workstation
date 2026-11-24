@@ -29,3 +29,7 @@ local.properties
 # Cloned Repositories Storage (preserve catalog.json)
 tools/repo_store/*
 !tools/repo_store/catalog.json
+src/tools/repo_store/
+tools/ToolLauncher/bin/
+tools/ToolLauncher/obj/
+

@@ -26,6 +26,95 @@ public class App : Application
             while (true) Thread.Sleep(30000);
         }
 
+        // Direct standalone tool popup launcher CLI arguments (--tool <name> or --<tool>)
+        if (args != null && args.Length > 0)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i].ToLowerInvariant();
+                string? targetTool = null;
+
+                if (a == "--tool" && i + 1 < args.Length)
+                {
+                    targetTool = args[i + 1].ToLowerInvariant();
+                }
+                else if (a.StartsWith("--tool="))
+                {
+                    targetTool = a.Substring(7).ToLowerInvariant();
+                }
+                else if (a == "--stirling" || a == "--stirling-pdf" || a == "--pdf")
+                {
+                    targetTool = "stirling";
+                }
+                else if (a == "--prism" || a == "--prism-downloader" || a == "--download")
+                {
+                    targetTool = "prism";
+                }
+                else if (a == "--secret" || a == "--secret-knowledge" || a == "--knowledge")
+                {
+                    targetTool = "secret";
+                }
+                else if (a == "--filee" || a == "--filee-organizer" || a == "--organizer")
+                {
+                    targetTool = "filee";
+                }
+                else if (a == "--roomy" || a == "--cleanup")
+                {
+                    targetTool = "roomy";
+                }
+
+                if (!string.IsNullOrEmpty(targetTool))
+                {
+                    try
+                    {
+                        var toolApp = new App();
+                        if (targetTool.Contains("stirling"))
+                        {
+                            toolApp.Run(new StirlingPdfStudioWindow());
+                            return;
+                        }
+                        if (targetTool.Contains("prism"))
+                        {
+                            toolApp.Run(new PrismDownloaderWindow());
+                            return;
+                        }
+                        if (targetTool.Contains("secret"))
+                        {
+                            toolApp.Run(new SecretKnowledgeVaultWindow());
+                            return;
+                        }
+                        if (targetTool.Contains("filee"))
+                        {
+                            toolApp.Run(new FileeOrganizerWindow());
+                            return;
+                        }
+                        if (targetTool.Contains("roomy"))
+                        {
+                            string[] roomyCandidates = new[]
+                            {
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Roomy", "Roomy.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Roomy.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Roomy.exe")
+                            };
+                            foreach (var rc in roomyCandidates)
+                            {
+                                if (System.IO.File.Exists(rc))
+                                {
+                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(rc) { UseShellExecute = true });
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Failed to launch tool '{targetTool}':\n{ex.Message}", "Tool Launch Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                        return;
+                    }
+                }
+            }
+        }
+
         AppDomain.CurrentDomain.UnhandledException += (object sender, UnhandledExceptionEventArgs e) =>
         {
             MessageBox.Show($"Fatal System Exception:\n{e.ExceptionObject}", "SVLL Fatal Error", MessageBoxButton.OK, MessageBoxImage.Error);

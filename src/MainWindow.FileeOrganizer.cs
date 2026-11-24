@@ -181,11 +181,11 @@ public partial class MainWindow
 
         var btnLaunchApp = new Button
         {
-            Content = "🚀 Launch Filee",
+            Content = "🚀 Launch Dedicated Popup Tool",
             FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Bold,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = SvllBlue,
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
@@ -411,29 +411,8 @@ public partial class MainWindow
     {
         try
         {
-            string repoDir = GetFileeRepoDir();
-            // Look for compiled Filee executable
-            string[] candidates = new[]
-            {
-                Path.Combine(repoDir, "src", "Filee.App", "bin", "Release", "net9.0-windows", "Filee.App.exe"),
-                Path.Combine(repoDir, "src", "Filee.App", "bin", "Debug", "net9.0-windows", "Filee.App.exe"),
-                Path.Combine(repoDir, "Filee.exe"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Filee", "Filee.exe")
-            };
-
-            foreach (var c in candidates)
-            {
-                if (File.Exists(c))
-                {
-                    Process.Start(c);
-                    LogFilee($"Launched Filee: {c}");
-                    return;
-                }
-            }
-
-            // Fallback: Open repo directory
-            Process.Start("explorer.exe", repoDir);
-            LogFilee($"Opened Filee repository directory: {repoDir}");
+            FileeOrganizerWindow.Launch();
+            LogFilee("Launched Filee Deep Organizer & Converter standalone popup tool.");
         }
         catch (Exception ex)
         {
