@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 
 namespace ToolLauncher;
 
@@ -30,20 +31,22 @@ public static class Program
             {
                 Path.Combine(baseD, "Roomy.exe"),
                 Path.Combine(baseD, "..", "Roomy", "Roomy.exe"),
-                Path.Combine(baseD, "..", "..", "tools", "Roomy", "Roomy.exe")
+                Path.Combine(baseD, "..", "..", "tools", "Roomy", "Roomy.exe"),
+                @"C:\Program Files\SVLL Workstation\tools\Roomy\Roomy.exe",
+                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Roomy\Roomy.exe"
             };
             foreach (var rc in rCandidates)
             {
                 if (File.Exists(rc))
                 {
-                    Process.Start(new ProcessStartInfo(rc) { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo(rc) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(rc) });
                     return;
                 }
             }
         }
 
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string[] candidates = new[]
+        var candidateList = new System.Collections.Generic.List<string>
         {
             Path.Combine(baseDir, "..", "..", "SVLL-IT-Workstation-Admin.exe"),
             Path.Combine(baseDir, "..", "..", "SVLL-IT-Workstation-User.exe"),
@@ -52,13 +55,33 @@ public static class Program
             Path.Combine(baseDir, "SVLL-IT-Workstation-Admin.exe"),
             Path.Combine(baseDir, "SVLL-IT-Workstation-User.exe"),
             Path.Combine(baseDir, "SVLL-IT-Workstation.exe"),
-            @"D:\SVLL-WORKSTATION\svll-it-workstation\src\bin\AdminRelease\net9.0-windows7.0\SVLL-IT-Workstation-Admin.exe",
-            @"D:\SVLL-WORKSTATION\svll-it-workstation\src\bin\UserRelease\net9.0-windows7.0\SVLL-IT-Workstation-User.exe",
             @"C:\Program Files\SVLL Workstation\SVLL-IT-Workstation-Admin.exe",
-            @"C:\Program Files\SVLL Workstation\SVLL-IT-Workstation-User.exe"
+            @"C:\Program Files\SVLL Workstation\SVLL-IT-Workstation-User.exe",
+            @"C:\Program Files (x86)\SVLL Workstation\SVLL-IT-Workstation-Admin.exe",
+            @"C:\Program Files (x86)\SVLL Workstation\SVLL-IT-Workstation-User.exe",
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\publish-admin\SVLL-IT-Workstation-Admin.exe",
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\publish-user\SVLL-IT-Workstation-User.exe",
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\src\bin\AdminRelease\net9.0-windows7.0\SVLL-IT-Workstation-Admin.exe",
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\src\bin\UserRelease\net9.0-windows7.0\SVLL-IT-Workstation-User.exe"
         };
 
-        foreach (var c in candidates)
+        // Check registry uninstall key for install location
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SVLL IT Workstation_is1");
+            if (key != null)
+            {
+                string? loc = key.GetValue("InstallLocation") as string;
+                if (!string.IsNullOrEmpty(loc))
+                {
+                    candidateList.Insert(0, Path.Combine(loc, "SVLL-IT-Workstation-Admin.exe"));
+                    candidateList.Insert(1, Path.Combine(loc, "SVLL-IT-Workstation-User.exe"));
+                }
+            }
+        }
+        catch { }
+
+        foreach (var c in candidateList)
         {
             if (File.Exists(c))
             {

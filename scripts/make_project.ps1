@@ -149,8 +149,12 @@ $repoStoreSrc = Join-Path $projectRoot "tools\repo_store"
 if (Test-Path $repoStoreSrc) {
     $destAdminRepoStore = Join-Path $publishAdminDir "tools\repo_store"
     $destUserRepoStore = Join-Path $publishUserDir "tools\repo_store"
-    Copy-Item -Path $repoStoreSrc -Destination $destAdminRepoStore -Recurse -Force
-    Copy-Item -Path $repoStoreSrc -Destination $destUserRepoStore -Recurse -Force
+    if (-not (Test-Path $destAdminRepoStore)) { New-Item -ItemType Directory -Path $destAdminRepoStore -Force | Out-Null }
+    if (-not (Test-Path $destUserRepoStore)) { New-Item -ItemType Directory -Path $destUserRepoStore -Force | Out-Null }
+    Copy-Item -Path "$repoStoreSrc\*" -Destination $destAdminRepoStore -Recurse -Force
+    Copy-Item -Path "$repoStoreSrc\*" -Destination $destUserRepoStore -Recurse -Force
+    Remove-Item (Join-Path $destAdminRepoStore "repo_store") -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $destUserRepoStore "repo_store") -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "[OK] Repo Store catalog and tools copied to Admin and User publish directories." -ForegroundColor Green
 }
 

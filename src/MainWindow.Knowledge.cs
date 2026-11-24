@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -518,7 +518,7 @@ public partial class MainWindow
 
         var searchIcon = new TextBlock
         {
-            Text = "ðŸ”",
+            Text = "[Search]",
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0)
@@ -697,7 +697,7 @@ public partial class MainWindow
                     Margin = new Thickness(0, 40, 0, 0)
                 };
                 var emptyStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                emptyStack.Children.Add(new TextBlock { Text = "ðŸ” No Matching Scenarios Found", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = TextDark, HorizontalAlignment = HorizontalAlignment.Center });
+                emptyStack.Children.Add(new TextBlock { Text = "No Matching Scenarios Found", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = TextDark, HorizontalAlignment = HorizontalAlignment.Center });
                 emptyStack.Children.Add(new TextBlock { Text = "Try adjusting your search query or selecting 'All' categories.", FontSize = 11, Foreground = TextSubtle, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
                 emptyNotice.Child = emptyStack;
                 detailStack.Children.Add(emptyNotice);
@@ -871,7 +871,7 @@ public partial class MainWindow
         var symStack = new StackPanel();
         symStack.Children.Add(new TextBlock
         {
-            Text = "âš ï¸  SYMPTOMS & PROBLEM OCCURRENCE",
+            Text = "SYMPTOMS & PROBLEM OCCURRENCE",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
             Foreground = WarningText,
@@ -900,7 +900,7 @@ public partial class MainWindow
         var causeStack = new StackPanel();
         causeStack.Children.Add(new TextBlock
         {
-            Text = "ðŸ’¡  ROOT CAUSE & TECHNICAL REMEDIATION",
+            Text = "ROOT CAUSE & TECHNICAL REMEDIATION",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
             Foreground = InfoText,
@@ -965,7 +965,7 @@ public partial class MainWindow
 
         var btnCopy = new Button
         {
-            Content = "ðŸ“‹ Copy",
+            Content = "Copy",
             Height = 24,
             Padding = new Thickness(10, 0, 10, 0),
             Margin = new Thickness(0, 0, 6, 0),
@@ -982,10 +982,10 @@ public partial class MainWindow
             try
             {
                 Clipboard.SetText(command);
-                btnCopy.Content = "âœ” Copied!";
+                btnCopy.Content = "\u2714 Copied!";
                 btnCopy.Background = new SolidColorBrush(Color.FromRgb(16, 185, 129));
                 await Task.Delay(1800);
-                btnCopy.Content = "ðŸ“‹ Copy";
+                btnCopy.Content = "Copy";
                 btnCopy.Background = new SolidColorBrush(Color.FromRgb(30, 41, 59));
             }
             catch { }
@@ -994,7 +994,7 @@ public partial class MainWindow
 
         var btnRun = new Button
         {
-            Content = isPowerShell ? "âš¡ Run in PS" : "âš¡ Run in CMD",
+            Content = isPowerShell ? "\u26A1 Run in PS" : "\u26A1 Run in CMD",
             Height = 24,
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 10.5,

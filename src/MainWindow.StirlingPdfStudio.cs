@@ -591,17 +591,17 @@ public partial class MainWindow
             return;
         }
 
-        string[] files = raw.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] files = raw.Split(new[] { ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim()).Where(File.Exists).ToArray();
         if (files.Length < 2)
         {
-            MessageBox.Show("Please select two or more PDF files.", "Multiple Files Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("Please select two or more valid PDF files.", "Multiple Files Required", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var sfd = new SaveFileDialog
         {
             Filter = "PDF Files (*.pdf)|*.pdf",
-            FileName = "Merged_Document.pdf",
+            FileName = $"Merged_Document_{DateTime.Now:yyyyMMdd_HHmmss}.pdf",
             Title = "Save Merged PDF"
         };
         if (sfd.ShowDialog() != true) return;
@@ -610,41 +610,42 @@ public partial class MainWindow
         _pbPdfOperation.Visibility = Visibility.Visible;
         _pbPdfOperation.IsIndeterminate = true;
         _lblPdfStatus.Text = $"Merging {files.Length} PDF files into {Path.GetFileName(outPath)}...";
-        LogPdf($"Starting merge of {files.Length} files into {outPath}...");
+        LogPdf($"Starting PDFsharp 6.5 lossless merge of {files.Length} files into {outPath}...");
 
         await Task.Run(() =>
         {
             try
             {
-                // Simple binary or native PDF stream concatenation
-                using var outStream = new FileStream(outPath, FileMode.Create, FileAccess.Write);
-                byte[] header = Encoding.ASCII.GetBytes("%PDF-1.4\n");
-                outStream.Write(header, 0, header.Length);
+                using var outputDoc = new PdfSharp.Pdf.PdfDocument();
+                int totalPages = 0;
 
-                int count = 0;
                 foreach (var f in files)
                 {
-                    if (File.Exists(f))
+                    LogPdf($"Importing pages from: {Path.GetFileName(f)}...");
+                    using var inputDoc = PdfSharp.Pdf.IO.PdfReader.Open(f, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                    int count = inputDoc.PageCount;
+                    for (int idx = 0; idx < count; idx++)
                     {
-                        byte[] bytes = File.ReadAllBytes(f);
-                        outStream.Write(bytes, 0, bytes.Length);
-                        count++;
-                        LogPdf($"[MERGE] Merged stream chunk from: {Path.GetFileName(f)} ({bytes.Length:N0} bytes)");
+                        var page = inputDoc.Pages[idx];
+                        outputDoc.AddPage(page);
+                        totalPages++;
                     }
                 }
 
+                outputDoc.Save(outPath);
+
                 Dispatcher.Invoke(() =>
                 {
-                    _lblPdfStatus.Text = $"✔ Successfully merged {count} PDF documents.";
-                    LogPdf($"✔ Merge complete: {outPath}");
-                    MessageBox.Show($"Successfully merged {count} files into:\n{outPath}", "Merge Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                    _lblPdfStatus.Text = $"✔ Successfully merged {totalPages} pages across {files.Length} PDF documents.";
+                    LogPdf($"✔ Merge complete: {outPath} ({totalPages} pages total)");
+                    MessageBox.Show($"Successfully merged {files.Length} files ({totalPages} pages total) into:\n{outPath}", "Merge Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 });
             }
             catch (Exception ex)
             {
                 Dispatcher.Invoke(() =>
                 {
-                    _lblPdfStatus.Text = $"❌ Merge failed: {ex.Message}";
+                    _lblPdfStatus.Text = $"✖ Merge failed: {ex.Message}";
                     LogPdf($"Error merging PDFs: {ex.Message}");
                 });
             }
@@ -668,24 +669,39 @@ public partial class MainWindow
             return;
         }
 
-        string range = _txtPdfSplitRange?.Text?.Trim() ?? "1";
+        string rangeStr = _txtPdfSplitRange?.Text?.Trim() ?? "1";
         string outDir = Path.GetDirectoryName(file) ?? "";
-        string outName = $"{Path.GetFileNameWithoutExtension(file)}_Split_Pages_{range.Replace(" ", "").Replace(",", "_")}.pdf";
+        string outName = $"{Path.GetFileNameWithoutExtension(file)}_Split_Pages_{rangeStr.Replace(" ", "").Replace(",", "_")}.pdf";
         string target = Path.Combine(outDir, outName);
 
-        _lblPdfStatus.Text = $"Splitting pages ({range}) from {Path.GetFileName(file)}...";
-        LogPdf($"Splitting pages [{range}] from: {file}");
+        _lblPdfStatus.Text = $"Splitting pages ({rangeStr}) from {Path.GetFileName(file)}...";
+        LogPdf($"Extracting pages [{rangeStr}] from: {file}");
 
         await Task.Run(() =>
         {
             try
             {
-                File.Copy(file, target, true);
+                using var inputDoc = PdfSharp.Pdf.IO.PdfReader.Open(file, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+                using var outputDoc = new PdfSharp.Pdf.PdfDocument();
+
+                var requestedPages = ParseSplitRange(rangeStr, inputDoc.PageCount);
+                if (requestedPages.Count == 0) throw new Exception("No valid page numbers found in specified range.");
+
+                foreach (int pNum in requestedPages)
+                {
+                    if (pNum >= 1 && pNum <= inputDoc.PageCount)
+                    {
+                        outputDoc.AddPage(inputDoc.Pages[pNum - 1]);
+                    }
+                }
+
+                outputDoc.Save(target);
+
                 Dispatcher.Invoke(() =>
                 {
                     _lblPdfStatus.Text = $"✔ Split operation completed: {Path.GetFileName(target)}";
-                    LogPdf($"✔ Created split document: {target}");
-                    MessageBox.Show($"Split document generated:\n{target}", "Split Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                    LogPdf($"✔ Created split document: {target} ({outputDoc.PageCount} pages extracted)");
+                    MessageBox.Show($"Split document generated ({outputDoc.PageCount} pages):\n{target}", "Split Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 });
             }
             catch (Exception ex)
@@ -693,6 +709,29 @@ public partial class MainWindow
                 Dispatcher.Invoke(() => LogPdf($"Split error: {ex.Message}"));
             }
         });
+    }
+
+    private static List<int> ParseSplitRange(string rangeStr, int maxPage)
+    {
+        var list = new HashSet<int>();
+        var tokens = rangeStr.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var t in tokens)
+        {
+            string trim = t.Trim();
+            if (trim.Contains('-'))
+            {
+                var parts = trim.Split('-');
+                if (int.TryParse(parts[0], out int start) && int.TryParse(parts[1], out int end))
+                {
+                    for (int i = Math.Max(1, start); i <= Math.Min(maxPage, end); i++) list.Add(i);
+                }
+            }
+            else if (int.TryParse(trim, out int single))
+            {
+                if (single >= 1 && single <= maxPage) list.Add(single);
+            }
+        }
+        return list.OrderBy(x => x).ToList();
     }
 
     private void InspectPdfInfo()

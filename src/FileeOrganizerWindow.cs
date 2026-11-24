@@ -1,5 +1,5 @@
 // =============================================================================
-// SVLL IT Workstation v1.4 â€” Filee Deep Organizer & Converter (Standalone Tool Popup)
+// SVLL IT Workstation v1.4 — Filee Deep Organizer & Converter (Standalone Tool Popup)
 // Integrated with open-source Filee (KnifeLemon/Filee).
 // Dedicated popup window matching Roomy standalone UX:
 // Local-first private file/image converter, duplicate scanner, and intelligent
@@ -80,7 +80,7 @@ public class FileeOrganizerWindow : Window
 
     public FileeOrganizerWindow()
     {
-        Title = "Filee â€” Local Media & File Converter & Deep Organizer";
+        Title = "Filee \u2014 Local Media & File Converter & Deep Organizer";
         Width = 1140;
         Height = 780;
         MinWidth = 920;
@@ -135,7 +135,7 @@ public class FileeOrganizerWindow : Window
 
         var titleStack = new StackPanel();
         var hRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        hRow.Children.Add(new TextBlock { Text = "ðŸ” ", FontSize = 22, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        hRow.Children.Add(new TextBlock { Text = "[FILEE]", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = AccentEmerald, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         hRow.Children.Add(new TextBlock { Text = "FILEE DEEP ORGANIZER & OFFLINE CONVERTER", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = TextDark, VerticalAlignment = VerticalAlignment.Center });
 
         var localPill = new Border
@@ -147,7 +147,7 @@ public class FileeOrganizerWindow : Window
             Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "100% Private Offline", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(220, 252, 231)) }
+            Child = new TextBlock { Text = "\u2714 100% Private Offline", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(220, 252, 231)) }
         };
         hRow.Children.Add(localPill);
         titleStack.Children.Add(hRow);
@@ -166,7 +166,7 @@ public class FileeOrganizerWindow : Window
 
         var btnOpenFolder = new Button
         {
-            Content = "ðŸ“   Open Repo Folder",
+            Content = "Open Repo Folder",
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(12, 7, 12, 7),
@@ -220,7 +220,7 @@ public class FileeOrganizerWindow : Window
 
         actStack.Children.Add(new TextBlock
         {
-            Text = "ðŸ“‚ TARGET DIRECTORY TO SCAN / ORGANIZE",
+            Text = "TARGET DIRECTORY TO SCAN / ORGANIZE",
             FontSize = 13,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark,
@@ -274,7 +274,7 @@ public class FileeOrganizerWindow : Window
 
         var btnFindDupes = new Button
         {
-            Content = "ðŸ”   1. Scan Duplicate Files (MD5 Hash)",
+            Content = "1. Scan Duplicate Files (MD5 Hash)",
             Height = 34,
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
@@ -290,7 +290,7 @@ public class FileeOrganizerWindow : Window
 
         var btnOrganize = new Button
         {
-            Content = "ðŸ“¦ 2. Auto-Organize by File Type",
+            Content = "2. Auto-Organize by File Type",
             Height = 34,
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
@@ -306,7 +306,7 @@ public class FileeOrganizerWindow : Window
 
         var btnLargeFiles = new Button
         {
-            Content = "ðŸ’¾ 3. Hunt Large Files (>100MB)",
+            Content = "3. Hunt Large Files (>100MB)",
             Height = 34,
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
@@ -338,7 +338,7 @@ public class FileeOrganizerWindow : Window
 
         convStack.Children.Add(new TextBlock
         {
-            Text = "ðŸ”„ 4. OFFLINE IMAGE & FORMAT CONVERTER",
+            Text = "4. OFFLINE IMAGE & FORMAT CONVERTER",
             FontSize = 13,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark,
@@ -408,7 +408,7 @@ public class FileeOrganizerWindow : Window
 
         var btnDoConvert = new Button
         {
-            Content = "ðŸ”„ Convert Now",
+            Content = "\u2714 Convert Now",
             Height = 30,
             FontSize = 11,
             FontWeight = FontWeights.Bold,
@@ -451,7 +451,7 @@ public class FileeOrganizerWindow : Window
 
         var btnOpenSelected = new Button
         {
-            Content = "ðŸ“   Open Selected In Explorer",
+            Content = "Open Selected In Explorer",
             FontSize = 11,
             Padding = new Thickness(8, 2, 8, 2),
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -516,7 +516,7 @@ public class FileeOrganizerWindow : Window
 
         logStack.Children.Add(new TextBlock
         {
-            Text = "ðŸ“  OPERATION CONSOLE LOG",
+            Text = "OPERATION CONSOLE LOG",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             Foreground = TextSubtle,
@@ -591,7 +591,7 @@ public class FileeOrganizerWindow : Window
             using var fs = new FileStream(outPath, FileMode.Create);
             encoder.Save(fs);
 
-            LogFilee($"âœ” Converted image saved to: {outPath}");
+            LogFilee($"\u2714 Converted image saved to: {outPath}");
             MessageBox.Show($"Image converted successfully!\nSaved to:\n{outPath}", "Conversion Complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
@@ -680,7 +680,7 @@ public class FileeOrganizerWindow : Window
                 {
                     _pbScanProgress.IsIndeterminate = false;
                     _pbScanProgress.Value = 100;
-                    _lblScanStatus.Text = $"Scan Complete â€” Found {dupesCount} duplicate copies (~{FormatSize(wastedBytes)} reclaimable).";
+                    _lblScanStatus.Text = $"Scan Complete \u2014 Found {dupesCount} duplicate copies (~{FormatSize(wastedBytes)} reclaimable).";
                     LogFilee($"Found {dupesCount} duplicates. Potential space to reclaim: {FormatSize(wastedBytes)}.");
                 });
             }
@@ -707,12 +707,12 @@ public class FileeOrganizerWindow : Window
 
         var confirm = MessageBox.Show(
             $"Auto-Organize will sort files in:\n{dir}\n\nInto structured subfolders:\n" +
-            "â€¢ Documents (pdf, docx, txt, xlsx, pptx)\n" +
-            "â€¢ Images (png, jpg, jpeg, bmp, gif, svg)\n" +
-            "â€¢ Videos (mp4, mkv, avi, mov)\n" +
-            "â€¢ Audio (mp3, wav, flac)\n" +
-            "â€¢ Archives (zip, rar, 7z, tar, gz)\n" +
-            "â€¢ Installers & Apps (exe, msi, iso)\n\nProceed?",
+            "\u2022 Documents (pdf, docx, txt, xlsx, pptx)\n" +
+            "\u2022 Images (png, jpg, jpeg, bmp, gif, svg)\n" +
+            "\u2022 Videos (mp4, mkv, avi, mov)\n" +
+            "\u2022 Audio (mp3, wav, flac)\n" +
+            "\u2022 Archives (zip, rar, 7z, tar, gz)\n" +
+            "\u2022 Installers & Apps (exe, msi, iso)\n\nProceed?",
             "Confirm Auto-Organize",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
@@ -761,7 +761,7 @@ public class FileeOrganizerWindow : Window
                                 FileName = fi.Name,
                                 SizeBytes = fi.Length,
                                 SizeDisplay = FormatSize(fi.Length),
-                                Category = $"Moved âžœ {targetSub}",
+                                Category = $"Moved \u2794 {targetSub}",
                                 FullPath = destFile
                             });
                         });
@@ -772,7 +772,7 @@ public class FileeOrganizerWindow : Window
                 {
                     _pbScanProgress.IsIndeterminate = false;
                     _pbScanProgress.Value = 100;
-                    _lblScanStatus.Text = $"Organization Complete â€” {moved} files categorized.";
+                    _lblScanStatus.Text = $"Organization Complete \u2014 {moved} files categorized.";
                     LogFilee($"Organization complete. {moved} files sorted.");
                     MessageBox.Show($"Successfully sorted {moved} files into neat category folders in:\n{dir}", "Organize Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 });

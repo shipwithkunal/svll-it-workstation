@@ -186,7 +186,7 @@ public class AdminPasswordDialog : Window
         }
         else
         {
-            _lblError.Text = "❌ Invalid IT Admin Password. Access Denied.";
+            _lblError.Text = "\u2716 Invalid IT Admin Password. Access Denied.";
             _lblError.Visibility = Visibility.Visible;
             _txtPassword.SelectAll();
             _txtPassword.Focus();

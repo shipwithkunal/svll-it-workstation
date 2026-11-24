@@ -1,5 +1,5 @@
 // =============================================================================
-// SVLL IT Workstation v1.4 â€” The Book of Secret Knowledge (Standalone Tool Popup)
+// SVLL IT Workstation v1.4 — The Book of Secret Knowledge (Standalone Tool Popup)
 // Integrated with trimstray/the-book-of-secret-knowledge.
 // Dedicated popup window matching Roomy standalone UX:
 // Curated vault of 150,000+ stars sysadmin one-liners, emergency triage commands,
@@ -70,7 +70,7 @@ public class SecretKnowledgeVaultWindow : Window
 
     public SecretKnowledgeVaultWindow()
     {
-        Title = "The Book of Secret Knowledge â€” Sysadmin, DevOps & Security Vault";
+        Title = "The Book of Secret Knowledge \u2014 Sysadmin, DevOps & Security Vault";
         Width = 1180;
         Height = 800;
         MinWidth = 920;
@@ -157,7 +157,7 @@ public class SecretKnowledgeVaultWindow : Window
 
         var titleStack = new StackPanel();
         var hRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        hRow.Children.Add(new TextBlock { Text = "ðŸ“–", FontSize = 22, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        hRow.Children.Add(new TextBlock { Text = "[VAULT]", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = AccentPurple, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         hRow.Children.Add(new TextBlock { Text = "THE BOOK OF SECRET KNOWLEDGE", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = TextDark, VerticalAlignment = VerticalAlignment.Center });
 
         var starPill = new Border
@@ -169,7 +169,7 @@ public class SecretKnowledgeVaultWindow : Window
             Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "â­  150,000+ Stars", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(243, 232, 255)) }
+            Child = new TextBlock { Text = "\u2605 150,000+ Stars", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(243, 232, 255)) }
         };
         hRow.Children.Add(starPill);
         titleStack.Children.Add(hRow);
@@ -188,7 +188,7 @@ public class SecretKnowledgeVaultWindow : Window
 
         var btnOpenDoc = new Button
         {
-            Content = "ðŸ“– Read Offline Markdown Book",
+            Content = "Read Offline Markdown Book",
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(12, 7, 12, 7),
@@ -203,7 +203,7 @@ public class SecretKnowledgeVaultWindow : Window
 
         var btnOpenFolder = new Button
         {
-            Content = "ðŸ“   Open Repo Folder",
+            Content = "Open Repo Folder",
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(12, 7, 12, 7),
@@ -316,7 +316,7 @@ public class SecretKnowledgeVaultWindow : Window
         var termHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         termHeader.Children.Add(new TextBlock
         {
-            Text = "ðŸ–¥ï¸  LIVE POWERSHELL EXECUTION CONSOLE",
+            Text = "LIVE POWERSHELL EXECUTION CONSOLE",
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = AccentEmerald,
@@ -326,7 +326,7 @@ public class SecretKnowledgeVaultWindow : Window
         var termActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var btnCopyTerm = new Button
         {
-            Content = "ðŸ“‹ Copy Output",
+            Content = "Copy Output",
             FontSize = 10,
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 6, 0),
@@ -365,12 +365,12 @@ public class SecretKnowledgeVaultWindow : Window
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             FontFamily = new FontFamily("Consolas, Courier New"),
-            FontSize = 11.5,
+            FontSize = 11,
             Padding = new Thickness(8),
-            Background = new SolidColorBrush(Color.FromRgb(5, 10, 20)),
+            Background = BgInput,
             Foreground = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            BorderThickness = new Thickness(0),
-            Text = $"Windows PowerShell 7 / 5.1 Interactive Shell â€” Standalone Tool Console Initialized.\nClick 'Run Live' on any command above to execute.\n\nPS > "
+            BorderBrush = BorderMuted,
+            Text = $"Windows PowerShell 7 / 5.1 Interactive Shell \u2014 Standalone Tool Console Initialized.\nClick 'Run Live' on any command above to execute.\n\nPS > "
         };
         Grid.SetRow(_txtTerminalOutput, 1);
         termStack.Children.Add(_txtTerminalOutput);
@@ -385,29 +385,22 @@ public class SecretKnowledgeVaultWindow : Window
 
     private void RenderCommandCards()
     {
-        if (_stackCommandCards == null) return;
         _stackCommandCards.Children.Clear();
+        string q = _txtSecretSearch?.Text?.Trim().ToLowerInvariant() ?? "";
+        string cat = _cmbSecretCategory?.SelectedItem?.ToString() ?? "All Categories";
 
-        string query = _txtSecretSearch?.Text?.Trim().ToLowerInvariant() ?? "";
-        string selectedCat = _cmbSecretCategory?.SelectedItem?.ToString() ?? "All Categories";
-
-        var filtered = _allCommands.Where(cmd =>
+        var filtered = _allCommands.Where(c =>
         {
-            if (selectedCat != "All Categories" && !string.Equals(cmd.Category, selectedCat, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (string.IsNullOrEmpty(query)) return true;
-
-            return cmd.Title.ToLowerInvariant().Contains(query) ||
-                   cmd.Description.ToLowerInvariant().Contains(query) ||
-                   cmd.CommandText.ToLowerInvariant().Contains(query) ||
-                   cmd.Tags.ToLowerInvariant().Contains(query);
+            bool matchCat = cat == "All Categories" || c.Category.Equals(cat, StringComparison.OrdinalIgnoreCase);
+            bool matchQuery = string.IsNullOrEmpty(q) ||
+                              c.Title.ToLowerInvariant().Contains(q) ||
+                              c.Description.ToLowerInvariant().Contains(q) ||
+                              c.CommandText.ToLowerInvariant().Contains(q) ||
+                              c.Tags.ToLowerInvariant().Contains(q);
+            return matchCat && matchQuery;
         }).ToList();
 
-        if (_lblCommandCount != null)
-        {
-            _lblCommandCount.Text = $"{filtered.Count} of {_allCommands.Count} Commands";
-        }
+        _lblCommandCount.Text = $"{filtered.Count} of {_allCommands.Count} Commands Shown";
 
         foreach (var cmd in filtered)
         {
@@ -417,34 +410,35 @@ public class SecretKnowledgeVaultWindow : Window
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14),
+                Padding = new Thickness(14, 12, 14, 12),
                 Margin = new Thickness(0, 0, 0, 10)
             };
+
             var cardStack = new StackPanel();
 
-            // Header Row
-            var hRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            hRow.Children.Add(new TextBlock
-            {
-                Text = cmd.Title,
-                FontSize = 12.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = TextDark
-            });
-
+            // Header Row: Title & Category Pill
+            var cHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             var catPill = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(30, 58, 138)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(59, 130, 246)),
+                Background = BgInput,
+                BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1, 6, 1),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Child = new TextBlock { Text = cmd.Category, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(191, 219, 254)) }
+                Padding = new Thickness(6, 2, 6, 2)
             };
+            catPill.Child = new TextBlock { Text = cmd.Category, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = AccentPurple };
             DockPanel.SetDock(catPill, Dock.Right);
-            hRow.Children.Add(catPill);
-            cardStack.Children.Add(hRow);
+            cHeader.Children.Add(catPill);
+
+            var titleTb = new TextBlock
+            {
+                Text = cmd.Title,
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                Foreground = TextDark
+            };
+            cHeader.Children.Add(titleTb);
+            cardStack.Children.Add(cHeader);
 
             // Description
             cardStack.Children.Add(new TextBlock
@@ -481,7 +475,7 @@ public class SecretKnowledgeVaultWindow : Window
 
             var btnCopy = new Button
             {
-                Content = "ðŸ“‹ Copy",
+                Content = "Copy",
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Padding = new Thickness(12, 0, 12, 0),
@@ -505,7 +499,7 @@ public class SecretKnowledgeVaultWindow : Window
 
             var btnRun = new Button
             {
-                Content = "âš¡ Run Live",
+                Content = "\u26A1 Run Live",
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Padding = new Thickness(14, 0, 14, 0),
@@ -551,19 +545,19 @@ public class SecretKnowledgeVaultWindow : Window
 
                 string stdout = proc.StandardOutput.ReadToEnd();
                 string stderr = proc.StandardError.ReadToEnd();
-                proc.WaitForExit(15000);
+                proc.WaitForExit();
 
                 Dispatcher.Invoke(() =>
                 {
                     if (!string.IsNullOrEmpty(stdout))
                     {
-                        _txtTerminalOutput.AppendText(stdout);
+                        _txtTerminalOutput.AppendText(stdout + "\n");
                     }
                     if (!string.IsNullOrEmpty(stderr))
                     {
-                        _txtTerminalOutput.AppendText($"[STDERR]\n{stderr}\n");
+                        _txtTerminalOutput.AppendText("[STDERR] " + stderr + "\n");
                     }
-                    _txtTerminalOutput.AppendText($"\n[Exit Code: {proc.ExitCode}] Finished.\nPS > ");
+                    _txtTerminalOutput.AppendText($"[EXIT CODE: {proc.ExitCode}]\nPS > ");
                     _txtTerminalOutput.ScrollToEnd();
                 });
             }
@@ -571,7 +565,7 @@ public class SecretKnowledgeVaultWindow : Window
             {
                 Dispatcher.Invoke(() =>
                 {
-                    _txtTerminalOutput.AppendText($"[Execution Exception: {ex.Message}]\nPS > ");
+                    _txtTerminalOutput.AppendText($"\n[EXECUTION ERROR] {ex.Message}\nPS > ");
                     _txtTerminalOutput.ScrollToEnd();
                 });
             }
@@ -580,24 +574,19 @@ public class SecretKnowledgeVaultWindow : Window
 
     private void OpenFullMarkdownBook()
     {
-        string dir = GetSecretKnowledgeRepoDir();
-        string readme = Path.Combine(dir, "README.md");
-        if (File.Exists(readme))
+        try
         {
-            try
+            string repoDir = GetSecretKnowledgeRepoDir();
+            string mdPath = Path.Combine(repoDir, "README.md");
+            if (File.Exists(mdPath))
             {
-                Process.Start(new ProcessStartInfo(readme) { UseShellExecute = true });
-                _txtTerminalOutput.AppendText($"\n[{DateTime.Now:HH:mm:ss}] Opened full markdown book in default viewer: {readme}\nPS > ");
-                _txtTerminalOutput.ScrollToEnd();
+                Process.Start("notepad.exe", mdPath);
             }
-            catch (Exception ex)
+            else
             {
-                MessageBox.Show($"Notice: {ex.Message}", "Viewer Info", MessageBoxButton.OK, MessageBoxImage.Information);
+                Process.Start("explorer.exe", repoDir);
             }
         }
-        else
-        {
-            MessageBox.Show($"Markdown book not found at:\n{readme}\nPlease clone the repository in Repo Vault.", "File Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        catch { }
     }
 }
