@@ -43,6 +43,12 @@ public class RemoteDeviceItem
     public string RemotePassword { get; set; } = "SVLL@Remote2026";
     /// <summary>Active remote engine: "UltraRemote", "AnyDesk", or "Mesh"</summary>
     public string RemoteEngine { get; set; } = "UltraRemote";
+
+    // --- NEON v2.0 Telemetry fields ---
+    public string AgentEngine { get; set; } = "";
+    public int MonitorCount { get; set; } = 1;
+    public long UptimeSeconds { get; set; } = 0;
+    public string AppVersion { get; set; } = "";
 }
 
 public class ComplaintTicket

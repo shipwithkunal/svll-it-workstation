@@ -842,14 +842,14 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
-                        <span>Client Workstation Setup (<span class="dyn-ver">v1.5.5</span>)</span>
+                        <span>Client Workstation Setup (<span class="dyn-ver">v1.5.6</span>)</span>
                     </h3>
-                    <p>Inbuilt Mesh Agent, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; AegisMesh 5055</p>
+                    <p>Inbuilt NEON v2.0 &amp; Mesh Agent, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; NEON 5055</p>
                 </div>
-                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.5.5-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.5</span> .EXE</a>
+                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.5.6-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.6</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (User <span class="dyn-ver">v1.5.5</span>):</div>
+            <div class="snippet-label">🏢 PowerShell One-Click Deployment (User <span class="dyn-ver">v1.5.6</span>):</div>
             <div class="code-snippet">
                 <span id="clientLanCmd">irm http://192.168.10.222:5000/u | iex</span>
                 <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
@@ -868,14 +868,14 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #8b5cf6; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
-                        <span>IT Admin Command Center Setup (<span class="dyn-ver">v1.5.5</span>)</span>
+                        <span>IT Admin Command Center Setup (<span class="dyn-ver">v1.5.6</span>)</span>
                     </h3>
-                    <p>Fluent 2.0 Modern UI, Fleet Console, 60 FPS Remote, Turbo Share &amp; CCTV Wall</p>
+                    <p>Fluent 2.0 Modern UI, NEON v2.0 Viewer, Fleet Console, Turbo Share &amp; CCTV Wall</p>
                 </div>
-                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.5</span> .EXE</a>
+                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.6</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (Admin <span class="dyn-ver">v1.5.5</span>):</div>
+            <div class="snippet-label">🏢 PowerShell One-Click Deployment (Admin <span class="dyn-ver">v1.5.6</span>):</div>
             <div class="code-snippet">
                 <span id="adminLanCmd">irm http://192.168.10.222:5000/a | iex</span>
                 <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
@@ -900,7 +900,7 @@ public static class DashboardHtml
             <div class="stat-value" style="color: #34d399;" id="onlineCount">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">🛰️ Mesh Active</div>
+            <div class="stat-label">⚡ NEON / Mesh Active</div>
             <div class="stat-value" style="color: #c4b5fd;" id="meshCount">0</div>
         </div>
         <div class="stat-card">
@@ -923,6 +923,7 @@ public static class DashboardHtml
             <button class="tab-btn active" onclick="setFilterTab('all', this)">All</button>
             <button class="tab-btn" onclick="setFilterTab('online', this)">🟢 Online</button>
             <button class="tab-btn" onclick="setFilterTab('alerts', this)">⚠️ Alerts</button>
+            <button class="tab-btn" onclick="setFilterTab('neon', this)">⚡ NEON v2</button>
             <button class="tab-btn" onclick="setFilterTab('mesh', this)">🛰️ Mesh</button>
             <input type="text" id="filterInput" class="filter-input" placeholder="Search hostname, IP, user, branch, serial..." oninput="renderFleet()">
         </div>
@@ -1042,6 +1043,8 @@ public static class DashboardHtml
     <script>
         let devicesData = [];
         let ticketsData = [];
+        let lastFleetRaw = '';
+        let lastTicketsRaw = '';
         let currentTicketId = null;
         let activeTab = 'all';
         let deleteTargetHostname = null;
@@ -1122,21 +1125,38 @@ public static class DashboardHtml
                 const fRes = await fetch('/panel/api/fleet');
                 if (fRes.status === 401) { window.location.reload(); return; }
                 if (fRes.ok) {
-                    devicesData = await fRes.json();
-                    renderFleet();
+                    const rawFleet = await fRes.text();
+                    if (rawFleet !== lastFleetRaw) {
+                        lastFleetRaw = rawFleet;
+                        devicesData = JSON.parse(rawFleet);
+                        renderFleet();
+                    }
                 }
 
                 const tRes = await fetch('/panel/api/tickets');
                 if (tRes.status === 401) { window.location.reload(); return; }
                 if (tRes.ok) {
-                    ticketsData = await tRes.json();
-                    renderTickets();
+                    const rawTickets = await tRes.text();
+                    if (rawTickets !== lastTicketsRaw) {
+                        lastTicketsRaw = rawTickets;
+                        ticketsData = JSON.parse(rawTickets);
+                        renderTickets();
+                    }
                 }
 
                 document.getElementById('lastRefresh').innerText = 'Last updated: ' + new Date().toLocaleTimeString();
             } catch (e) {
                 console.error('Fetch error:', e);
             }
+        }
+
+        function formatUptime(sec) {
+            const s = Number(sec || 0);
+            if (s <= 0) return '-';
+            const d = Math.floor(s / 86400);
+            const h = Math.floor((s % 86400) / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
         }
 
         function renderFleet() {
@@ -1151,7 +1171,7 @@ public static class DashboardHtml
             devicesData.forEach(d => {
                 if (d.status === 'Online') online++;
                 if (d.status === 'SupportRequested') alerts++;
-                if (d.meshAgentRunning) meshCount++;
+                if (d.meshAgentRunning || (d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0)) meshCount++;
             });
 
             document.getElementById('totalCount').innerText = total;
@@ -1162,12 +1182,14 @@ public static class DashboardHtml
             const filtered = devicesData.filter(d => {
                 const isOnline = d.status === 'Online';
                 const isAlert = d.status === 'SupportRequested';
+                const hasNeon = Boolean(d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0);
 
                 if (activeTab === 'online' && !isOnline && !isAlert) return false;
                 if (activeTab === 'alerts' && !isAlert) return false;
+                if (activeTab === 'neon' && !hasNeon) return false;
                 if (activeTab === 'mesh' && !d.meshAgentRunning) return false;
 
-                const fullStr = `${d.hostname} ${d.loggedInUser} ${d.branchLocation} ${d.ipAddress} ${d.macAddress} ${d.serialNumber} ${d.supportRequestMessage}`.toLowerCase();
+                const fullStr = `${d.hostname} ${d.loggedInUser} ${d.branchLocation} ${d.ipAddress} ${d.macAddress} ${d.serialNumber} ${d.supportRequestMessage} ${d.agentEngine || ''} ${d.appVersion || ''}`.toLowerCase();
                 return fullStr.includes(query);
             });
 
@@ -1193,9 +1215,15 @@ public static class DashboardHtml
                 const cpuBarColor = cpuVal > 80 ? 'var(--status-red)' : cpuVal > 50 ? 'var(--status-amber)' : 'var(--accent-cyan)';
                 const ramBarColor = ramVal > 85 ? 'var(--status-red)' : 'var(--svll-blue)';
 
+                const hasNeon = Boolean(d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0);
+                const neonBadge = hasNeon
+                    ? `<span class="badge badge-online" style="font-size:10px; padding:1px 6px;">⚡ ${escHtml(d.agentEngine)}</span>`
+                    : '';
                 const meshBadge = d.meshAgentRunning
                     ? '<span class="badge badge-mesh">✓ Mesh Active</span>'
                     : '<span style="color:var(--text-muted); font-size:11px;">Mesh Standby</span>';
+                const dispInfo = hasNeon ? `<span style="font-size:10.5px; color:#94a3b8; margin-left:4px;">🖥️ ${Number(d.monitorCount || 1)} Disp &bull; ⏱️ ${formatUptime(d.uptimeSeconds)}</span>` : '';
+                const verInfo = d.appVersion ? `<span style="font-size:10px; color:#60a5fa; margin-left:4px;">v${escHtml(d.appVersion)}</span>` : '';
 
                 const rdpTarget = escHtml(d.ipAddress || d.hostname || '');
                 const cleanId = escHtml((d.remoteId || d.hostname || '').replace(/ /g, ''));
@@ -1203,8 +1231,8 @@ public static class DashboardHtml
                 return `
                     <tr>
                         <td>
-                            <strong style="font-size:14px; color:#f8fafc;">${escHtml(d.hostname)}</strong>
-                            <div style="font-size:11px; margin-top:4px;">${meshBadge}</div>
+                            <strong style="font-size:14px; color:#f8fafc;">${escHtml(d.hostname)}</strong>${verInfo}
+                            <div style="font-size:11px; margin-top:4px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">${neonBadge}${meshBadge}${dispInfo}</div>
                         </td>
                         <td>${statusBadge}</td>
                         <td>
@@ -1236,7 +1264,7 @@ public static class DashboardHtml
                         </td>
                         <td>
                             <div style="font-size:11.5px; margin-bottom:3px;">
-                                <strong style="color:#38bdf8;">AegisMesh:</strong>
+                                <strong style="color:#38bdf8;">NEON / Remote:</strong>
                                 <code style="color:#6ee7b7; cursor:pointer;" data-copy="${cleanId}" onclick="copyTextValue(this.dataset.copy, 'Copied ID: ' + this.dataset.copy)" title="Click to copy">${cleanId}</code>
                             </div>
                             <div style="font-size:11px;">
@@ -1509,7 +1537,7 @@ public static class DashboardHtml
             applyRelayTheme(savedTheme);
         } catch {}
 
-        setInterval(() => { if (_autoRefreshOn) fetchData(); }, 4000);
+        setInterval(() => { if (_autoRefreshOn && !document.hidden) fetchData(); }, 4000);
         fetchServerVersion();
         fetchData();
     </script>

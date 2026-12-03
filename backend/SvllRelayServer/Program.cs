@@ -689,7 +689,11 @@ public class DatabaseService
                 LastSeen TEXT,
                 RemoteId TEXT,
                 RemotePassword TEXT,
-                RemoteEngine TEXT
+                RemoteEngine TEXT,
+                AgentEngine TEXT,
+                MonitorCount INTEGER,
+                UptimeSeconds INTEGER,
+                AppVersion TEXT
             );
 
             CREATE TABLE IF NOT EXISTS Tickets (
@@ -723,6 +727,10 @@ public class DatabaseService
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN RemoteId TEXT;"; m.ExecuteNonQuery(); } catch { }
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN RemotePassword TEXT;"; m.ExecuteNonQuery(); } catch { }
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN RemoteEngine TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN AgentEngine TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN MonitorCount INTEGER;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN UptimeSeconds INTEGER;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN AppVersion TEXT;"; m.ExecuteNonQuery(); } catch { }
     }
 
     public void UpsertDevice(DeviceRecord d)
@@ -734,11 +742,11 @@ public class DatabaseService
             INSERT INTO Devices (Hostname,Id,IpAddress,MacAddress,SerialNumber,BranchLocation,LoggedInUser,
                 AnyDeskId,AnyDeskInstalled,RdpEnabled,Status,SupportRequestMessage,CpuLoadPercent,
                 RamUsagePercent,DiskFreePercent,OsVersion,OsBuild,MeshNodeId,MeshAgentRunning,LastSeen,
-                RemoteId,RemotePassword,RemoteEngine)
+                RemoteId,RemotePassword,RemoteEngine,AgentEngine,MonitorCount,UptimeSeconds,AppVersion)
             VALUES ($Hostname,$Id,$IpAddress,$MacAddress,$SerialNumber,$BranchLocation,$LoggedInUser,
                 $AnyDeskId,$AnyDeskInstalled,$RdpEnabled,$Status,$SupportRequestMessage,$CpuLoadPercent,
                 $RamUsagePercent,$DiskFreePercent,$OsVersion,$OsBuild,$MeshNodeId,$MeshAgentRunning,$LastSeen,
-                $RemoteId,$RemotePassword,$RemoteEngine)
+                $RemoteId,$RemotePassword,$RemoteEngine,$AgentEngine,$MonitorCount,$UptimeSeconds,$AppVersion)
             ON CONFLICT(Hostname) DO UPDATE SET
                 Id=$Id, IpAddress=$IpAddress, MacAddress=$MacAddress, SerialNumber=$SerialNumber,
                 BranchLocation=$BranchLocation, LoggedInUser=$LoggedInUser, AnyDeskId=$AnyDeskId,
@@ -746,7 +754,8 @@ public class DatabaseService
                 SupportRequestMessage=$SupportRequestMessage, CpuLoadPercent=$CpuLoadPercent,
                 RamUsagePercent=$RamUsagePercent, DiskFreePercent=$DiskFreePercent, OsVersion=$OsVersion,
                 OsBuild=$OsBuild, MeshNodeId=$MeshNodeId, MeshAgentRunning=$MeshAgentRunning, LastSeen=$LastSeen,
-                RemoteId=$RemoteId, RemotePassword=$RemotePassword, RemoteEngine=$RemoteEngine;
+                RemoteId=$RemoteId, RemotePassword=$RemotePassword, RemoteEngine=$RemoteEngine,
+                AgentEngine=$AgentEngine, MonitorCount=$MonitorCount, UptimeSeconds=$UptimeSeconds, AppVersion=$AppVersion;
             """;
         cmd.Parameters.AddWithValue("$Hostname", d.Hostname);
         cmd.Parameters.AddWithValue("$Id", d.Id ?? "");
@@ -771,6 +780,10 @@ public class DatabaseService
         cmd.Parameters.AddWithValue("$RemoteId", d.RemoteId ?? "");
         cmd.Parameters.AddWithValue("$RemotePassword", d.RemotePassword ?? "");
         cmd.Parameters.AddWithValue("$RemoteEngine", d.RemoteEngine ?? "UltraRemote");
+        cmd.Parameters.AddWithValue("$AgentEngine", d.AgentEngine ?? "");
+        cmd.Parameters.AddWithValue("$MonitorCount", d.MonitorCount);
+        cmd.Parameters.AddWithValue("$UptimeSeconds", d.UptimeSeconds);
+        cmd.Parameters.AddWithValue("$AppVersion", d.AppVersion ?? "");
         cmd.ExecuteNonQuery();
     }
 
@@ -808,10 +821,34 @@ public class DatabaseService
                 LastSeen = DateTime.Parse(reader.GetString(reader.GetOrdinal("LastSeen"))),
                 RemoteId = GetSafeString(reader, "RemoteId"),
                 RemotePassword = GetSafeString(reader, "RemotePassword", "SVLL@Remote2026"),
-                RemoteEngine = GetSafeString(reader, "RemoteEngine", "UltraRemote")
+                RemoteEngine = GetSafeString(reader, "RemoteEngine", "UltraRemote"),
+                AgentEngine = GetSafeString(reader, "AgentEngine"),
+                MonitorCount = GetSafeInt(reader, "MonitorCount", 1),
+                UptimeSeconds = GetSafeLong(reader, "UptimeSeconds", 0),
+                AppVersion = GetSafeString(reader, "AppVersion")
             });
         }
         return list;
+    }
+
+    private static int GetSafeInt(SqliteDataReader r, string col, int fallback = 0)
+    {
+        try
+        {
+            int ord = r.GetOrdinal(col);
+            return r.IsDBNull(ord) ? fallback : r.GetInt32(ord);
+        }
+        catch { return fallback; }
+    }
+
+    private static long GetSafeLong(SqliteDataReader r, string col, long fallback = 0)
+    {
+        try
+        {
+            int ord = r.GetOrdinal(col);
+            return r.IsDBNull(ord) ? fallback : r.GetInt64(ord);
+        }
+        catch { return fallback; }
     }
 
     private static string GetSafeString(SqliteDataReader r, string col, string defaultVal = "")
@@ -1006,6 +1043,10 @@ public class DeviceRecord
     public string RemoteId { get; set; } = "";
     public string RemotePassword { get; set; } = "SVLL@Remote2026";
     public string RemoteEngine { get; set; } = "UltraRemote";
+    public string AgentEngine { get; set; } = "";
+    public int MonitorCount { get; set; } = 1;
+    public long UptimeSeconds { get; set; } = 0;
+    public string AppVersion { get; set; } = "";
 }
 
 public class TicketRecord

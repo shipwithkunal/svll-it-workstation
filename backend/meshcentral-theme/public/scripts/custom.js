@@ -289,22 +289,23 @@
                         '</div>' +
                     '</div>' +
 
-                    /* Card 3: SVLL Integration & Session Summary */
+                    /* Card 3: SVLL Integration & NEON Agent v2.0 Bridge */
                     '<div class="svll-adv-card svll-adv-wide">' +
                         '<div class="svll-adv-card-head">' +
-                            '<h3>SVLL Command Center Bridge &amp; Session Status</h3>' +
-                            '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected</span>' +
+                            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.5.6)</h3>' +
+                            '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected · Low-CPU Mode</span>' +
                         '</div>' +
                         '<div class="svll-adv-stats">' +
                             '<div class="svll-stat"><span class="svll-stat-k">Signed-In Admin</span><strong id="svllStatUser">-</strong></div>' +
                             '<div class="svll-stat"><span class="svll-stat-k">Total Nodes</span><strong id="svllStatNodes">0</strong></div>' +
                             '<div class="svll-stat"><span class="svll-stat-k">Online Agents</span><strong id="svllStatOnline" style="color:#34d399">0</strong></div>' +
                             '<div class="svll-stat"><span class="svll-stat-k">Device Groups</span><strong id="svllStatGroups">0</strong></div>' +
-                            '<div class="svll-stat"><span class="svll-stat-k">Active Theme</span><strong id="svllStatTheme">Dark</strong></div>' +
+                            '<div class="svll-stat"><span class="svll-stat-k">NEON / Theme</span><strong id="svllStatTheme">Dark</strong></div>' +
                         '</div>' +
                         '<div class="svll-adv-footer-actions">' +
                             '<div class="svll-btn-row">' +
-                                '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open SVLL Fleet Relay (:5000)</button>' +
+                                '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open NEON Fleet Relay (:5000)</button>' +
+                                '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.5.6</button>' +
                                 '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset UI to SVLL Defaults</button>' +
                             '</div>' +
                             '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
@@ -451,8 +452,11 @@
             try { if (typeof p10showMeshRouterDialog === 'function') p10showMeshRouterDialog(); } catch (e) { }
         },
         openRelayPortal: function () {
-            var proto = (window.location.protocol === 'https:' && window.location.hostname !== '192.168.10.222') ? 'http:' : 'http:';
-            var url = proto + '//' + window.location.hostname + ':5000/panel';
+            var url = 'http://' + window.location.hostname + ':5000/panel';
+            window.open(url, '_blank');
+        },
+        openDownloadUser: function () {
+            var url = 'http://' + window.location.hostname + ':5000/download/user';
             window.open(url, '_blank');
         },
         setDesktopProfile: function (key) {

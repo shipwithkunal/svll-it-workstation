@@ -282,6 +282,10 @@ public class CloudSyncService
             DiskFreePercent = diskFree,
             MeshAgentRunning = !isAdminHost && meshRunning,
             MeshNodeId = isAdminHost ? "" : meshNodeId,
+            AgentEngine = isAdminHost ? "NEON/2.0 (Admin)" : NeonAgentService.EngineVersion,
+            MonitorCount = MeshScreenCapture.GetMonitors().Count,
+            UptimeSeconds = Environment.TickCount64 / 1000,
+            AppVersion = BuildConstants.AppVersion,
             LastSeen = DateTime.Now,
             IsLocalHost = true
         };

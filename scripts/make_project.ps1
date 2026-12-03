@@ -19,7 +19,7 @@ $installerDir = Join-Path $projectRoot "installer"
 $releaseDir = Join-Path $projectRoot "release"
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  Building SVLL IT Support Workstation v1.5.5 (Dual Editions)" -ForegroundColor Cyan
+Write-Host "  Building SVLL IT Support Workstation v1.5.6 (Dual Editions)" -ForegroundColor Cyan
 Write-Host "  Project Directory: $projectRoot" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
@@ -347,10 +347,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host "  SVLL v1.5.5 DUAL BUILDS COMPLETED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host "  SVLL v1.5.6 DUAL BUILDS COMPLETED SUCCESSFULLY!" -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
-$adminPkg = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe"
-$userPkg = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.5.5-Setup.exe"
+$adminPkg = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe"
+$userPkg = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.5.6-Setup.exe"
 $relayRoot = "C:\svll-relay"
 $relayDownloads = "C:\svll-relay\downloads"
 if (-not (Test-Path $relayDownloads)) { New-Item -ItemType Directory -Path $relayDownloads -Force | Out-Null }
@@ -372,12 +372,12 @@ if (Test-Path $adminPkg) {
 
     # Standalone un-versioned + Full Offline setup aliases
     $adminAlias = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-Setup.exe"
-    $adminFullOffline = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.5-FullOffline-Admin-Setup.exe"
+    $adminFullOffline = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.6-FullOffline-Admin-Setup.exe"
     Copy-Item $adminPkg $adminAlias -Force
     Copy-Item $adminPkg $adminFullOffline -Force
-    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe") -Force
+    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe") -Force
     Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Admin-Setup.exe") -Force
-    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-v1.5.5-FullOffline-Admin-Setup.exe") -Force
+    Copy-Item $adminPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-v1.5.6-FullOffline-Admin-Setup.exe") -Force
     Write-Host "  [Admin Full Offline] $adminFullOffline" -ForegroundColor Cyan
 }
 if (Test-Path $userPkg) {
@@ -386,16 +386,16 @@ if (Test-Path $userPkg) {
 
     # Standalone un-versioned + Full Offline setup aliases
     $userAlias = Join-Path $releaseDir "SVLL-IT-Workstation-User-Setup.exe"
-    $userFullOffline = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.5-FullOffline-User-Setup.exe"
+    $userFullOffline = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.6-FullOffline-User-Setup.exe"
     Copy-Item $userPkg $userAlias -Force
     Copy-Item $userPkg $userFullOffline -Force
-    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-v1.5.5-Setup.exe") -Force
+    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-v1.5.6-Setup.exe") -Force
     Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-User-Setup.exe") -Force
-    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-v1.5.5-FullOffline-User-Setup.exe") -Force
+    Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-v1.5.6-FullOffline-User-Setup.exe") -Force
     Write-Host "  [User Full Offline]  $userFullOffline" -ForegroundColor Cyan
 
     # Create generic Setup alias for backward-compatible in-app updaters
-    $legacySetup = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.5-Setup.exe"
+    $legacySetup = Join-Path $releaseDir "SVLL-IT-Workstation-v1.5.6-Setup.exe"
     Copy-Item $userPkg $legacySetup -Force
     Copy-Item $userPkg (Join-Path $relayDownloads "SVLL-IT-Workstation-Setup.exe") -Force
     Write-Host "  [Legacy Updater Alias] $legacySetup" -ForegroundColor Cyan
@@ -406,15 +406,15 @@ $usbKitDir = Join-Path $releaseDir "SVLL-USB-Offline-Deployment-Kit"
 if (Test-Path $usbKitDir) { Remove-Item $usbKitDir -Recurse -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Path $usbKitDir -Force | Out-Null
 
-if (Test-Path $userPkg) { Copy-Item $userPkg (Join-Path $usbKitDir "SVLL-IT-Workstation-User-v1.5.5-Setup.exe") -Force }
-if (Test-Path $adminPkg) { Copy-Item $adminPkg (Join-Path $usbKitDir "SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe") -Force }
+if (Test-Path $userPkg) { Copy-Item $userPkg (Join-Path $usbKitDir "SVLL-IT-Workstation-User-v1.5.6-Setup.exe") -Force }
+if (Test-Path $adminPkg) { Copy-Item $adminPkg (Join-Path $usbKitDir "SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe") -Force }
 if (Test-Path $certPath) { Copy-Item $certPath (Join-Path $usbKitDir "svll_cert.cer") -Force }
 
 $userBat = @"
 @echo off
-title SVLL IT Support Workstation v1.5.5 - 1-Click Offline Installer
+title SVLL IT Support Workstation v1.5.6 - 1-Click Offline Installer
 echo ============================================================================
-echo   Shree Vasu Logistics Limited - 1-Click Offline Setup (User Edition v1.5.5)
+echo   Shree Vasu Logistics Limited - 1-Click Offline Setup (User Edition v1.5.6)
 echo ============================================================================
 echo.
 net session >nul 2>&1
@@ -424,10 +424,10 @@ if %errorlevel% equ 0 (
     certutil.exe -addstore -f "TrustedPublisher" "%~dp0svll_cert.cer" >nul 2>&1
 )
 echo [2/2] Installing User Edition completely offline (.NET 9 Runtime + App + Tools)...
-"%~dp0SVLL-IT-Workstation-User-v1.5.5-Setup.exe" /SILENT /NORESTART /CLOSEAPPLICATIONS /SP-
+"%~dp0SVLL-IT-Workstation-User-v1.5.6-Setup.exe" /SILENT /NORESTART /CLOSEAPPLICATIONS /SP-
 if %errorlevel% equ 0 (
     echo.
-    echo [SUCCESS] SVLL IT Support Workstation v1.5.5 installed successfully!
+    echo [SUCCESS] SVLL IT Support Workstation v1.5.6 installed successfully!
 ) else (
     echo.
     echo [INFO] Setup finished with exit code %errorlevel%.
@@ -438,9 +438,9 @@ Set-Content -Path (Join-Path $usbKitDir "1-Click_Install_User_Offline.bat") -Val
 
 $adminBat = @"
 @echo off
-title SVLL IT Workstation Admin Edition v1.5.5 - 1-Click Offline Installer
+title SVLL IT Workstation Admin Edition v1.5.6 - 1-Click Offline Installer
 echo ============================================================================
-echo   Shree Vasu Logistics Limited - 1-Click Offline Setup (Admin Edition v1.5.5)
+echo   Shree Vasu Logistics Limited - 1-Click Offline Setup (Admin Edition v1.5.6)
 echo ============================================================================
 echo.
 net session >nul 2>&1
@@ -450,10 +450,10 @@ if %errorlevel% equ 0 (
     certutil.exe -addstore -f "TrustedPublisher" "%~dp0svll_cert.cer" >nul 2>&1
 )
 echo [2/2] Installing Admin Edition completely offline (.NET 9 Runtime + App + Tools)...
-"%~dp0SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe" /SILENT /NORESTART /CLOSEAPPLICATIONS /SP-
+"%~dp0SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe" /SILENT /NORESTART /CLOSEAPPLICATIONS /SP-
 if %errorlevel% equ 0 (
     echo.
-    echo [SUCCESS] SVLL IT Workstation Admin Edition v1.5.5 installed successfully!
+    echo [SUCCESS] SVLL IT Workstation Admin Edition v1.5.6 installed successfully!
 ) else (
     echo.
     echo [INFO] Setup finished with exit code %errorlevel%.
@@ -480,7 +480,7 @@ pause
 Set-Content -Path (Join-Path $usbKitDir "1-Click_Trust_Corporate_Certificate.bat") -Value $certBat -Encoding Ascii
 
 $readmeTxt = @"
-SVLL IT Workstation v1.5.5 - Full Offline USB / Disk Deployment Kit
+SVLL IT Workstation v1.5.6 - Full Offline USB / Disk Deployment Kit
 ==================================================================
 
 How to deploy on any offline Windows 10/11 (x64) workstation:
@@ -504,7 +504,7 @@ Write-Host "  [USB Offline Kit] $usbKitDir" -ForegroundColor Green
 # 6. Generate CHECKSUMS.txt
 $checksumsFile = Join-Path $releaseDir "CHECKSUMS.txt"
 $hashLines = @()
-Get-ChildItem -Path $releaseDir -Filter "*1.5.5*" -File | ForEach-Object {
+Get-ChildItem -Path $releaseDir -Filter "*1.5.6*" -File | ForEach-Object {
     $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
     $hashLines += "$hash  $($_.Name)"
 }
