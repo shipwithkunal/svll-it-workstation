@@ -223,5 +223,96 @@ namespace SVLL_IT_Workstation.Tests
             Assert.Equal(1.0f, currentZoom);
             Assert.Equal(4, currentGrid); // Still in 4x4 quad view!
         }
+
+        [Theory]
+        [InlineData(1, 1, 1, 1)]
+        [InlineData(4, 4, 2, 2)]
+        [InlineData(8, 9, 3, 3)]
+        [InlineData(16, 16, 4, 4)]
+        [InlineData(20, 25, 5, 5)]
+        [InlineData(25, 25, 5, 5)]
+        [InlineData(26, 36, 6, 6)]
+        [InlineData(30, 36, 6, 6)]
+        [InlineData(32, 36, 6, 6)]
+        [InlineData(40, 49, 7, 7)]
+        [InlineData(64, 64, 8, 8)]
+        public void CalculateOptimalGridDimensions_ScalesBeyond16Channels(int channelCount, int expectedGridSize, int expectedRows, int expectedCols)
+        {
+            var (gridSize, rows, cols) = NvrStreamHelper.CalculateOptimalGridDimensions(channelCount);
+
+            Assert.Equal(expectedGridSize, gridSize);
+            Assert.Equal(expectedRows, rows);
+            Assert.Equal(expectedCols, cols);
+            Assert.True(gridSize >= channelCount);
+        }
+
+        [Fact]
+        public void HasPlaybackPreviewOnDate_RespectsRetentionCutoffUpThroughToday()
+        {
+            DateTime today = new DateTime(2026, 12, 1);
+
+            // Within 30-day retention window through today -> true (shows dot)
+            Assert.True(NvrStreamHelper.HasPlaybackPreviewOnDate(today, 30, today));
+            Assert.True(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(-15), 30, today));
+            Assert.True(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(-30), 30, today));
+
+            // Older than retention window or future dates -> false (no dot)
+            Assert.False(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(-31), 30, today));
+            Assert.False(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(1), 30, today));
+
+            // Custom NVR retention (e.g. 16 days for 32-ch Tendua NVR)
+            Assert.True(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(-16), 16, today));
+            Assert.False(NvrStreamHelper.HasPlaybackPreviewOnDate(today.AddDays(-17), 16, today));
+        }
+
+        [Fact]
+        public void BuildCctvNvrMonitorView_OpensWithZeroAutoLoadedChannels_AndAllowsLiveUnlockRecovery()
+        {
+            Exception? threadEx = null;
+            var t = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    if (System.Windows.Application.Current == null)
+                    {
+                        new System.Windows.Application();
+                    }
+
+                    AdminAuthService.Instance.LockAdmin();
+                    var win = new MainWindow(Array.Empty<string>());
+                    var view = win.BuildCctvNvrMonitorView() as System.Windows.Controls.Grid;
+                    Assert.NotNull(view);
+                    Assert.Single(view.Children); // Lock screen hosted initially
+
+                    // First unlock -> Live Video Wall is built, hosted, and opens 0 cameras automatically
+                    AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
+                    Assert.True(win.IsCctvLiveWallHosted);
+                    Assert.Equal(0, win.CctvAssignedSlotCount);
+
+                    // Lock again, then re-unlock -> Live Video Wall MUST re-host and show cleanly (regression check)
+                    AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
+                    AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
+                    Assert.True(win.IsCctvLiveWallHosted);
+                    Assert.Equal(0, win.CctvAssignedSlotCount);
+
+                    // Cleanly dispose any resources created by MainWindow test instance
+                    AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
+                    win.Close();
+                    win.DisposeCctvResources();
+                }
+                catch (Exception ex)
+                {
+                    threadEx = ex;
+                }
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.Start();
+            t.Join();
+
+            if (threadEx != null)
+            {
+                throw new Xunit.Sdk.XunitException($"STA WPF test threw exception: {threadEx}");
+            }
+        }
     }
 }

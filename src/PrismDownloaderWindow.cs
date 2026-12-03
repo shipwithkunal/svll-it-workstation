@@ -233,6 +233,21 @@ public class PrismDownloaderWindow : Window
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        var btnLaunchNative = new Button
+        {
+            Content = "🚀 Launch Native Prism App",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 7, 12, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(249, 115, 22)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchNative.Click += (s, e) => LaunchNativePrismApp();
+        topActions.Children.Add(btnLaunchNative);
+
         var btnOpenFolder = new Button
         {
             Content = "Open Repo Folder",
@@ -1123,5 +1138,36 @@ public class PrismDownloaderWindow : Window
             LogPrism("Sending abort cancellation token to all active chunk pipes...");
             _activeCts.Cancel();
         }
+    }
+
+    private void LaunchNativePrismApp()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "prism-download-manager", "prism.exe"),
+            Path.Combine(baseDir, "tools", "prism-download-manager", "PrismDownloader.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "prism-download-manager", "prism.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "prism-download-manager", "PrismDownloader.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\prism-download-manager\prism.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    LogPrism($"Launched official Prism Download Manager native desktop app ({Path.GetFileName(c)}).");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Failed to launch Prism native app:\n{ex.Message}", "Launch Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+            }
+        }
+        MessageBox.Show("Native prism.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }

@@ -6,7 +6,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using Path = System.IO.Path;
 using System.Linq;
@@ -16,6 +18,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -34,17 +37,28 @@ public partial class MainWindow
     // Mode: "LIVE" or "PLAYBACK"
     private string _cctvCurrentMode = "LIVE";
 
-    // LibVLC Global Engine
+    // LibVLC Global Engine (lazy-loaded on first CCTV unlock/use)
     private static bool _libVlcCoreInitialized = false;
     private static LibVLC? _globalLibVLC;
+    private static readonly SemaphoreSlim _streamStartGate = new(4, 4);
 
-    // Live Grid & Monitoring State
-    private int _cctvGridSize = 16; // 1 (1x1), 4 (2x2), 9 (3x3), 16 (4x4)
-    private int _previousMultiGridSize = 16; // Used to restore multi-grid from 1x1 zoom
+    // Live Grid & Monitoring State (Default: lightweight 2x2 empty grid with ZERO auto-opened cameras)
+    private int _cctvGridSize = 4; // Dynamically supports 1x1, 2x2, 3x3, 4x4, 5x5, 6x6 (36), 7x7 (49), 8x8 (64)
+    private int _previousMultiGridSize = 4; // Used to restore multi-grid from 1x1 zoom
     private int _cctvSelectedSlot = 0;
     private bool _cctvUseSmoothStreaming = true; // True = RTSP 30 FPS, False = Snapshot polling
     private bool _cctvIsMonitoring = false;
     private DispatcherTimer? _cctvRefreshTimer;
+    private NvrDevice? _selectedCctvNvr;
+    private string? _selectedCctvNvrId;
+    private Button? _btnLiveOpenAll;
+    private Button? _btnFsOpenAll;
+    private Action<bool>? _cctvAdminModeHandler;
+    private Action? _cctvDevicesUpdatedHandler;
+    private DateTime _playbackRetentionCutoffDate = DateTime.Today.AddDays(-30);
+
+    internal int CctvAssignedSlotCount => _cctvSlots.Count;
+    internal bool IsCctvLiveWallHosted => _cctvMainContainer != null && _cctvLiveContent != null && _cctvMainContainer.Children.Contains(_cctvLiveContent);
 
     // Fullscreen Surveillance Wall State (Dedicated Non-Overlapping Header)
     private bool _isCctvFullscreen = false;
@@ -173,14 +187,35 @@ public partial class MainWindow
     // ─── Entry Point ─────────────────────────────────────────────────────────
     public UIElement BuildCctvNvrMonitorView()
     {
-        InitializeLibVlcEngine();
-
         var rootGrid = new Grid();
+        bool isUnlockedViewShown = false;
 
         void ShowContent()
         {
+            if (isUnlockedViewShown && _cctvRootGrid != null && rootGrid.Children.Contains(_cctvRootGrid))
+            {
+                return;
+            }
+
+            isUnlockedViewShown = true;
+            ResetCctvContainerVisualState();
+            InitializeLibVlcEngine();
+
             rootGrid.Children.Clear();
-            rootGrid.Children.Add(BuildCctvMainContainer());
+            var mainContainer = BuildCctvMainContainer();
+            rootGrid.Children.Add(mainContainer);
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                try
+                {
+                    if (_cctvLiveContent is FrameworkElement liveEl) liveEl.Visibility = _cctvCurrentMode == "LIVE" ? Visibility.Visible : Visibility.Collapsed;
+                    rootGrid.InvalidateMeasure();
+                    rootGrid.UpdateLayout();
+                }
+                catch { }
+            }));
+
             StartCctvMonitoring();
         }
 
@@ -193,21 +228,123 @@ public partial class MainWindow
             ShowContent();
         }
 
-        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        if (_cctvAdminModeHandler != null)
+        {
+            AdminAuthService.Instance.AdminModeChanged -= _cctvAdminModeHandler;
+        }
+        _cctvAdminModeHandler = (isAdmin) => Dispatcher.Invoke(() =>
         {
             if (!isAdmin)
             {
+                isUnlockedViewShown = false;
+                if (_isPlaybackFullscreen) TogglePlaybackFullscreen(false);
                 if (_isCctvFullscreen) ToggleCctvFullscreen(false);
-                StopCctvMonitoring();
+                StopCctvMonitoring(disposePlayers: true);
+                PausePlayback();
+                _playbackTimelineTimer?.Stop();
+                ResetCctvContainerVisualState();
                 rootGrid.Children.Clear();
                 rootGrid.Children.Add(BuildAdminLockScreen("CCTV & NVR Surveillance Center", ShowContent));
             }
+            else if (!isUnlockedViewShown)
+            {
+                ShowContent();
+            }
         });
+        AdminAuthService.Instance.AdminModeChanged += _cctvAdminModeHandler;
 
-        // Key hook for Esc / F11 fullscreen toggle
+        // Pause background CCTV polling & playback timers whenever user navigates away to another Hub
+        rootGrid.IsVisibleChanged += (_, e) =>
+        {
+            bool visible = e.NewValue is bool b && b;
+            if (!visible)
+            {
+                PauseCctvWhenHidden();
+            }
+            else if (AdminAuthService.Instance.IsAdminMode && isUnlockedViewShown)
+            {
+                ResumeCctvWhenVisible();
+            }
+        };
+
+        // Deduplicated Key hook for Esc / F11 fullscreen toggle
+        this.KeyDown -= OnCctvWindowKeyDown;
         this.KeyDown += OnCctvWindowKeyDown;
 
         return rootGrid;
+    }
+
+    private void ResetCctvContainerVisualState()
+    {
+        foreach (var vv in _slotVideoViews.Values)
+        {
+            try { vv.MediaPlayer = null; } catch { }
+        }
+        _slotVideoViews.Clear();
+
+        if (_playbackVideoView != null)
+        {
+            try { _playbackVideoView.MediaPlayer = null; } catch { }
+            _playbackVideoView = null;
+        }
+        if (_playbackMediaPlayer != null)
+        {
+            try { if (_playbackMediaPlayer.NativeReference != IntPtr.Zero) _playbackMediaPlayer.Stop(); _playbackMediaPlayer.Dispose(); } catch { }
+            _playbackMediaPlayer = null;
+        }
+        if (_fallbackPlaybackMediaElement != null)
+        {
+            try { _fallbackPlaybackMediaElement.Stop(); } catch { }
+            _fallbackPlaybackMediaElement = null;
+        }
+        _playbackTimelineTimer?.Stop();
+        _playbackTimelineTimer = null;
+
+        _cctvLiveContent = null;
+        _cctvPlaybackContent = null;
+        _cctvDiagContent = null;
+        _gridModeButtons.Clear();
+        _sidebarCards.Clear();
+        _cellUiCache.Clear();
+        _cellResetZoomBtns.Clear();
+        _playbackDateChips.Clear();
+        _playbackSpeedButtons.Clear();
+        _btnLiveOpenAll = null;
+        _btnFsOpenAll = null;
+    }
+
+    private void PauseCctvWhenHidden()
+    {
+        try
+        {
+            _cctvAutoTourTimer?.Stop();
+            _isCctvAutoTourActive = false;
+            UpdateAutoTourButtonUi(false);
+            StopCctvMonitoring(disposePlayers: false);
+            try { _playbackMediaPlayer?.Pause(); } catch { }
+            try { _fallbackPlaybackMediaElement?.Pause(); } catch { }
+            _playbackTimelineTimer?.Stop();
+        }
+        catch { }
+    }
+
+    private void ResumeCctvWhenVisible()
+    {
+        try
+        {
+            if (_cctvCurrentMode == "LIVE")
+            {
+                StartCctvMonitoring();
+            }
+            else if (_cctvCurrentMode == "PLAYBACK" &&
+                     _playbackMediaPlayer != null &&
+                     _playbackMediaPlayer.NativeReference != IntPtr.Zero &&
+                     _playbackMediaPlayer.IsPlaying)
+            {
+                _playbackTimelineTimer?.Start();
+            }
+        }
+        catch { }
     }
 
     private void OnCctvWindowKeyDown(object sender, KeyEventArgs e)
@@ -360,15 +497,31 @@ public partial class MainWindow
         Grid.SetRow(_cctvMainContainer, 1);
         _cctvRootGrid.Children.Add(_cctvMainContainer);
 
-        // Subscribe to storage changes
-        NvrDeviceStorage.Instance.DevicesUpdated += () => Dispatcher.Invoke(() =>
+        // Subscribe to storage changes (deduplicated)
+        if (_cctvDevicesUpdatedHandler != null)
+        {
+            NvrDeviceStorage.Instance.DevicesUpdated -= _cctvDevicesUpdatedHandler;
+        }
+        _cctvDevicesUpdatedHandler = () => Dispatcher.Invoke(() =>
         {
             RefreshCctvTree();
             PopulatePlaybackNvrDropdown();
             RefreshDiagnosticViewIfVisible();
         });
+        NvrDeviceStorage.Instance.DevicesUpdated += _cctvDevicesUpdatedHandler;
 
         return _cctvRootGrid;
+    }
+
+    private void EnsureHostedInMainContainer(UIElement view)
+    {
+        if (_cctvMainContainer == null || view == null) return;
+        if (_cctvMainContainer.Children.Contains(view)) return;
+        if (VisualTreeHelper.GetParent(view) is Panel oldParent)
+        {
+            oldParent.Children.Remove(view);
+        }
+        _cctvMainContainer.Children.Add(view);
     }
 
     private void SwitchCctvMode(string mode)
@@ -379,16 +532,11 @@ public partial class MainWindow
 
         if (mode == "LIVE")
         {
-            if (_cctvSlots.Count == 0)
-            {
-                InitializeDefaultSlots();
-            }
-
             if (_cctvLiveContent == null)
             {
                 _cctvLiveContent = BuildCctvLiveView();
-                _cctvMainContainer.Children.Add(_cctvLiveContent);
             }
+            EnsureHostedInMainContainer(_cctvLiveContent);
 
             _cctvLiveContent.Visibility = Visibility.Visible;
             if (_cctvPlaybackContent != null) _cctvPlaybackContent.Visibility = Visibility.Collapsed;
@@ -398,11 +546,12 @@ public partial class MainWindow
             if (_btnModePlayback != null) { _btnModePlayback.Background = Brushes.White; _btnModePlayback.Foreground = TextDark; }
             if (_btnModeDiag != null) { _btnModeDiag.Background = Brushes.White; _btnModeDiag.Foreground = TextDark; }
 
-            // Pause playback players if running
+            // Pause playback players & timer while on Live Wall
             try { _playbackMediaPlayer?.Pause(); } catch { }
             try { _fallbackPlaybackMediaElement?.Pause(); } catch { }
+            _playbackTimelineTimer?.Stop();
 
-            // Resume live video feeds
+            // Start monitoring only for user-selected slots (zero auto-open on default load)
             StartCctvMonitoring();
         }
         else if (mode == "PLAYBACK")
@@ -410,8 +559,12 @@ public partial class MainWindow
             if (_cctvPlaybackContent == null)
             {
                 _cctvPlaybackContent = BuildCctvPlaybackView();
-                _cctvMainContainer.Children.Add(_cctvPlaybackContent);
+                EnsureHostedInMainContainer(_cctvPlaybackContent);
                 PopulatePlaybackNvrDropdown();
+            }
+            else
+            {
+                EnsureHostedInMainContainer(_cctvPlaybackContent);
             }
 
             if (_cctvLiveContent != null) _cctvLiveContent.Visibility = Visibility.Collapsed;
@@ -422,7 +575,7 @@ public partial class MainWindow
             if (_btnModePlayback != null) { _btnModePlayback.Background = SvllBlue; _btnModePlayback.Foreground = Brushes.White; }
             if (_btnModeDiag != null) { _btnModeDiag.Background = Brushes.White; _btnModeDiag.Foreground = TextDark; }
 
-            StopCctvMonitoring();
+            StopCctvMonitoring(disposePlayers: false);
         }
         else if (mode == "DIAGNOSTIC")
         {
@@ -430,9 +583,9 @@ public partial class MainWindow
             if (_cctvDiagContent == null)
             {
                 _cctvDiagContent = BuildCctvDiagnosticView();
-                _cctvMainContainer.Children.Add(_cctvDiagContent);
                 newlyCreated = true;
             }
+            EnsureHostedInMainContainer(_cctvDiagContent);
 
             if (_cctvLiveContent != null) _cctvLiveContent.Visibility = Visibility.Collapsed;
             if (_cctvPlaybackContent != null) _cctvPlaybackContent.Visibility = Visibility.Collapsed;
@@ -442,9 +595,10 @@ public partial class MainWindow
             if (_btnModePlayback != null) { _btnModePlayback.Background = Brushes.White; _btnModePlayback.Foreground = TextDark; }
             if (_btnModeDiag != null) { _btnModeDiag.Background = SvllBlue; _btnModeDiag.Foreground = Brushes.White; }
 
-            StopCctvMonitoring();
+            StopCctvMonitoring(disposePlayers: false);
             try { _playbackMediaPlayer?.Pause(); } catch { }
             try { _fallbackPlaybackMediaElement?.Pause(); } catch { }
+            _playbackTimelineTimer?.Stop();
 
             if (!newlyCreated)
             {
@@ -640,6 +794,8 @@ public partial class MainWindow
         center.Children.Add(CreateGridModeButton("2x2 Quad", 4));
         center.Children.Add(CreateGridModeButton("3x3 Multi", 9));
         center.Children.Add(CreateGridModeButton("4x4 Wall", 16));
+        center.Children.Add(CreateGridModeButton("5x5 Wall", 25));
+        center.Children.Add(CreateGridModeButton("6x6 Wall", 36));
 
         _btnFsBackToMultiGrid = new Button
         {
@@ -666,12 +822,12 @@ public partial class MainWindow
         center.Children.Add(fsSep1);
 
         // Master Feeds Controls
-        var btnFsOpenAll = CreateSmallHeaderButton("▶ Open All", "Start live feeds for all cameras across all NVRs", OpenAllCameras);
-        btnFsOpenAll.Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)); // Emerald
-        btnFsOpenAll.Foreground = Brushes.White;
+        _btnFsOpenAll = CreateSmallHeaderButton("▶ Open Selected NVR", "Open ALL cameras of the selected NVR / DVR in the sidebar", OpenAllCameras);
+        _btnFsOpenAll.Background = new SolidColorBrush(Color.FromRgb(22, 101, 52)); // Emerald
+        _btnFsOpenAll.Foreground = Brushes.White;
         var btnFsStopAll = CreateSmallHeaderButton("⏹ Stop All", "Stop all active video streams", StopAllCameraFeeds);
         var btnFsSnapAll = CreateSmallHeaderButton("📸 Snap All", "Capture high-res snapshots from all active cameras", CaptureAllSnapshots);
-        center.Children.Add(btnFsOpenAll);
+        center.Children.Add(_btnFsOpenAll);
         center.Children.Add(btnFsStopAll);
         center.Children.Add(btnFsSnapAll);
 
@@ -856,6 +1012,7 @@ public partial class MainWindow
         leftStack.Children.Add(CreateGridModeButton("3x3 (9)", 9));
         leftStack.Children.Add(CreateGridModeButton("4x4 (16)", 16));
         leftStack.Children.Add(CreateGridModeButton("5x5 (25)", 25));
+        leftStack.Children.Add(CreateGridModeButton("6x6 (36)", 36));
 
         _btnBackToMultiGridTop = new Button
         {
@@ -879,11 +1036,11 @@ public partial class MainWindow
         leftStack.Children.Add(_btnBackToMultiGridTop);
         barWrap.Children.Add(leftStack);
 
-        // 3. Master Feeds Controls (Open All / Stop All / Snap All)
+        // 3. Master Feeds Controls (Open All Selected NVR / Stop All / Snap All)
         var masterStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
-        var btnOpenAllFeeds = new Button
+        _btnLiveOpenAll = new Button
         {
-            Content = "▶ Open All Cameras",
+            Content = "▶ Open Selected NVR",
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 11,
@@ -893,10 +1050,10 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Margin = new Thickness(0, 0, 4, 0),
             Cursor = Cursors.Hand,
-            ToolTip = "Open all online cameras across all NVRs into the surveillance grid"
+            ToolTip = "Select an NVR/DVR in the left sidebar and click here to open ALL cameras of that device"
         };
-        btnOpenAllFeeds.Click += (s, e) => OpenAllCameras();
-        masterStack.Children.Add(btnOpenAllFeeds);
+        _btnLiveOpenAll.Click += (s, e) => OpenAllCameras();
+        masterStack.Children.Add(_btnLiveOpenAll);
 
         var btnStopAllFeeds = new Button
         {
@@ -1586,16 +1743,67 @@ public partial class MainWindow
         return border;
     }
 
+    private void SelectSidebarNvr(NvrDevice? device)
+    {
+        _selectedCctvNvr = device;
+        _selectedCctvNvrId = device?.Id;
+
+        foreach (var item in _sidebarCards)
+        {
+            bool isSel = device != null && string.Equals(item.Device.Id, device.Id, StringComparison.OrdinalIgnoreCase);
+            item.Card.BorderBrush = isSel
+                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : SvllBlue)
+                : BorderMuted;
+            item.Card.BorderThickness = new Thickness(isSel ? 2 : 1);
+            item.Card.Background = isSel
+                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)))
+                : (IsDarkMode ? BgCardAlt : new SolidColorBrush(Color.FromRgb(248, 250, 252)));
+        }
+
+        string shortLabel = device != null
+            ? $"▶ Open All ({device.ChannelCount} Ch)"
+            : "▶ Open Selected NVR";
+        string fullTip = device != null
+            ? $"Open ALL {device.ChannelCount} cameras from selected NVR: {device.Name} ({device.CleanHost})"
+            : "Select an NVR/DVR in the left sidebar and click here to open ALL cameras of that device";
+
+        if (_btnLiveOpenAll != null)
+        {
+            _btnLiveOpenAll.Content = shortLabel;
+            _btnLiveOpenAll.ToolTip = fullTip;
+        }
+        if (_btnFsOpenAll != null)
+        {
+            _btnFsOpenAll.Content = shortLabel;
+            _btnFsOpenAll.ToolTip = fullTip;
+        }
+    }
+
     private NvrSidebarCardItem BuildNvrSidebarCard(NvrDevice device)
     {
+        bool isSelected = !string.IsNullOrEmpty(_selectedCctvNvrId) && string.Equals(_selectedCctvNvrId, device.Id, StringComparison.OrdinalIgnoreCase);
+        if (isSelected)
+        {
+            _selectedCctvNvr = device;
+        }
+
         var container = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
-            BorderBrush = BorderMuted,
-            BorderThickness = new Thickness(1),
+            Background = isSelected
+                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)))
+                : (IsDarkMode ? BgCardAlt : new SolidColorBrush(Color.FromRgb(248, 250, 252))),
+            BorderBrush = isSelected
+                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : SvllBlue)
+                : BorderMuted,
+            BorderThickness = new Thickness(isSelected ? 2 : 1),
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(0, 0, 0, 8),
-            Padding = new Thickness(10, 8, 10, 8)
+            Padding = new Thickness(10, 8, 10, 8),
+            Cursor = Cursors.Hand
+        };
+        container.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectSidebarNvr(device);
         };
 
         var rootStack = new StackPanel();
@@ -2595,60 +2803,67 @@ public partial class MainWindow
 
     private void OpenAllCameras()
     {
-        var allCameras = GetAllAvailableCameras(_cctvShowOnlyFavorites);
-        if (allCameras.Count == 0)
+        if (_selectedCctvNvr == null)
         {
-            MessageBox.Show("No NVR devices or cameras configured yet.\nAdd an NVR from the sidebar first.", "Open All Cameras", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (_isSidebarCollapsed)
+            {
+                ToggleCctvSidebar();
+            }
+            MessageBox.Show(
+                "Please select an NVR / DVR from the left sidebar first.\n\nClick any NVR card in the sidebar, then click '▶ Open Selected NVR' (or click '▶ Open All' directly on the NVR card) to open all cameras for that NVR/DVR.",
+                "Select NVR / DVR First",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
-        if (_cctvGridSize == 1)
-        {
-            int bestLayout = allCameras.Count switch
-            {
-                <= 4 => 4,
-                <= 9 => 9,
-                _ => 16
-            };
-            SetCctvGridLayout(bestLayout);
-        }
-
-        ShowWallPage(0);
-        StartCctvMonitoring();
+        OpenAllChannelsFromNvr(_selectedCctvNvr);
     }
 
     private void OpenAllChannelsFromNvr(NvrDevice device)
     {
+        if (device == null) return;
+
+        SelectSidebarNvr(device);
+
+        // Clear any streams from previously selected NVRs so only the selected NVR/DVR channels remain active
+        StopCctvMonitoring(disposePlayers: true);
+        lock (_cctvSlots)
+        {
+            _cctvSlots.Clear();
+        }
+
         int chCount = Math.Max(1, device.ChannelCount);
-        int targetLayout = chCount switch
-        {
-            1 => 1,
-            <= 4 => 4,
-            <= 9 => 9,
-            _ => 16
-        };
+        var (targetLayout, _, _) = NvrStreamHelper.CalculateOptimalGridDimensions(chCount);
 
-        if (_cctvGridSize != targetLayout)
+        for (int ch = 1; ch <= chCount; ch++)
         {
-            SetCctvGridLayout(targetLayout);
+            _cctvSlots[ch - 1] = (device, ch);
         }
 
-        for (int ch = 1; ch <= Math.Min(chCount, targetLayout); ch++)
+        _cctvSelectedSlot = 0;
+        if (_cctvActiveFeedsCounter != null)
         {
-            int slot = ch - 1;
-            AssignChannelToSlot(slot, device, ch);
+            _cctvActiveFeedsCounter.Text = $"Active Feeds: {_cctvSlots.Count}  •  ";
         }
 
+        SetCctvGridLayout(targetLayout);
         StartCctvMonitoring();
     }
 
     private void StopAllCameraFeeds()
     {
-        StopCctvMonitoring();
+        StopCctvMonitoring(disposePlayers: true);
+        var activeKeys = _cctvSlots.Keys.ToList();
+        foreach (int k in activeKeys)
+        {
+            ClearSlot(k);
+        }
         for (int i = 0; i < _cctvGridSize; i++)
         {
             ClearSlot(i);
         }
+        TrimProcessMemoryLightly();
     }
 
     private void CaptureAllSnapshots()
@@ -2750,7 +2965,10 @@ public partial class MainWindow
         }
 
         RebuildCctvGrid();
-        TriggerImmediateStreamStart();
+        if (_cctvSlots.Count > 0)
+        {
+            TriggerImmediateStreamStart();
+        }
     }
 
     private void RebuildCctvGrid()
@@ -2780,16 +2998,8 @@ public partial class MainWindow
         _cellUiCache.Clear();
         _cellResetZoomBtns.Clear();
 
-        int rows = 1, cols = 1;
-        switch (_cctvGridSize)
-        {
-            case 1: rows = 1; cols = 1; break;
-            case 4: rows = 2; cols = 2; break;
-            case 9: rows = 3; cols = 3; break;
-            case 16: rows = 4; cols = 4; break;
-            case 25: rows = 5; cols = 5; break;
-            default: rows = 2; cols = 2; break;
-        }
+        var (_, rows, cols) = NvrStreamHelper.CalculateOptimalGridDimensions(_cctvGridSize);
+        if (_cctvGridSize == 1) { rows = 1; cols = 1; }
 
         for (int r = 0; r < rows; r++)
             _cctvMainGridContainer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -2810,7 +3020,6 @@ public partial class MainWindow
                 }
             }
 
-            // Render selected slot full size without mutating or destroying slot 0's camera!
             int slotIdx = _cctvSelectedSlot;
             var cellUi = BuildCameraCellUi(slotIdx);
             Grid.SetRow(cellUi, 0);
@@ -2819,12 +3028,14 @@ public partial class MainWindow
         }
         else
         {
-            // Multi-grid mode (2x2, 3x3, 4x4)
-            foreach (var kvp in _slotMediaPlayers)
+            // Stop and dispose excess media players outside current multi-grid cell count to save RAM
+            var excessKeys = _slotMediaPlayers.Keys.Where(k => k >= totalCells).ToList();
+            foreach (int k in excessKeys)
             {
-                if (kvp.Key >= totalCells)
+                if (_slotMediaPlayers.TryGetValue(k, out var mp))
                 {
-                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
+                    try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); mp.Dispose(); } catch { }
+                    _slotMediaPlayers.Remove(k);
                 }
             }
 
@@ -2841,8 +3052,8 @@ public partial class MainWindow
             }
         }
 
-        int totalCams = GetAllAvailableCameras(_cctvShowOnlyFavorites).Count;
-        int totalPages = Math.Max(1, (int)Math.Ceiling(totalCams / (double)_cctvGridSize));
+        int totalCams = (_selectedCctvNvr != null) ? Math.Max(1, _selectedCctvNvr.ChannelCount) : GetAllAvailableCameras(_cctvShowOnlyFavorites).Count;
+        int totalPages = Math.Max(1, (int)Math.Ceiling(totalCams / (double)Math.Max(1, _cctvGridSize)));
         UpdateWallPageLabel(totalPages, totalCams);
     }
 
@@ -2863,8 +3074,7 @@ public partial class MainWindow
         }
         else
         {
-            // Toggle back to 4x4 (16 cells) or previously active multi-grid layout
-            int targetGrid = (_previousMultiGridSize > 1) ? _previousMultiGridSize : 16;
+            int targetGrid = (_previousMultiGridSize > 1) ? _previousMultiGridSize : 4;
             SetCctvGridLayout(targetGrid);
         }
     }
@@ -3027,51 +3237,8 @@ public partial class MainWindow
         Grid.SetRow(headerBar, 0);
         cellGrid.Children.Add(headerBar);
 
-        // Center Feed Host
-        var feedHost = new Grid { Background = Brushes.Black };
-
-        VideoView? vlcVideoView = null;
-        if (_cctvUseSmoothStreaming && _globalLibVLC != null)
-        {
-            try
-            {
-                if (!_slotMediaPlayers.TryGetValue(slotIndex, out var mp) || mp == null || mp.NativeReference == IntPtr.Zero)
-                {
-                    mp = new MediaPlayer(_globalLibVLC);
-                    try { mp.EnableMouseInput = false; } catch { }
-                    try { mp.EnableKeyInput = false; } catch { }
-                    _slotMediaPlayers[slotIndex] = mp;
-                }
-                else
-                {
-                    try { mp.EnableMouseInput = false; } catch { }
-                    try { mp.EnableKeyInput = false; } catch { }
-                }
-
-                vlcVideoView = new VideoView
-                {
-                    MediaPlayer = mp,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    VerticalAlignment = VerticalAlignment.Stretch
-                };
-                vlcVideoView.Loaded += (s, e) =>
-                {
-                    try { vlcVideoView.MediaPlayer = mp; } catch { }
-                };
-                vlcVideoView.PreviewMouseLeftButtonDown += (s, e) =>
-                {
-                    SelectCctvSlot(slotIndex);
-                    if (e.ClickCount == 2)
-                    {
-                        ToggleSlotMaximize(slotIndex);
-                        e.Handled = true;
-                    }
-                };
-                _slotVideoViews[slotIndex] = vlcVideoView;
-                feedHost.Children.Add(vlcVideoView);
-            }
-            catch { }
-        }
+        // Center Feed Host (VideoView & MediaPlayer are lazy-created only when a stream starts!)
+        var feedHost = new Grid { Background = Brushes.Black, ClipToBounds = true };
 
         // Image control (fallback / snapshot mode)
         var videoImg = new Image
@@ -3079,7 +3246,7 @@ public partial class MainWindow
             Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Visibility = (_cctvUseSmoothStreaming && vlcVideoView != null) ? Visibility.Collapsed : Visibility.Visible
+            Visibility = _cctvUseSmoothStreaming ? Visibility.Collapsed : Visibility.Visible
         };
         videoImg.PreviewMouseLeftButtonDown += (s, e) =>
         {
@@ -3120,7 +3287,7 @@ public partial class MainWindow
         });
         var lblStandbyMsg = new TextBlock
         {
-            Text = "Select a camera from the sidebar\nto monitor this cell",
+            Text = "Select an NVR/DVR or camera from\nthe sidebar to stream this cell",
             FontSize = 11,
             Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
             TextAlignment = TextAlignment.Center,
@@ -3143,12 +3310,8 @@ public partial class MainWindow
         };
         feedHost.Children.Add(lblOsdTime);
 
-        feedHost.ClipToBounds = true;
-        Point dragStart = new Point(0, 0);
-        bool isPanning = false;
-
         DateTime lastTouchTime = DateTime.MinValue;
-        void HandleTouchTap(object? sender, System.Windows.Input.TouchEventArgs e)
+        feedHost.PreviewTouchDown += (s, e) =>
         {
             SelectCctvSlot(slotIndex);
             var now = DateTime.Now;
@@ -3161,137 +3324,9 @@ public partial class MainWindow
             {
                 lastTouchTime = now;
             }
-        }
-        feedHost.PreviewTouchDown += (s, e) => HandleTouchTap(s, e);
+        };
 
-        void AttachFeedMouseHandlers(UIElement element)
-        {
-            element.PreviewMouseLeftButtonDown += (s, e) =>
-            {
-                SelectCctvSlot(slotIndex);
-                if (e.ClickCount == 2)
-                {
-                    ToggleSlotMaximize(slotIndex);
-                    e.Handled = true;
-                    return;
-                }
-
-                var state = GetSlotZoomState(slotIndex);
-                if (state.Zoom > 1.01f)
-                {
-                    dragStart = e.GetPosition(feedHost);
-                    isPanning = true;
-                    feedHost.CaptureMouse();
-                    feedHost.Cursor = Cursors.SizeAll;
-                    e.Handled = true;
-                }
-            };
-
-            element.PreviewMouseMove += (s, e) =>
-            {
-                if (isPanning && e.LeftButton == MouseButtonState.Pressed)
-                {
-                    var cur = e.GetPosition(feedHost);
-                    double dx = cur.X - dragStart.X;
-                    double dy = cur.Y - dragStart.Y;
-                    dragStart = cur;
-
-                    var state = GetSlotZoomState(slotIndex);
-                    state.PanX -= dx;
-                    state.PanY -= dy;
-                    ApplySlotZoomAndPan(slotIndex);
-                    e.Handled = true;
-                }
-            };
-
-            element.PreviewMouseLeftButtonUp += (s, e) =>
-            {
-                if (isPanning)
-                {
-                    isPanning = false;
-                    if (feedHost.IsMouseCaptured) feedHost.ReleaseMouseCapture();
-                    feedHost.Cursor = Cursors.Arrow;
-                    e.Handled = true;
-                }
-            };
-
-            element.PreviewMouseRightButtonDown += (s, e) =>
-            {
-                var state = GetSlotZoomState(slotIndex);
-                if (state.Zoom > 1.01f)
-                {
-                    ResetSlotZoom(slotIndex);
-                    e.Handled = true;
-                }
-                else if (_cctvGridSize == 1)
-                {
-                    // Right-click in 1x1 Focus mode returns to Multi-Grid!
-                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-                    e.Handled = true;
-                }
-            };
-
-            element.PreviewMouseWheel += (s, e) =>
-            {
-                SelectCctvSlot(slotIndex);
-                var state = GetSlotZoomState(slotIndex);
-
-                if (e.Delta < 0) // Zoom out (wheel down)
-                {
-                    if (state.Zoom > 1.05f)
-                    {
-                        float newZoom = Math.Clamp(state.Zoom - 0.25f, 1.0f, 8.0f);
-                        if (newZoom <= 1.01f)
-                        {
-                            ResetSlotZoom(slotIndex);
-                        }
-                        else
-                        {
-                            var mousePos = e.GetPosition(feedHost);
-                            double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
-                            double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
-
-                            double normX = (state.PanX + mousePos.X) / (viewW * state.Zoom);
-                            double normY = (state.PanY + mousePos.Y) / (viewH * state.Zoom);
-
-                            state.Zoom = newZoom;
-                            state.PanX = normX * (viewW * newZoom) - mousePos.X;
-                            state.PanY = normY * (viewH * newZoom) - mousePos.Y;
-                            ApplySlotZoomAndPan(slotIndex);
-                        }
-                        e.Handled = true;
-                    }
-                    else if (_cctvGridSize == 1)
-                    {
-                        // At 1.0x fit in 1x1 Focus: scrolling down exits 1x1 and restores multi-grid!
-                        SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
-                        e.Handled = true;
-                    }
-                }
-                else // Zoom in (wheel up)
-                {
-                    float newZoom = Math.Clamp(state.Zoom + 0.25f, 1.0f, 8.0f);
-                    var mousePos = e.GetPosition(feedHost);
-                    double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
-                    double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
-
-                    double normX = (state.PanX + mousePos.X) / (viewW * state.Zoom);
-                    double normY = (state.PanY + mousePos.Y) / (viewH * state.Zoom);
-
-                    state.Zoom = newZoom;
-                    state.PanX = normX * (viewW * newZoom) - mousePos.X;
-                    state.PanY = normY * (viewH * newZoom) - mousePos.Y;
-                    ApplySlotZoomAndPan(slotIndex);
-                    e.Handled = true;
-                }
-            };
-        }
-
-        AttachFeedMouseHandlers(feedHost);
-        if (vlcVideoView != null)
-        {
-            AttachFeedMouseHandlers(vlcVideoView);
-        }
+        AttachFeedMouseHandlers(feedHost, feedHost, slotIndex);
 
         Grid.SetRow(feedHost, 1);
         cellGrid.Children.Add(feedHost);
@@ -3407,7 +3442,7 @@ public partial class MainWindow
         border.Child = cellGrid;
         border.MouseLeftButtonDown += (s, e) => SelectCctvSlot(slotIndex);
 
-        _cellUiCache[slotIndex] = (border, feedHost, videoImg, vlcVideoView, lblTitle, lblStats, lblOsdTime, standbyOverlay, lblStandbyMsg);
+        _cellUiCache[slotIndex] = (border, feedHost, videoImg, null, lblTitle, lblStats, lblOsdTime, standbyOverlay, lblStandbyMsg);
 
         if (_cctvSlots.TryGetValue(slotIndex, out var assignedSlot))
         {
@@ -3415,6 +3450,177 @@ public partial class MainWindow
         }
 
         return border;
+    }
+
+    private void AttachFeedMouseHandlers(UIElement element, Grid feedHost, int slotIndex)
+    {
+        Point dragStart = new Point(0, 0);
+        bool isPanning = false;
+
+        element.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            if (e.ClickCount == 2)
+            {
+                ToggleSlotMaximize(slotIndex);
+                e.Handled = true;
+                return;
+            }
+
+            var state = GetSlotZoomState(slotIndex);
+            if (state.Zoom > 1.01f)
+            {
+                dragStart = e.GetPosition(feedHost);
+                isPanning = true;
+                feedHost.CaptureMouse();
+                feedHost.Cursor = Cursors.SizeAll;
+                e.Handled = true;
+            }
+        };
+
+        element.PreviewMouseMove += (s, e) =>
+        {
+            if (isPanning && e.LeftButton == MouseButtonState.Pressed)
+            {
+                var cur = e.GetPosition(feedHost);
+                double dx = cur.X - dragStart.X;
+                double dy = cur.Y - dragStart.Y;
+                dragStart = cur;
+
+                var state = GetSlotZoomState(slotIndex);
+                state.PanX -= dx;
+                state.PanY -= dy;
+                ApplySlotZoomAndPan(slotIndex);
+                e.Handled = true;
+            }
+        };
+
+        element.PreviewMouseLeftButtonUp += (s, e) =>
+        {
+            if (isPanning)
+            {
+                isPanning = false;
+                if (feedHost.IsMouseCaptured) feedHost.ReleaseMouseCapture();
+                feedHost.Cursor = Cursors.Arrow;
+                e.Handled = true;
+            }
+        };
+
+        element.PreviewMouseRightButtonDown += (s, e) =>
+        {
+            var state = GetSlotZoomState(slotIndex);
+            if (state.Zoom > 1.01f)
+            {
+                ResetSlotZoom(slotIndex);
+                e.Handled = true;
+            }
+            else if (_cctvGridSize == 1)
+            {
+                SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                e.Handled = true;
+            }
+        };
+
+        element.PreviewMouseWheel += (s, e) =>
+        {
+            SelectCctvSlot(slotIndex);
+            var state = GetSlotZoomState(slotIndex);
+
+            if (e.Delta < 0)
+            {
+                if (state.Zoom > 1.05f)
+                {
+                    float newZoom = Math.Clamp(state.Zoom - 0.25f, 1.0f, 8.0f);
+                    if (newZoom <= 1.01f)
+                    {
+                        ResetSlotZoom(slotIndex);
+                    }
+                    else
+                    {
+                        var mousePos = e.GetPosition(feedHost);
+                        double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
+                        double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
+
+                        double normX = (state.PanX + mousePos.X) / (viewW * state.Zoom);
+                        double normY = (state.PanY + mousePos.Y) / (viewH * state.Zoom);
+
+                        state.Zoom = newZoom;
+                        state.PanX = normX * (viewW * newZoom) - mousePos.X;
+                        state.PanY = normY * (viewH * newZoom) - mousePos.Y;
+                        ApplySlotZoomAndPan(slotIndex);
+                    }
+                    e.Handled = true;
+                }
+                else if (_cctvGridSize == 1)
+                {
+                    SetCctvGridLayout(_previousMultiGridSize > 1 ? _previousMultiGridSize : 4);
+                    e.Handled = true;
+                }
+            }
+            else
+            {
+                float newZoom = Math.Clamp(state.Zoom + 0.25f, 1.0f, 8.0f);
+                var mousePos = e.GetPosition(feedHost);
+                double viewW = feedHost.ActualWidth > 10 ? feedHost.ActualWidth : 320;
+                double viewH = feedHost.ActualHeight > 10 ? feedHost.ActualHeight : 240;
+
+                double normX = (state.PanX + mousePos.X) / (viewW * state.Zoom);
+                double normY = (state.PanY + mousePos.Y) / (viewH * state.Zoom);
+
+                state.Zoom = newZoom;
+                state.PanX = normX * (viewW * newZoom) - mousePos.X;
+                state.PanY = normY * (viewH * newZoom) - mousePos.Y;
+                ApplySlotZoomAndPan(slotIndex);
+                e.Handled = true;
+            }
+        };
+    }
+
+    private (MediaPlayer? Player, VideoView? View) EnsureSlotVideoViewAndPlayer(int slotIndex)
+    {
+        if (_globalLibVLC == null || !_cellUiCache.TryGetValue(slotIndex, out var ui))
+        {
+            return (null, null);
+        }
+
+        if (!_slotMediaPlayers.TryGetValue(slotIndex, out var mp) || mp == null || mp.NativeReference == IntPtr.Zero)
+        {
+            mp = new MediaPlayer(_globalLibVLC);
+            try { mp.EnableMouseInput = false; } catch { }
+            try { mp.EnableKeyInput = false; } catch { }
+            _slotMediaPlayers[slotIndex] = mp;
+        }
+        else
+        {
+            try { mp.EnableMouseInput = false; } catch { }
+            try { mp.EnableKeyInput = false; } catch { }
+        }
+
+        if (!_slotVideoViews.TryGetValue(slotIndex, out var vv) || vv == null || !ui.FeedHost.Children.Contains(vv))
+        {
+            vv = new VideoView
+            {
+                MediaPlayer = mp,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+            vv.Loaded += (_, _) =>
+            {
+                try { vv.MediaPlayer = mp; } catch { }
+            };
+            AttachFeedMouseHandlers(vv, ui.FeedHost, slotIndex);
+            ui.FeedHost.Children.Insert(0, vv);
+            ui.VideoImg.Visibility = Visibility.Collapsed;
+            _slotVideoViews[slotIndex] = vv;
+            _cellUiCache[slotIndex] = ui with { VlcView = vv };
+        }
+        else
+        {
+            vv.MediaPlayer = mp;
+            ui.VideoImg.Visibility = Visibility.Collapsed;
+        }
+
+        return (mp, vv);
     }
 
     private Button CreateCellActionButton(string text, Action action)
@@ -3458,6 +3664,8 @@ public partial class MainWindow
 
     private void AssignChannelToSlot(int slotIndex, NvrDevice device, int channel)
     {
+        SelectSidebarNvr(device);
+
         if (_cctvGridSize == 1)
         {
             slotIndex = _cctvSelectedSlot;
@@ -3479,6 +3687,11 @@ public partial class MainWindow
         // Start hardware smooth stream or fast snapshot
         StartStreamForSlot(slotIndex, device, channel);
 
+        if (!_cctvIsMonitoring)
+        {
+            StartCctvTimerOnly();
+        }
+
         // Advance to next slot only in multi-grid mode
         if (_cctvGridSize > 1)
         {
@@ -3486,30 +3699,8 @@ public partial class MainWindow
         }
     }
 
-    private static async Task<bool> FastProbeHostAsync(string host, int port, int timeoutMs, CancellationToken token)
-    {
-        if (string.IsNullOrWhiteSpace(host)) return false;
-        try
-        {
-            using var client = new System.Net.Sockets.TcpClient();
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-            linkedCts.CancelAfter(timeoutMs);
-
-            var connectTask = client.ConnectAsync(host, port > 0 ? port : 554);
-            var delayTask = Task.Delay(timeoutMs, linkedCts.Token);
-
-            var completed = await Task.WhenAny(connectTask, delayTask);
-            if (completed == connectTask && client.Connected)
-            {
-                return true;
-            }
-            return false;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    private static Task<bool> FastProbeHostAsync(string host, int port, int timeoutMs, CancellationToken token)
+        => NvrStreamHelper.FastProbeEndpointCachedAsync(host, port, timeoutMs, token);
 
     private void StartStreamForSlot(int slotIndex, NvrDevice device, int channel)
     {
@@ -3551,12 +3742,13 @@ public partial class MainWindow
 
         Task.Run(async () =>
         {
+            bool gateAcquired = false;
             try
             {
                 if (token.IsCancellationRequested) return;
 
-                // 2. Instant Fast TCP Reachability Probe (500ms max) - Eliminates hanging sockets and LibVLC stalls!
-                bool isReachable = await FastProbeHostAsync(device.CleanHost, device.RtspPort > 0 ? device.RtspPort : 554, 500, token);
+                // 2. Coalesced fast TCP reachability probe (1 probe per NVR host even on 32-ch Open All)
+                bool isReachable = await FastProbeHostAsync(device.CleanHost, device.RtspPort > 0 ? device.RtspPort : 554, 650, token);
                 if (token.IsCancellationRequested) return;
 
                 if (!isReachable)
@@ -3575,26 +3767,32 @@ public partial class MainWindow
                     return;
                 }
 
-                // 3. Host is online! Start LibVLC RTSP stream or snapshot polling
-                if (_cctvUseSmoothStreaming && _slotMediaPlayers.TryGetValue(slotIndex, out var mp) && _globalLibVLC != null)
+                // Pace concurrent stream launches gently to avoid CPU/RTSP spikes on 25-36ch walls
+                await _streamStartGate.WaitAsync(token);
+                gateAcquired = true;
+                if (slotIndex > 0)
                 {
-                    try
-                    {
-                        if (mp.NativeReference != IntPtr.Zero)
-                        {
-                            mp.Stop();
-                        }
-                    }
-                    catch { }
+                    await Task.Delay(35, token);
+                }
+                if (token.IsCancellationRequested) return;
 
-                    if (token.IsCancellationRequested) return;
-
-                    // Ensure the WPF VideoView has completed its layout and loaded event before starting playback,
-                    // which guarantees LibVLC binds to the embedded view and never falls back to an external Direct3D11 popup window!
+                // 3. Host is online! Lazy-create LibVLC VideoView + MediaPlayer ONLY now
+                if (_cctvUseSmoothStreaming && _globalLibVLC != null)
+                {
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (token.IsCancellationRequested) return;
-                        if (!_slotVideoViews.TryGetValue(slotIndex, out var vv) || vv == null) return;
+                        var (mp, vv) = EnsureSlotVideoViewAndPlayer(slotIndex);
+                        if (mp == null || vv == null) return;
+
+                        try
+                        {
+                            if (mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                            {
+                                mp.Stop();
+                            }
+                        }
+                        catch { }
 
                         Action startPlay = () =>
                         {
@@ -3605,7 +3803,7 @@ public partial class MainWindow
                                 var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
                                 string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
 
-                                var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
+                                using var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
                                 media.AddOption(":rtsp-tcp");
                                 media.AddOption(":network-caching=250");
                                 media.AddOption(":live-caching=250");
@@ -3615,6 +3813,8 @@ public partial class MainWindow
                                 media.AddOption(":skip-frames");
                                 media.AddOption(":avcodec-hw=any");
                                 media.AddOption(":avcodec-fast");
+                                media.AddOption(":avcodec-skiploopfilter=4");
+                                media.AddOption(":avcodec-threads=2");
                                 media.AddOption(":no-video-title-show");
                                 media.AddOption(":embedded-video");
 
@@ -3722,9 +3922,17 @@ public partial class MainWindow
                     await PollSingleSlotFrameAsync(slotIndex, device, channel);
                 }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 Debug.WriteLine($"Failed to start RTSP stream: {ex.Message}");
+            }
+            finally
+            {
+                if (gateAcquired)
+                {
+                    try { _streamStartGate.Release(); } catch { }
+                }
             }
         });
     }
@@ -3794,9 +4002,21 @@ public partial class MainWindow
 
         _cctvSlots.Remove(slotIndex);
 
+        if (_slotVideoViews.TryGetValue(slotIndex, out var vv))
+        {
+            try { vv.MediaPlayer = null; } catch { }
+            if (_cellUiCache.TryGetValue(slotIndex, out var cellUi) && cellUi.FeedHost.Children.Contains(vv))
+            {
+                cellUi.FeedHost.Children.Remove(vv);
+                _cellUiCache[slotIndex] = cellUi with { VlcView = null };
+            }
+            _slotVideoViews.Remove(slotIndex);
+        }
+
         if (_slotMediaPlayers.TryGetValue(slotIndex, out var mp))
         {
-            try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); } catch { }
+            try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); mp.Dispose(); } catch { }
+            _slotMediaPlayers.Remove(slotIndex);
         }
 
         if (_cellUiCache.TryGetValue(slotIndex, out var ui))
@@ -3806,7 +4026,7 @@ public partial class MainWindow
             ui.OsdStats.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
             ui.VideoImg.Source = null;
             ui.StandbyOverlay.Visibility = Visibility.Visible;
-            ui.StandbyMessage.Text = "Select a camera from the sidebar\nto monitor this cell";
+            ui.StandbyMessage.Text = "Select an NVR/DVR or camera from\nthe sidebar to stream this cell";
         }
         if (_cctvActiveFeedsCounter != null)
         {
@@ -3814,25 +4034,7 @@ public partial class MainWindow
         }
     }
 
-    private void InitializeDefaultSlots()
-    {
-        var devices = NvrDeviceStorage.Instance.GetDevices();
-        if (devices.Count == 0) return;
-
-        int slot = 0;
-        int maxSlots = Math.Max(16, _cctvGridSize);
-        foreach (var dev in devices)
-        {
-            for (int ch = 1; ch <= dev.ChannelCount; ch++)
-            {
-                if (slot >= maxSlots) break;
-                _cctvSlots[slot++] = (dev, ch);
-            }
-            if (slot >= maxSlots) break;
-        }
-    }
-
-    private void StartCctvMonitoring()
+    private void StartCctvTimerOnly()
     {
         if (_cctvIsMonitoring) return;
         _cctvIsMonitoring = true;
@@ -3841,20 +4043,31 @@ public partial class MainWindow
         _cctvRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _cctvRefreshTimer.Tick += async (s, e) =>
         {
+            if (!_cctvIsMonitoring || _cctvSlots.Count == 0) return;
+
             if (!_cctvUseSmoothStreaming)
             {
                 await TriggerImmediateFramePollAsync();
             }
             else
             {
-                // Update OSD clocks
+                string nowStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                 foreach (var kvp in _cellUiCache)
                 {
-                    kvp.Value.OsdTime.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                    if (_cctvSlots.ContainsKey(kvp.Key))
+                    {
+                        kvp.Value.OsdTime.Text = nowStr;
+                    }
                 }
             }
         };
         _cctvRefreshTimer.Start();
+    }
+
+    private void StartCctvMonitoring()
+    {
+        if (_cctvIsMonitoring) return;
+        StartCctvTimerOnly();
 
         if (_cctvSlots.Count > 0)
         {
@@ -3862,7 +4075,7 @@ public partial class MainWindow
         }
     }
 
-    private void StopCctvMonitoring()
+    private void StopCctvMonitoring(bool disposePlayers = false)
     {
         _cctvIsMonitoring = false;
         _cctvRefreshTimer?.Stop();
@@ -3877,41 +4090,71 @@ public partial class MainWindow
             _slotCts.Clear();
         }
 
-        var players = _slotMediaPlayers.Values.ToList();
-        Task.Run(() =>
+        if (disposePlayers)
         {
-            foreach (var mp in players)
+            foreach (var vv in _slotVideoViews.Values)
             {
-                try
-                {
-                    if (mp != null && mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
-                    {
-                        mp.Stop();
-                    }
-                }
-                catch { }
+                try { vv.MediaPlayer = null; } catch { }
             }
-        });
+            foreach (var slotIdx in _cellUiCache.Keys.ToList())
+            {
+                var cellUi = _cellUiCache[slotIdx];
+                if (cellUi.VlcView != null && cellUi.FeedHost.Children.Contains(cellUi.VlcView))
+                {
+                    cellUi.FeedHost.Children.Remove(cellUi.VlcView);
+                    _cellUiCache[slotIdx] = cellUi with { VlcView = null };
+                }
+            }
+            _slotVideoViews.Clear();
+
+            var players = _slotMediaPlayers.Values.ToList();
+            _slotMediaPlayers.Clear();
+            Task.Run(() =>
+            {
+                foreach (var mp in players)
+                {
+                    try
+                    {
+                        if (mp != null && mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                        {
+                            mp.Stop();
+                        }
+                        mp?.Dispose();
+                    }
+                    catch { }
+                }
+            });
+        }
+        else
+        {
+            var players = _slotMediaPlayers.Values.ToList();
+            Task.Run(() =>
+            {
+                foreach (var mp in players)
+                {
+                    try
+                    {
+                        if (mp != null && mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                        {
+                            mp.Stop();
+                        }
+                    }
+                    catch { }
+                }
+            });
+        }
     }
 
     public void DisposeCctvResources()
     {
         _cctvAutoTourTimer?.Stop();
-        StopCctvMonitoring();
-        foreach (var vv in _slotVideoViews.Values)
-        {
-            try { vv.MediaPlayer = null; } catch { }
-        }
-        _slotVideoViews.Clear();
+        StopCctvMonitoring(disposePlayers: true);
 
-        foreach (var mp in _slotMediaPlayers.Values)
-        {
-            try { mp.Dispose(); } catch { }
-        }
-        _slotMediaPlayers.Clear();
-
+        try { if (_playbackVideoView != null) _playbackVideoView.MediaPlayer = null; } catch { }
         try { _playbackMediaPlayer?.Dispose(); } catch { }
         _playbackMediaPlayer = null;
+        _playbackTimelineTimer?.Stop();
+        _playbackTimelineTimer = null;
     }
 
     private async Task TriggerImmediateFramePollAsync()
@@ -4072,18 +4315,21 @@ public partial class MainWindow
         Grid.SetColumn(spCam, 1);
         fGrid.Children.Add(spCam);
 
-        // Date Picker (Bounded to past 30 days)
+        // Date Picker with NVR Retention Availability Dot Indicator
         var spDate = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        spDate.Children.Add(CreateFieldHeader("Recording Date:"));
+        spDate.Children.Add(CreateFieldHeader("Recording Date (● = Available):"));
         _dpPlaybackDate = new DatePicker
         {
             Height = 28,
             FontSize = 11.5,
             SelectedDate = DateTime.Today,
             DisplayDateEnd = DateTime.Today,
-            DisplayDateStart = DateTime.Today.AddDays(-30)
+            DisplayDateStart = DateTime.Today.AddDays(-45),
+            CalendarStyle = BuildPlaybackCalendarStyle(),
+            ToolTip = "Dates marked with a green dot (●) have NVR recording playback available up through Today"
         };
         _dpPlaybackDate.SelectedDateChanged += (s, e) => UpdateDateChipsHighlight();
+        _dpPlaybackDate.CalendarOpened += (s, e) => RefreshPlaybackCalendarAvailability();
         spDate.Children.Add(_dpPlaybackDate);
         Grid.SetColumn(spDate, 2);
         fGrid.Children.Add(spDate);
@@ -4482,20 +4728,151 @@ public partial class MainWindow
         Grid.SetRow(transportBar, 2);
         root.Children.Add(transportBar);
 
-        // Timer for scrub position updates (fires every 250ms for smooth slider motion)
-        _playbackTimelineTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        // Timer for scrub position updates (runs only while actively playing)
+        _playbackTimelineTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _playbackTimelineTimer.Tick += OnPlaybackTimelineTick;
-        _playbackTimelineTimer.Start();
 
         return root;
     }
 
-    // ─── Available Recording Days Strip (Green Tick Marks on Dates with Playback) ─────
+    private sealed class PlaybackCalendarDotConverter : IValueConverter
+    {
+        private readonly Func<int> _getRetentionDays;
+
+        public PlaybackCalendarDotConverter(Func<int> getRetentionDays)
+        {
+            _getRetentionDays = getRetentionDays;
+        }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (value is DateTime dt)
+            {
+                return NvrStreamHelper.HasPlaybackPreviewOnDate(dt, _getRetentionDays())
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            return Visibility.Collapsed;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => Binding.DoNothing;
+    }
+
+    private int GetCurrentPlaybackRetentionDays()
+    {
+        var devices = NvrDeviceStorage.Instance.GetDevices();
+        int devIdx = _cmbPlaybackNvr?.SelectedIndex ?? 0;
+        if (devIdx >= 0 && devIdx < devices.Count)
+        {
+            int days = devices[devIdx].PlaybackDays;
+            return days > 0 ? days : 30;
+        }
+        return 30;
+    }
+
+    private void RefreshPlaybackCalendarAvailability()
+    {
+        if (_dpPlaybackDate == null) return;
+        int retentionDays = GetCurrentPlaybackRetentionDays();
+        _playbackRetentionCutoffDate = DateTime.Today.AddDays(-retentionDays);
+        _dpPlaybackDate.DisplayDateEnd = DateTime.Today;
+        _dpPlaybackDate.DisplayDateStart = DateTime.Today.AddDays(-Math.Max(retentionDays + 14, 45));
+        _dpPlaybackDate.CalendarStyle = BuildPlaybackCalendarStyle();
+    }
+
+    private Style BuildPlaybackCalendarStyle()
+    {
+        bool dark = IsDarkMode;
+
+        var dayStyle = new Style(typeof(CalendarDayButton));
+        dayStyle.Setters.Add(new Setter(Control.FontSizeProperty, 11.5));
+        dayStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
+        dayStyle.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+        dayStyle.Setters.Add(new Setter(Control.ForegroundProperty, dark
+            ? new SolidColorBrush(Color.FromRgb(241, 245, 249))
+            : new SolidColorBrush(Color.FromRgb(15, 23, 42))));
+
+        var template = new ControlTemplate(typeof(CalendarDayButton));
+
+        var cellBorder = new FrameworkElementFactory(typeof(Border), "DayBorder");
+        cellBorder.SetValue(FrameworkElement.MinWidthProperty, 30.0);
+        cellBorder.SetValue(FrameworkElement.MinHeightProperty, 28.0);
+        cellBorder.SetValue(FrameworkElement.MarginProperty, new Thickness(1));
+        cellBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        cellBorder.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        cellBorder.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+        cellBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+
+        var innerGrid = new FrameworkElementFactory(typeof(Grid));
+
+        var contentPresenter = new FrameworkElementFactory(typeof(ContentPresenter), "DayText");
+        contentPresenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        contentPresenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        contentPresenter.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 1, 0, 6));
+        innerGrid.AppendChild(contentPresenter);
+
+        // Small green dot at the bottom of dates where playback / preview recordings are available up through Today
+        var availDot = new FrameworkElementFactory(typeof(Ellipse), "AvailDot");
+        availDot.SetValue(FrameworkElement.WidthProperty, 5.5);
+        availDot.SetValue(FrameworkElement.HeightProperty, 5.5);
+        availDot.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        availDot.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Bottom);
+        availDot.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 2));
+        availDot.SetValue(Shape.FillProperty, new SolidColorBrush(Color.FromRgb(16, 185, 129))); // Emerald #10B981
+        availDot.SetBinding(UIElement.VisibilityProperty, new Binding(".")
+        {
+            Converter = new PlaybackCalendarDotConverter(GetCurrentPlaybackRetentionDays)
+        });
+        innerGrid.AppendChild(availDot);
+
+        cellBorder.AppendChild(innerGrid);
+        template.VisualTree = cellBorder;
+
+        var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, dark
+            ? new SolidColorBrush(Color.FromRgb(51, 65, 85))
+            : new SolidColorBrush(Color.FromRgb(239, 246, 255)), "DayBorder"));
+        template.Triggers.Add(hoverTrigger);
+
+        var todayTrigger = new Trigger { Property = CalendarDayButton.IsTodayProperty, Value = true };
+        todayTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(2, 132, 199)), "DayBorder"));
+        todayTrigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
+        template.Triggers.Add(todayTrigger);
+
+        var selectedTrigger = new Trigger { Property = CalendarDayButton.IsSelectedProperty, Value = true };
+        selectedTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(29, 78, 216)), "DayBorder"));
+        selectedTrigger.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.White));
+        selectedTrigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
+        selectedTrigger.Setters.Add(new Setter(Shape.FillProperty, new SolidColorBrush(Color.FromRgb(167, 243, 208)), "AvailDot"));
+        template.Triggers.Add(selectedTrigger);
+
+        var inactiveTrigger = new Trigger { Property = CalendarDayButton.IsInactiveProperty, Value = true };
+        inactiveTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.42));
+        template.Triggers.Add(inactiveTrigger);
+
+        var blackoutTrigger = new Trigger { Property = CalendarDayButton.IsBlackedOutProperty, Value = true };
+        blackoutTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.25));
+        template.Triggers.Add(blackoutTrigger);
+
+        dayStyle.Setters.Add(new Setter(Control.TemplateProperty, template));
+
+        var calStyle = new Style(typeof(System.Windows.Controls.Calendar));
+        calStyle.Setters.Add(new Setter(System.Windows.Controls.Calendar.CalendarDayButtonStyleProperty, dayStyle));
+        if (dark)
+        {
+            calStyle.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(30, 41, 59))));
+            calStyle.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(248, 250, 252))));
+        }
+        return calStyle;
+    }
+
+    // ─── Available Recording Days Strip (Green Dot / Tick Indicators on Dates with Playback) ─────
     private UIElement BuildAvailableRecordingDaysStrip()
     {
         var border = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = IsDarkMode ? BgCardAlt : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
@@ -4524,12 +4901,12 @@ public partial class MainWindow
         var chipsPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         _playbackDateChips.Clear();
 
-        // 8 quick chips with green tick marks (✓) indicating playback recording is present on the NVR
+        // 8 quick chips with green dot + tick marks indicating playback recording is present up through Today
         for (int i = 0; i <= 7; i++)
         {
             int daysAgo = i;
             DateTime targetDate = DateTime.Today.AddDays(-daysAgo);
-            string label = (daysAgo == 0) ? "🟢 ✓ Today" : (daysAgo == 1 ? "🟢 ✓ Yesterday" : $"🟢 ✓ -{daysAgo}d ({targetDate:MMM dd})");
+            string label = (daysAgo == 0) ? "● Today" : (daysAgo == 1 ? "● Yesterday" : $"● -{daysAgo}d ({targetDate:MMM dd})");
 
             var chip = new Button
             {
@@ -4545,7 +4922,7 @@ public partial class MainWindow
                 Margin = new Thickness(0, 0, 4, 0),
                 Tag = targetDate,
                 Cursor = Cursors.Hand,
-                ToolTip = $"🟢 ✓ Recording footage verified available on NVR disk for {targetDate:dddd, MMMM dd, yyyy}"
+                ToolTip = $"● Playback & preview recordings available till {targetDate:dddd, MMMM dd, yyyy}"
             };
 
             chip.Click += (s, e) =>
@@ -4562,10 +4939,10 @@ public partial class MainWindow
         Grid.SetColumn(chipsPanel, 1);
         topRow.Children.Add(chipsPanel);
 
-        // Prominent Green Checkmark Badge on Right
+        // Prominent Green Dot Legend on Right
         _lblPlaybackRecordingAvail = new TextBlock
         {
-            Text = "🟢 ✓ PLAYBACK PRESENT (PAST 30 DAYS STORED ON NVR HDD)",
+            Text = "● PLAYBACK AVAILABLE TILL TODAY (PAST 30 DAYS ON NVR HDD)",
             FontSize = 9.5,
             FontWeight = FontWeights.ExtraBold,
             Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105)),
@@ -4579,7 +4956,7 @@ public partial class MainWindow
         // Validation status strip
         _lblDateValidationBadge = new TextBlock
         {
-            Text = $"🟢 ✓ Selected Date ({DateTime.Today:dd-MMM-yyyy}) has verified 24-hour surveillance video stored on branch NVR.",
+            Text = $"● Selected Date ({DateTime.Today:dd-MMM-yyyy}) has verified 24-hour surveillance video stored on branch NVR.",
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
@@ -4594,13 +4971,19 @@ public partial class MainWindow
     private void UpdateDateChipsHighlight()
     {
         var sel = _dpPlaybackDate.SelectedDate?.Date ?? DateTime.Today;
+        int retentionDays = GetCurrentPlaybackRetentionDays();
+        _playbackRetentionCutoffDate = DateTime.Today.AddDays(-retentionDays);
 
-        int retentionDays = 30;
-        var devices = NvrDeviceStorage.Instance.GetDevices();
-        int devIdx = _cmbPlaybackNvr?.SelectedIndex ?? 0;
-        if (devIdx >= 0 && devIdx < devices.Count)
+        if (_dpPlaybackDate != null)
         {
-            retentionDays = devices[devIdx].PlaybackDays > 0 ? devices[devIdx].PlaybackDays : 30;
+            _dpPlaybackDate.DisplayDateEnd = DateTime.Today;
+            _dpPlaybackDate.DisplayDateStart = DateTime.Today.AddDays(-Math.Max(retentionDays + 14, 45));
+            _dpPlaybackDate.CalendarStyle = BuildPlaybackCalendarStyle();
+        }
+
+        if (_lblPlaybackRecordingAvail != null)
+        {
+            _lblPlaybackRecordingAvail.Text = $"● DOT = PLAYBACK AVAILABLE (PAST {retentionDays} DAYS TILL {DateTime.Today:dd-MMM})";
         }
 
         foreach (var chip in _playbackDateChips)
@@ -4613,7 +4996,7 @@ public partial class MainWindow
             }
             else
             {
-                chip.Background = Brushes.White;
+                chip.Background = IsDarkMode ? BgCard : Brushes.White;
                 chip.Foreground = TextDark;
                 chip.FontWeight = FontWeights.Normal;
             }
@@ -4621,15 +5004,15 @@ public partial class MainWindow
 
         if (_lblDateValidationBadge != null)
         {
-            bool inRange = (sel <= DateTime.Today && sel >= DateTime.Today.AddDays(-retentionDays));
+            bool inRange = NvrStreamHelper.HasPlaybackPreviewOnDate(sel, retentionDays);
             if (inRange)
             {
-                _lblDateValidationBadge.Text = $"🟢 ✓ Verified: Surveillance recordings present on NVR storage ({retentionDays} days retained) for {sel:dddd, MMMM dd, yyyy}.";
+                _lblDateValidationBadge.Text = $"● Verified: Surveillance recordings & preview available on NVR storage ({retentionDays}-day retention till Today) for {sel:dddd, MMMM dd, yyyy}.";
                 _lblDateValidationBadge.Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
             }
             else
             {
-                _lblDateValidationBadge.Text = $"🔴 ✕ Notice: Selected date ({sel:dd-MMM-yyyy}) is outside the NVR's {retentionDays}-day retention buffer.";
+                _lblDateValidationBadge.Text = $"🔴 ✕ Notice: Selected date ({sel:dd-MMM-yyyy}) is outside the NVR's {retentionDays}-day retention buffer (available from {_playbackRetentionCutoffDate:dd-MMM-yyyy} till Today).";
                 _lblDateValidationBadge.Foreground = SvllRed;
             }
         }
@@ -5169,12 +5552,13 @@ public partial class MainWindow
 
             _playbackMediaPlayer.Play(media);
             _playbackMediaPlayer.SetRate(_currentPlaybackRate);
+            _playbackTimelineTimer?.Start();
 
             Log($"[CCTV] Started NVR playback: {streamUrl}");
         }
         catch (Exception ex)
         {
-            _lblPlaybackStatus.Text = $"Playback failed: {ex.Message}";
+            if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = $"Playback failed: {ex.Message}";
         }
     }
 
@@ -5182,7 +5566,8 @@ public partial class MainWindow
     {
         Dispatcher.InvokeAsync(() =>
         {
-            _lblPlaybackStatus.Text = "▶ PLAYING (NVR Timeline Stream)";
+            if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "▶ PLAYING (NVR Timeline Stream)";
+            _playbackTimelineTimer?.Start();
         });
     }
 
@@ -5190,7 +5575,8 @@ public partial class MainWindow
     {
         Dispatcher.InvokeAsync(() =>
         {
-            _lblPlaybackStatus.Text = "⚠️ Stream Offline / Connection to NVR timed out. Check network or date range.";
+            if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "⚠️ Stream Offline / Connection to NVR timed out. Check network or date range.";
+            _playbackTimelineTimer?.Stop();
         });
     }
 
@@ -5201,12 +5587,14 @@ public partial class MainWindow
             if (_playbackMediaPlayer != null && _playbackMediaPlayer.NativeReference != IntPtr.Zero)
             {
                 _playbackMediaPlayer.Play();
-                _lblPlaybackStatus.Text = "▶ PLAYING";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "▶ PLAYING";
+                _playbackTimelineTimer?.Start();
             }
             else if (_fallbackPlaybackMediaElement != null)
             {
                 _fallbackPlaybackMediaElement.Play();
-                _lblPlaybackStatus.Text = "▶ PLAYING (Native)";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "▶ PLAYING (Native)";
+                _playbackTimelineTimer?.Start();
             }
         }
         catch { }
@@ -5216,15 +5604,16 @@ public partial class MainWindow
     {
         try
         {
+            _playbackTimelineTimer?.Stop();
             if (_playbackMediaPlayer != null && _playbackMediaPlayer.NativeReference != IntPtr.Zero)
             {
                 _playbackMediaPlayer.Pause();
-                _lblPlaybackStatus.Text = "⏸ PAUSED";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "⏸ PAUSED";
             }
             else if (_fallbackPlaybackMediaElement != null)
             {
                 _fallbackPlaybackMediaElement.Pause();
-                _lblPlaybackStatus.Text = "⏸ PAUSED";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "⏸ PAUSED";
             }
         }
         catch { }
@@ -5234,15 +5623,16 @@ public partial class MainWindow
     {
         try
         {
+            _playbackTimelineTimer?.Stop();
             if (_playbackMediaPlayer != null && _playbackMediaPlayer.NativeReference != IntPtr.Zero)
             {
                 _playbackMediaPlayer.Stop();
-                _lblPlaybackStatus.Text = "⏹ STOPPED";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "⏹ STOPPED";
             }
             else if (_fallbackPlaybackMediaElement != null)
             {
                 _fallbackPlaybackMediaElement.Stop();
-                _lblPlaybackStatus.Text = "⏹ STOPPED";
+                if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "⏹ STOPPED";
             }
         }
         catch { }

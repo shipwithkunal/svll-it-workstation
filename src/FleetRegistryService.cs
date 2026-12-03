@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -508,13 +508,79 @@ public class FleetRegistryService
 
     public List<RemoteDeviceItem> GetAllDevices()
     {
-        // v8.0: If CloudSyncService has live devices from the relay, use them!
-        var cloudFleet = CloudSyncService.Instance.CachedFleet;
-        if (cloudFleet != null && cloudFleet.Count > 0)
+        var merged = new Dictionary<string, RemoteDeviceItem>(StringComparer.OrdinalIgnoreCase);
+
+        void MergeItem(RemoteDeviceItem item)
         {
-            return cloudFleet.ToList();
+            if (string.IsNullOrWhiteSpace(item.Hostname)) return;
+            if (!merged.TryGetValue(item.Hostname, out var existing))
+            {
+                merged[item.Hostname] = item;
+                return;
+            }
+
+            // Keep fresher telemetry & live online state
+            if (item.LastSeen >= existing.LastSeen)
+            {
+                if (!string.IsNullOrWhiteSpace(item.IpAddress)) existing.IpAddress = item.IpAddress;
+                if (!string.IsNullOrWhiteSpace(item.LoggedInUser)) existing.LoggedInUser = item.LoggedInUser;
+                if (!string.IsNullOrWhiteSpace(item.OsVersion)) existing.OsVersion = item.OsVersion;
+                if (!string.IsNullOrWhiteSpace(item.BranchLocation)) existing.BranchLocation = item.BranchLocation;
+                if (!string.IsNullOrWhiteSpace(item.RemoteId)) existing.RemoteId = item.RemoteId;
+                if (!string.IsNullOrWhiteSpace(item.MeshNodeId)) existing.MeshNodeId = item.MeshNodeId;
+                existing.MeshAgentRunning = existing.MeshAgentRunning || item.MeshAgentRunning;
+                existing.CpuLoadPercent = item.CpuLoadPercent;
+                existing.RamUsagePercent = item.RamUsagePercent;
+                if (item.DiskFreePercent > 0) existing.DiskFreePercent = item.DiskFreePercent;
+                if (!string.IsNullOrWhiteSpace(item.Status)) existing.Status = item.Status;
+                existing.LastSeen = item.LastSeen;
+            }
         }
-        return _devices.ToList();
+
+        // 1. Seed with local/saved fleet registry
+        lock (_devices)
+        {
+            foreach (var d in _devices)
+            {
+                MergeItem(d);
+            }
+        }
+
+        // 2. Overlay live cloud fleet from Relay server (/api/fleet)
+        var cloudFleet = CloudSyncService.Instance.CachedFleet;
+        if (cloudFleet != null)
+        {
+            foreach (var d in cloudFleet)
+            {
+                MergeItem(d);
+            }
+        }
+
+        // 3. Overlay directly connected TCP Inbuilt Mesh clients (port 5055) so newly installed endpoints appear immediately
+        foreach (var mc in SvllMeshListener.Instance.GetAllClients())
+        {
+            MergeItem(new RemoteDeviceItem
+            {
+                Id = $"SVLL-{mc.Hostname}",
+                Hostname = mc.Hostname,
+                IpAddress = mc.IpAddress,
+                LoggedInUser = string.IsNullOrWhiteSpace(mc.LoggedInUser) ? "User" : mc.LoggedInUser,
+                OsVersion = mc.OsVersion,
+                SerialNumber = mc.SerialNumber,
+                CpuLoadPercent = mc.CpuLoad,
+                RamUsagePercent = mc.RamUsage,
+                DiskFreePercent = mc.DiskFree,
+                RemoteId = string.IsNullOrWhiteSpace(mc.RemoteId) ? $"SVLL-{mc.Hostname}" : mc.RemoteId,
+                RemotePassword = string.IsNullOrWhiteSpace(mc.RemotePassword) ? BuildConstants.DefaultRemotePassword : mc.RemotePassword,
+                RemoteEngine = "InbuiltMesh",
+                Status = mc.SupportRequested ? "SupportRequested" : "Online",
+                SupportRequestMessage = mc.SupportNote,
+                LastSeen = mc.LastHeartbeat,
+                IsLocalHost = mc.Hostname.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            });
+        }
+
+        return merged.Values.ToList();
     }
 
     public void RequestRemoteAssistance(string message)

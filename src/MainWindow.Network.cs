@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -961,6 +961,9 @@ public partial class MainWindow
         sp.Children.Add(CreateToolRow("Detailed Connection Diagnostic", "Runs PowerShell Test-NetConnection against Google Public DNS to inspect ICMP and routing.",
             async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"Test-NetConnection -ComputerName 8.8.8.8 -InformationLevel Detailed\"")));
 
+        sp.Children.Add(CreateToolRow("Benchmark DNS Latency & Speed", "Tests latency to Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9 (9.9.9.9), and OpenDNS (208.67.222.222) to determine the fastest DNS for this warehouse branch.",
+            async () => await RunDnsBenchmarkAsync(), "Run Benchmark"));
+
         card.Child = sp;
         root.Children.Add(card);
 
@@ -1422,6 +1425,58 @@ public partial class MainWindow
                 Log($"[SHARE RUN ERROR] {ex.Message}");
             }
         }
+    }
+
+    private async Task RunDnsBenchmarkAsync()
+    {
+        Log("\n========================================================");
+        Log("[DNS BENCHMARK] Measuring DNS Server Latencies...");
+        Log("========================================================");
+        var servers = new[]
+        {
+            ("Cloudflare DNS", "1.1.1.1"),
+            ("Google Public DNS", "8.8.8.8"),
+            ("Quad9 Security", "9.9.9.9"),
+            ("OpenDNS Home", "208.67.222.222")
+        };
+        var sb = new StringBuilder();
+        sb.AppendLine("DNS Benchmark Results for Active Branch:\n");
+        string fastest = "";
+        long minMs = long.MaxValue;
+
+        foreach (var (name, ip) in servers)
+        {
+            try
+            {
+                using var p = new Ping();
+                var reply = await p.SendPingAsync(ip, 1000);
+                if (reply.Status == IPStatus.Success)
+                {
+                    sb.AppendLine($"• {name} ({ip}): {reply.RoundtripTime} ms");
+                    Log($"[DNS BENCHMARK] {name} ({ip}): {reply.RoundtripTime} ms");
+                    if (reply.RoundtripTime < minMs)
+                    {
+                        minMs = reply.RoundtripTime;
+                        fastest = $"{name} ({ip})";
+                    }
+                }
+                else
+                {
+                    sb.AppendLine($"• {name} ({ip}): Offline / Timed out");
+                    Log($"[DNS BENCHMARK] {name} ({ip}): Timed out");
+                }
+            }
+            catch (Exception ex)
+            {
+                sb.AppendLine($"• {name} ({ip}): Error - {ex.Message}");
+            }
+        }
+        if (!string.IsNullOrEmpty(fastest))
+        {
+            sb.AppendLine($"\n🏆 Recommended Fastest DNS: {fastest} ({minMs} ms)");
+            Log($"[DNS BENCHMARK] Fastest DNS: {fastest} ({minMs} ms)");
+        }
+        MessageBox.Show(sb.ToString(), "DNS Speed Benchmark", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     #endregion

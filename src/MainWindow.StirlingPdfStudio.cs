@@ -161,7 +161,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
         };
-        btnLaunchPopup.Click += (s, e) => StirlingPdfStudioWindow.Launch();
+        btnLaunchPopup.Click += (s, e) => LaunchStirlingPdfApp();
         topActions.Children.Add(btnLaunchPopup);
 
         var btnLaunchWeb = new Button

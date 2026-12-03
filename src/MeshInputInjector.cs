@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 
 namespace SVLL_IT_Workstation;
@@ -62,10 +62,13 @@ public static class MeshInputInjector
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int X, int Y);
 
-    public static void InjectMouseMove(double normX, double normY)
+    public static void InjectMouseMove(double normX, double normY, int monitorIndex = 0)
     {
-        int targetX = (int)(normX * MeshScreenCapture.ScreenWidth);
-        int targetY = (int)(normY * MeshScreenCapture.ScreenHeight);
+        var bounds = MeshScreenCapture.GetMonitorCaptureBounds(monitorIndex);
+        double cx = Math.Clamp(normX, 0.0, 1.0);
+        double cy = Math.Clamp(normY, 0.0, 1.0);
+        int targetX = bounds.Left + (int)Math.Round(cx * Math.Max(1, bounds.Width - 1));
+        int targetY = bounds.Top + (int)Math.Round(cy * Math.Max(1, bounds.Height - 1));
         SetCursorPos(targetX, targetY);
     }
 

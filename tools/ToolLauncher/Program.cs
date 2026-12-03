@@ -24,14 +24,36 @@ public static class Program
             _ => args.Length > 0 ? args[0] : "stirling"
         };
 
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+
+        // Direct native launch from canonical tools/repo_store if present
+        string directTarget = tool switch
+        {
+            "stirling" => Path.Combine(baseDir, "..", "repo_store", "Stirling-PDF", "Stirling-PDF.exe"),
+            "prism" => Path.Combine(baseDir, "..", "repo_store", "prism-download-manager", "prism.exe"),
+            "filee" => Path.Combine(baseDir, "..", "repo_store", "Filee", "Filee.exe"),
+            "roomy" => Path.Combine(baseDir, "..", "repo_store", "roomy", "Roomy.exe"),
+            _ => ""
+        };
+
+        if (!string.IsNullOrEmpty(directTarget) && File.Exists(directTarget))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(directTarget) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(directTarget) });
+                return;
+            }
+            catch { }
+        }
+
         if (tool == "roomy")
         {
-            string baseD = AppDomain.CurrentDomain.BaseDirectory;
             string[] rCandidates = new[]
             {
-                Path.Combine(baseD, "Roomy.exe"),
-                Path.Combine(baseD, "..", "Roomy", "Roomy.exe"),
-                Path.Combine(baseD, "..", "..", "tools", "Roomy", "Roomy.exe"),
+                Path.Combine(baseDir, "Roomy.exe"),
+                Path.Combine(baseDir, "..", "Roomy", "Roomy.exe"),
+                Path.Combine(baseDir, "..", "repo_store", "roomy", "Roomy.exe"),
+                Path.Combine(baseDir, "..", "..", "tools", "Roomy", "Roomy.exe"),
                 @"C:\Program Files\SVLL Workstation\tools\Roomy\Roomy.exe",
                 @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Roomy\Roomy.exe"
             };
@@ -44,8 +66,6 @@ public static class Program
                 }
             }
         }
-
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
         var candidateList = new System.Collections.Generic.List<string>
         {
             Path.Combine(baseDir, "..", "..", "SVLL-IT-Workstation-Admin.exe"),

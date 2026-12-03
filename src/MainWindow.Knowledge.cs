@@ -1202,13 +1202,14 @@ public partial class MainWindow
         };
 
         var upStack = new StackPanel();
-        upStack.Children.Add(new TextBlock { Text = "CLOUD DISTRIBUTION & UPDATE ENGINE", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = SvllBlue });
+        upStack.Children.Add(new TextBlock { Text = "CLOUD & LAN RELAY DISTRIBUTION ENGINE", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = SvllBlue });
 
         var statusBlock = new TextBlock
         {
-            Text = "Click 'Check for Updates' to query latest releases from GitHub.",
+            Text = "Checks both GitHub Releases and SVLL LAN Relay (http://192.168.10.222:5000/u or /a) for newer versions.",
             FontSize = 11,
             Foreground = TextSubtle,
+            TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 10)
         };
         upStack.Children.Add(statusBlock);
@@ -1216,103 +1217,92 @@ public partial class MainWindow
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal };
         var btnCheckUpdate = new Button
         {
-            Content = "Check GitHub for Latest Release",
+            Content = "🔄 Check GitHub & Relay Updates",
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
             Background = SvllBlue,
             Foreground = Brushes.White,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 10, 0)
+            Margin = new Thickness(0, 0, 8, 0),
+            Cursor = Cursors.Hand
         };
 
         var btnApplyUpdate = new Button
         {
-            Content = "Download & Apply Update Now",
+            Content = "⬇ Download & Install Now",
             Height = 32,
             Padding = new Thickness(14, 0, 14, 0),
-            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)), // Green
+            Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
             Foreground = Brushes.White,
             FontWeight = FontWeights.Bold,
-            Visibility = Visibility.Collapsed
+            Margin = new Thickness(0, 0, 8, 0),
+            Visibility = Visibility.Collapsed,
+            Cursor = Cursors.Hand
         };
 
-        string downloadUrl = "";
-        string updateFileName = "";
+        var btnRelayIex = new Button
+        {
+            Content = "⚡ Update via Relay (irm | iex)",
+            Height = 32,
+            Padding = new Thickness(12, 0, 12, 0),
+            Background = new SolidColorBrush(Color.FromRgb(14, 116, 144)),
+            Foreground = Brushes.White,
+            FontWeight = FontWeights.SemiBold,
+            Visibility = Visibility.Collapsed,
+            Cursor = Cursors.Hand
+        };
+
+        AppUpdateCheckResult? lastCheckResult = null;
 
         btnCheckUpdate.Click += async (s, e) =>
         {
             btnCheckUpdate.IsEnabled = false;
-            statusBlock.Text = "Querying GitHub API (kunal-dev-stack/svll-workstation)...";
+            statusBlock.Text = "Checking SVLL LAN Relay (192.168.10.222:5000) and GitHub Releases...";
+            statusBlock.Foreground = TextSubtle;
             btnApplyUpdate.Visibility = Visibility.Collapsed;
+            btnRelayIex.Visibility = Visibility.Collapsed;
 
             try
             {
-                using var client = new HttpClient();
-                client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation");
-                string json = await client.GetStringAsync("https://api.github.com/repos/kunal-dev-stack/svll-workstation/releases/latest");
-                using var doc = JsonDocument.Parse(json);
-                string tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+                string? mainMod = null;
+                try { mainMod = Process.GetCurrentProcess().MainModule?.FileName; } catch { }
+                string editionKey = AppUpdateService.GetCurrentEditionKey(BuildConstants.IsAdminBuild, mainMod);
 
-                // Find setup asset
-                downloadUrl = "";
-                if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                lastCheckResult = await AppUpdateService.CheckForUpdatesAsync(
+                    CurrentVersion,
+                    editionKey,
+                    AdminAuthService.Instance.GetRelayServerUrl());
+
+                string relayVerText = lastCheckResult.RelayCandidate != null ? $"v{lastCheckResult.RelayCandidate.Version}" : "Unavailable";
+                string ghVerText = lastCheckResult.GitHubCandidate != null ? $"v{lastCheckResult.GitHubCandidate.Version}" : "No release found";
+
+                if (lastCheckResult.UpdateAvailable && lastCheckResult.LatestUpdate != null)
                 {
-#if BUILD_ADMIN
-                    bool isUser = false;
-#else
-                    bool isUser = true;
-#endif
-                    try
-                    {
-                        string? mainModule = Process.GetCurrentProcess().MainModule?.FileName;
-                        if (!string.IsNullOrEmpty(mainModule))
-                        {
-                            if (mainModule.Contains("User", StringComparison.OrdinalIgnoreCase)) isUser = true;
-                            else if (mainModule.Contains("Admin", StringComparison.OrdinalIgnoreCase)) isUser = false;
-                        }
-                    }
-                    catch { }
-
-                    string editionKey = isUser ? "User" : "Admin";
-
-                    // Strictly find edition-matched installer. Never cross-install Admin on User or User on Admin!
-                    foreach (var asset in assets.EnumerateArray())
-                    {
-                        string name = asset.GetProperty("name").GetString() ?? "";
-                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                            name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                            name.Contains(editionKey, StringComparison.OrdinalIgnoreCase))
-                        {
-                            downloadUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
-                            updateFileName = name;
-                            break;
-                        }
-                    }
-                }
-
-                string cleanTag = tag.TrimStart('v', 'V');
-                if (cleanTag != CurrentVersion && !string.IsNullOrEmpty(downloadUrl))
-                {
-                    statusBlock.Text = $"\U0001F389 New update available: {tag} (Installed: v{CurrentVersion})! Click 'Download & Apply Update Now'.";
+                    var latest = lastCheckResult.LatestUpdate;
+                    statusBlock.Text = $"🎉 Update available: v{latest.Version} via {latest.SourceName} (Installed: v{CurrentVersion} {editionKey}).\n" +
+                                       $"Relay: {relayVerText}  |  GitHub: {ghVerText}";
                     statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105));
-                    btnApplyUpdate.Visibility = Visibility.Visible;
-                }
-                else if (cleanTag != CurrentVersion && string.IsNullOrEmpty(downloadUrl))
-                {
-                    statusBlock.Text = $"New tag {tag} found on GitHub, but no installer (*Setup*.exe) is attached to the release yet.";
-                    statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(217, 119, 6));
+                    if (!string.IsNullOrWhiteSpace(latest.DownloadUrl))
+                    {
+                        btnApplyUpdate.Visibility = Visibility.Visible;
+                    }
+                    if (!string.IsNullOrWhiteSpace(lastCheckResult.RelayScriptUrl))
+                    {
+                        btnRelayIex.Visibility = Visibility.Visible;
+                    }
                 }
                 else
                 {
-                    statusBlock.Text = $"\u2714 You are already running the latest version (v{CurrentVersion}).";
+                    statusBlock.Text = $"✔ Up to date on v{CurrentVersion} ({editionKey} Edition).\n" +
+                                       $"Relay ({lastCheckResult.RelayScriptUrl}): {relayVerText}  |  GitHub Releases: {ghVerText}";
                     statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
                 }
 
-                Log($"[UPDATER] Checked GitHub releases: latest tag is '{tag}'.");
+                Log($"[UPDATER] Dual check finished: Relay={relayVerText}, GitHub={ghVerText}, Installed=v{CurrentVersion}.");
             }
             catch (Exception ex)
             {
-                statusBlock.Text = $"Update query error: {ex.Message}";
+                statusBlock.Text = $"Update check error: {ex.Message}";
                 statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(220, 38, 38));
             }
             finally
@@ -1323,57 +1313,21 @@ public partial class MainWindow
 
         btnApplyUpdate.Click += async (s, e) =>
         {
-            if (string.IsNullOrEmpty(downloadUrl)) return;
+            if (lastCheckResult?.LatestUpdate == null) return;
             btnApplyUpdate.IsEnabled = false;
+            btnRelayIex.IsEnabled = false;
             btnCheckUpdate.IsEnabled = false;
-            statusBlock.Text = $"Downloading {updateFileName}... Please wait.";
             statusBlock.Foreground = SvllBlue;
 
             try
             {
-                string tempDir = Path.GetTempPath();
-                string targetPath = Path.Combine(tempDir, string.IsNullOrEmpty(updateFileName) ? "SVLL-Setup.exe" : updateFileName);
+                string targetPath = await AppUpdateService.DownloadUpdateAsync(
+                    lastCheckResult.LatestUpdate,
+                    (_, message) => Dispatcher.Invoke(() => statusBlock.Text = message));
 
-                using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-                client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation");
-
-                using (var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
-                {
-                    response.EnsureSuccessStatusCode();
-                    long? totalBytes = response.Content.Headers.ContentLength;
-                    using (var contentStream = await response.Content.ReadAsStreamAsync())
-                    using (var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
-                    {
-                        var buffer = new byte[81920];
-                        long totalRead = 0;
-                        int bytesRead;
-                        while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
-                        {
-                            await fileStream.WriteAsync(buffer, 0, bytesRead);
-                            totalRead += bytesRead;
-                            if (totalBytes.HasValue && totalBytes.Value > 0)
-                            {
-                                double pct = (double)totalRead / totalBytes.Value * 100.0;
-                                double mbRead = totalRead / (1024.0 * 1024.0);
-                                double mbTotal = totalBytes.Value / (1024.0 * 1024.0);
-                                statusBlock.Text = $"Downloading update: {mbRead:F1} MB / {mbTotal:F1} MB ({pct:F0}%)...";
-                            }
-                        }
-                    }
-                }
-
-                statusBlock.Text = "Download complete! Launching silent installer and updating...";
-                Log($"[UPDATER] Downloaded update to {targetPath}. Launching installer.");
-
-                // Launch silent installer and exit current app
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = targetPath,
-                    Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
-                    UseShellExecute = true
-                });
-
-                await Task.Delay(1000);
+                Log($"[UPDATER] Downloaded update to {targetPath}. Launching silent installer.");
+                AppUpdateService.LaunchDownloadedInstaller(targetPath);
+                await Task.Delay(500);
                 Application.Current.Shutdown();
             }
             catch (Exception ex)
@@ -1381,12 +1335,30 @@ public partial class MainWindow
                 statusBlock.Text = $"Failed to download/install update: {ex.Message}";
                 statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(220, 38, 38));
                 btnApplyUpdate.IsEnabled = true;
+                btnRelayIex.IsEnabled = true;
                 btnCheckUpdate.IsEnabled = true;
+            }
+        };
+
+        btnRelayIex.Click += (s, e) =>
+        {
+            if (lastCheckResult == null || string.IsNullOrWhiteSpace(lastCheckResult.RelayScriptUrl)) return;
+            try
+            {
+                Log($"[UPDATER] Launching Relay PowerShell upgrade: irm {lastCheckResult.RelayScriptUrl} | iex");
+                AppUpdateService.LaunchRelayScriptUpdate(lastCheckResult.RelayScriptUrl);
+                Application.Current.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                statusBlock.Text = $"Failed to launch Relay PowerShell updater: {ex.Message}";
+                statusBlock.Foreground = new SolidColorBrush(Color.FromRgb(220, 38, 38));
             }
         };
 
         btnRow.Children.Add(btnCheckUpdate);
         btnRow.Children.Add(btnApplyUpdate);
+        btnRow.Children.Add(btnRelayIex);
         upStack.Children.Add(btnRow);
 
         updateBox.Child = upStack;

@@ -56,42 +56,91 @@ public partial class MainWindow
     private string _diagResultsFilter = "ALL";
     private readonly List<(Border HubCard, bool HasFaults, Action ExpandChannels, Action CollapseChannels)> _diagHubCards = new();
 
+    private Action<bool>? _cctvDiagAdminModeHandler;
+
     // ─── Entry Point: Diagnostic & Troubleshooting Studio View ────────────────
     public UIElement BuildCctvDiagnosticView()
     {
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Executive KPI Banner
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Action & Report Toolbar
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Progress & Status Banner
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 3: Subnet Discovery Tool (Collapsible)
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 4: Channel Diagnostic Matrix
+        var guardGrid = new Grid();
+        bool isUnlockedShown = false;
 
-        // 0. Executive KPI Banner
-        var kpiBanner = BuildDiagnosticKpiBanner();
-        Grid.SetRow(kpiBanner, 0);
-        root.Children.Add(kpiBanner);
+        UIElement BuildContent()
+        {
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Executive KPI Banner
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Action & Report Toolbar
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Progress & Status Banner
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 3: Subnet Discovery Tool (Collapsible)
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 4: Channel Diagnostic Matrix
 
-        // 1. Action & Report Toolbar
-        var toolbar = BuildDiagnosticToolbar();
-        Grid.SetRow(toolbar, 1);
-        root.Children.Add(toolbar);
+            // 0. Executive KPI Banner
+            var kpiBanner = BuildDiagnosticKpiBanner();
+            Grid.SetRow(kpiBanner, 0);
+            root.Children.Add(kpiBanner);
 
-        // 2. Progress & Status Banner
-        var progressBanner = BuildDiagnosticProgressBanner();
-        Grid.SetRow(progressBanner, 2);
-        root.Children.Add(progressBanner);
+            // 1. Action & Report Toolbar
+            var toolbar = BuildDiagnosticToolbar();
+            Grid.SetRow(toolbar, 1);
+            root.Children.Add(toolbar);
 
-        // 3. Subnet Discovery Tool
-        _subnetDiscoveryDrawer = BuildSubnetDiscoveryDrawer();
-        Grid.SetRow(_subnetDiscoveryDrawer, 3);
-        root.Children.Add(_subnetDiscoveryDrawer);
+            // 2. Progress & Status Banner
+            var progressBanner = BuildDiagnosticProgressBanner();
+            Grid.SetRow(progressBanner, 2);
+            root.Children.Add(progressBanner);
 
-        // 4. Channel Diagnostic Matrix
-        var matrixArea = BuildDiagnosticMatrixArea();
-        Grid.SetRow(matrixArea, 4);
-        root.Children.Add(matrixArea);
+            // 3. Subnet Discovery Tool
+            _subnetDiscoveryDrawer = BuildSubnetDiscoveryDrawer();
+            Grid.SetRow(_subnetDiscoveryDrawer, 3);
+            root.Children.Add(_subnetDiscoveryDrawer);
 
-        return root;
+            // 4. Channel Diagnostic Matrix
+            var matrixArea = BuildDiagnosticMatrixArea();
+            Grid.SetRow(matrixArea, 4);
+            root.Children.Add(matrixArea);
+
+            return root;
+        }
+
+        void ShowContent()
+        {
+            if (isUnlockedShown && guardGrid.Children.Count > 0 && guardGrid.Children[0] is Grid)
+            {
+                return;
+            }
+            isUnlockedShown = true;
+            guardGrid.Children.Clear();
+            guardGrid.Children.Add(BuildContent());
+        }
+
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            guardGrid.Children.Add(BuildAdminLockScreen("CCTV Diagnostic & Health Studio", ShowContent));
+        }
+        else
+        {
+            ShowContent();
+        }
+
+        if (_cctvDiagAdminModeHandler != null)
+        {
+            AdminAuthService.Instance.AdminModeChanged -= _cctvDiagAdminModeHandler;
+        }
+        _cctvDiagAdminModeHandler = (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin)
+            {
+                isUnlockedShown = false;
+                guardGrid.Children.Clear();
+                guardGrid.Children.Add(BuildAdminLockScreen("CCTV Diagnostic & Health Studio", ShowContent));
+            }
+            else if (!isUnlockedShown)
+            {
+                ShowContent();
+            }
+        });
+        AdminAuthService.Instance.AdminModeChanged += _cctvDiagAdminModeHandler;
+
+        return guardGrid;
     }
 
     // ─── 0. Executive KPI Banner ─────────────────────────────────────────────

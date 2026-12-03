@@ -31,21 +31,22 @@ var app = builder.Build();
 // Initialize DB on startup
 app.Services.GetRequiredService<DatabaseService>().Initialize();
 
-// ── Middleware: API Key Authentication ───────────────────────────────────────
+// ── Middleware: API Key & Admin Session Authentication ────────────────────────
 app.Use(async (ctx, next) =>
 {
     string path = ctx.Request.Path.Value ?? "";
-    // Public routes: health check, web dashboard, panel APIs, downloads, install scripts
-    if (path.StartsWith("/api/health") ||
+
+    // Explicitly public routes required for client onboarding, health probes, and login UI only
+    if (path == "/api/health" ||
+        path == "/api/version" ||
         path == "/" ||
         path == "/panel" ||
-        path.StartsWith("/panel/") ||
-        path.StartsWith("/download/") ||
-        path.StartsWith("/downloads/") ||
-        path.StartsWith("/d/") ||
-        path.StartsWith("/api/agent/") ||
-        path == "/api/version" ||
-        path == "/api/health" ||
+        path == "/panel/login" ||
+        path == "/panel/logout" ||
+        path.StartsWith("/download/", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/downloads/", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/d/", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/api/agent/", StringComparison.OrdinalIgnoreCase) ||
         path == "/u" ||
         path == "/a" ||
         path == "/user" ||
@@ -54,7 +55,6 @@ app.Use(async (ctx, next) =>
         path == "/admin.exe" ||
         path == "/user-setup.exe" ||
         path == "/admin-setup.exe" ||
-        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
         path == "/user.ps1" ||
         path == "/admin.ps1" ||
         path == "/install" ||
@@ -64,6 +64,26 @@ app.Use(async (ctx, next) =>
         path == "/install-server.ps1")
     {
         await next();
+        return;
+    }
+
+    // All /panel/api/* routes require authenticated Admin panel session cookie OR X-SVLL-Key
+    if (path.StartsWith("/panel/", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+        ctx.Response.Headers["Pragma"] = "no-cache";
+        ctx.Response.Headers["X-Frame-Options"] = "DENY";
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+
+        if (PanelAuthService.IsAuthorizedPanelRequest(ctx, RelayConfig.ApiKey))
+        {
+            await next();
+            return;
+        }
+
+        ctx.Response.StatusCode = 401;
+        await ctx.Response.WriteAsync("{\"error\":\"Admin authentication required\"}");
         return;
     }
 
@@ -77,9 +97,78 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-// ── Web Dashboard Panel & Public Routes ───────────────────────────────────────
-app.MapGet("/", () => Results.Content(DashboardHtml.Render(), "text/html; charset=utf-8"));
-app.MapGet("/panel", () => Results.Content(DashboardHtml.Render(), "text/html; charset=utf-8"));
+// ── Web Dashboard Login, Logout & Protected Panel Routes ──────────────────────
+app.MapPost("/panel/login", async (HttpContext ctx) =>
+{
+    string clientIp = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    if (PanelAuthService.IsIpLockedOut(clientIp, out int retrySeconds))
+    {
+        ctx.Response.Headers["Retry-After"] = retrySeconds.ToString();
+        return Results.Json(new
+        {
+            authenticated = false,
+            error = $"Too many failed login attempts. Try again in {retrySeconds} seconds."
+        }, statusCode: 429);
+    }
+
+    string username = "";
+    string password = "";
+
+    try
+    {
+        if (ctx.Request.HasFormContentType)
+        {
+            var form = await ctx.Request.ReadFormAsync();
+            username = form["username"].ToString();
+            password = form["password"].ToString();
+        }
+        else
+        {
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(ctx.Request.Body);
+            username = doc.RootElement.TryGetProperty("username", out var uEl) ? (uEl.GetString() ?? "") : "";
+            password = doc.RootElement.TryGetProperty("password", out var pEl) ? (pEl.GetString() ?? "") : "";
+        }
+    }
+    catch
+    {
+        return Results.BadRequest(new { authenticated = false, error = "Invalid login payload" });
+    }
+
+    if (!PanelAuthService.ValidateCredentials(username, password))
+    {
+        PanelAuthService.RecordLoginFailure(clientIp);
+        return Results.Json(new { authenticated = false, error = "Invalid Administrator ID or Password" }, statusCode: 401);
+    }
+
+    PanelAuthService.ClearLoginFailures(clientIp);
+    PanelAuthService.SetSessionCookie(ctx, PanelAuthService.DefaultAdminId);
+    return Results.Ok(new { authenticated = true, username = PanelAuthService.DefaultAdminId });
+});
+
+app.MapPost("/panel/logout", (HttpContext ctx) =>
+{
+    PanelAuthService.ClearSessionCookie(ctx);
+    return Results.Ok(new { loggedOut = true });
+});
+
+Func<HttpContext, IResult> renderProtectedDashboard = (HttpContext ctx) =>
+{
+    ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+    ctx.Response.Headers["Pragma"] = "no-cache";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+
+    int idleMins = PanelAuthService.GetIdleTimeoutMinutes();
+    if (!PanelAuthService.IsAuthorizedPanelRequest(ctx, RelayConfig.ApiKey))
+    {
+        return Results.Content(DashboardHtml.RenderLoginPage(idleMins), "text/html; charset=utf-8");
+    }
+    return Results.Content(DashboardHtml.Render(idleMins), "text/html; charset=utf-8");
+};
+
+app.MapGet("/", renderProtectedDashboard);
+app.MapGet("/panel", renderProtectedDashboard);
 
 app.MapGet("/panel/api/fleet", (DatabaseService db) =>
 {
@@ -128,44 +217,121 @@ app.MapPost("/panel/api/device/delete", (DatabaseService db, DeviceDeleteRequest
     return Results.Ok(new { deleted = true });
 });
 
-// Download endpoints (Direct from local downloads directory)
+app.MapGet("/panel/api/server/status", (DatabaseService db) =>
+{
+    var devices = db.GetAllDevices();
+    int onlineCount = devices.Count(d => (DateTime.UtcNow - d.LastSeen).TotalMinutes <= RelayConfig.OfflineMinutes);
+    var cfg = PanelAuthService.GetSecurityConfig();
+    var (userVer, _) = ResolveLatestInstaller("User");
+    return Results.Ok(new
+    {
+        relayVersion = userVer,
+        uptimeSeconds = Environment.TickCount64 / 1000,
+        deviceCount = devices.Count,
+        onlineCount,
+        ticketCount = db.GetAllTickets().Count,
+        idleTimeoutMinutes = cfg.IdleTimeoutMinutes,
+        maxFailedAttempts = cfg.MaxFailedAttempts,
+        lockoutSeconds = cfg.LockoutSeconds,
+        hasCustomPassword = !string.IsNullOrEmpty(cfg.PasswordHash)
+    });
+});
+
+app.MapPost("/panel/api/server/settings", (ServerSettingsUpdateRequest req) =>
+{
+    if (!string.IsNullOrWhiteSpace(req.NewPassword) && req.NewPassword.Length < 4)
+        return Results.BadRequest(new { error = "Password must be at least 4 characters." });
+
+    PanelAuthService.UpdateSettings(req.IdleTimeoutMinutes, req.MaxFailedAttempts, req.LockoutSeconds, req.NewPassword);
+    var updated = PanelAuthService.GetSecurityConfig();
+    return Results.Ok(new
+    {
+        updated = true,
+        idleTimeoutMinutes = updated.IdleTimeoutMinutes,
+        maxFailedAttempts = updated.MaxFailedAttempts,
+        lockoutSeconds = updated.LockoutSeconds,
+        hasCustomPassword = !string.IsNullOrEmpty(updated.PasswordHash)
+    });
+});
+
+// Download endpoints (Dynamically resolve latest version from local downloads or release directory)
+static (string Version, string FilePath) ResolveLatestInstaller(string edition)
+{
+    string[] searchDirs = new[]
+    {
+        @"C:\svll-relay\downloads",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\release"
+    };
+
+    string bestVersion = "";
+    Version bestParsed = new(0, 0, 0, 0);
+    string bestPath = "";
+
+    var versionPattern = new System.Text.RegularExpressions.Regex(
+        $@"SVLL-IT-Workstation-(?:v(?<v1>\d+(?:\.\d+)+)-FullOffline-{edition}|{edition}-v(?<v2>\d+(?:\.\d+)+))-Setup\.exe$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    foreach (string dir in searchDirs)
+    {
+        if (!Directory.Exists(dir)) continue;
+
+        foreach (string file in Directory.GetFiles(dir, $"*SVLL-IT-Workstation*{edition}*Setup*.exe"))
+        {
+            string name = Path.GetFileName(file);
+            var match = versionPattern.Match(name);
+            if (!match.Success) continue;
+
+            string verText = match.Groups["v1"].Success ? match.Groups["v1"].Value : match.Groups["v2"].Value;
+            if (!Version.TryParse(verText, out var rawVer)) continue;
+
+            Version normVer = new(
+                Math.Max(0, rawVer.Major),
+                Math.Max(0, rawVer.Minor),
+                Math.Max(0, rawVer.Build),
+                Math.Max(0, rawVer.Revision));
+
+            int cmp = normVer.CompareTo(bestParsed);
+            // Prefer standard Setup filename over FullOffline when version ties (identical payload)
+            bool isStandardName = name.StartsWith($"SVLL-IT-Workstation-{edition}-v", StringComparison.OrdinalIgnoreCase);
+            if (cmp > 0 || (cmp == 0 && isStandardName && !Path.GetFileName(bestPath).StartsWith($"SVLL-IT-Workstation-{edition}-v", StringComparison.OrdinalIgnoreCase)))
+            {
+                bestParsed = normVer;
+                bestVersion = verText;
+                bestPath = file;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(bestPath))
+        {
+            return (bestVersion, bestPath);
+        }
+    }
+
+    foreach (string dir in searchDirs)
+    {
+        string unversioned = Path.Combine(dir, $"SVLL-IT-Workstation-{edition}-Setup.exe");
+        if (File.Exists(unversioned))
+        {
+            return ("1.5", unversioned);
+        }
+    }
+
+    return ("1.5", "");
+}
+
 Func<IResult> userDownloadHandler = () =>
 {
-    string[] candidatePaths = new[]
-    {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.4-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.3-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.2-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-User-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-v1.4-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-User-Setup.exe"
-    };
-    foreach (var path in candidatePaths)
-    {
-        if (File.Exists(path))
-            return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
-    }
+    var (_, path) = ResolveLatestInstaller("User");
+    if (!string.IsNullOrEmpty(path) && File.Exists(path))
+        return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
     return Results.NotFound();
 };
 
 Func<IResult> adminDownloadHandler = () =>
 {
-    string[] candidatePaths = new[]
-    {
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.3-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.2-Setup.exe",
-        @"C:\svll-relay\downloads\SVLL-IT-Workstation-Admin-v1.1-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-v1.4-Setup.exe",
-        @"D:\SVLL-WORKSTATION\svll-it-workstation\release\SVLL-IT-Workstation-Admin-Setup.exe"
-    };
-    foreach (var path in candidatePaths)
-    {
-        if (File.Exists(path))
-            return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
-    }
+    var (_, path) = ResolveLatestInstaller("Admin");
+    if (!string.IsNullOrEmpty(path) && File.Exists(path))
+        return Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true);
     return Results.NotFound();
 };
 
@@ -218,10 +384,10 @@ Func<HttpContext, Task> userScriptHandler = async (HttpContext ctx) =>
     string userAgent = ctx.Request.Headers["User-Agent"].ToString();
     bool isBrowser = accept.Contains("text/html") && !userAgent.Contains("PowerShell", StringComparison.OrdinalIgnoreCase);
 
-    // If accessed via a browser directly, serve the installer EXE download!
+    // If accessed via a browser directly, serve the latest installer EXE download!
     if (isBrowser)
     {
-        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-User-v1.4-Setup.exe");
+        ctx.Response.Redirect("/download/user");
         return;
     }
 
@@ -247,10 +413,10 @@ Func<HttpContext, Task> adminScriptHandler = async (HttpContext ctx) =>
     string userAgent = ctx.Request.Headers["User-Agent"].ToString();
     bool isBrowser = accept.Contains("text/html") && !userAgent.Contains("PowerShell", StringComparison.OrdinalIgnoreCase);
 
-    // If accessed via a browser directly, serve the installer EXE download!
+    // If accessed via a browser directly, serve the latest installer EXE download!
     if (isBrowser)
     {
-        ctx.Response.Redirect("/downloads/SVLL-IT-Workstation-Admin-v1.4-Setup.exe");
+        ctx.Response.Redirect("/download/admin");
         return;
     }
 
@@ -300,18 +466,35 @@ app.MapGet("/install-server.ps1", async (HttpContext ctx) =>
 app.MapMethods("/api/health", new[] { "GET", "HEAD" }, () => Results.Ok(new
 {
     status = "ok",
-    server = "SVLL IT Relay Server v1.4",
+    server = "SVLL IT Relay Server v1.5",
     timestamp = DateTime.UtcNow,
     uptime = Environment.TickCount64 / 1000 + "s"
 }));
 
-app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () => Results.Ok(new
+app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () =>
 {
-    version = "1.4",
-    adminUrl = "/download/admin",
-    userUrl = "/download/user",
-    publishedAt = DateTime.UtcNow
-}));
+    var (userVer, userPath) = ResolveLatestInstaller("User");
+    var (adminVer, adminPath) = ResolveLatestInstaller("Admin");
+    string overallVer = userVer;
+    if (Version.TryParse(adminVer, out var va) && Version.TryParse(userVer, out var vu) && va > vu)
+    {
+        overallVer = adminVer;
+    }
+
+    return Results.Ok(new
+    {
+        version = overallVer,
+        userVersion = userVer,
+        adminVersion = adminVer,
+        adminUrl = "/download/admin",
+        userUrl = "/download/user",
+        adminFileName = string.IsNullOrEmpty(adminPath) ? "" : Path.GetFileName(adminPath),
+        userFileName = string.IsNullOrEmpty(userPath) ? "" : Path.GetFileName(userPath),
+        adminScriptUrl = "/a",
+        userScriptUrl = "/u",
+        publishedAt = File.Exists(userPath) ? File.GetLastWriteTimeUtc(userPath) : DateTime.UtcNow
+    });
+});
 
 // ── Heartbeat ────────────────────────────────────────────────────────────────
 app.MapPost("/api/heartbeat", async (DatabaseService db, HttpContext ctx) =>
@@ -329,12 +512,18 @@ app.MapPost("/api/heartbeat", async (DatabaseService db, HttpContext ctx) =>
         app.Logger.LogInformation("Heartbeat: {Host} ({IP}) UltraRemoteId:{RemoteId}",
             device.Hostname, device.IpAddress, device.RemoteId);
 
-        // Self-Healing Zero-Touch Remote Provisioning:
-        // If client PC has not provisioned Ultra Remote yet, instruct it to do so in the heartbeat reply!
+        // Self-Healing Zero-Touch Remote Provisioning (User workstations only; never provision agents onto Admin hosts):
         string? command = null;
-        if (string.IsNullOrEmpty(device.RemoteId))
+        if (!string.Equals(device.RemoteEngine, "AdminProtected", StringComparison.OrdinalIgnoreCase))
         {
-            command = "provision-ultra-remote";
+            if (string.IsNullOrEmpty(device.RemoteId))
+            {
+                command = "provision-ultra-remote";
+            }
+            else if (!device.MeshAgentRunning)
+            {
+                command = "provision-mesh-agent";
+            }
         }
 
         return Results.Ok(new { registered = true, serverTime = DateTime.UtcNow, command });
@@ -367,7 +556,7 @@ app.MapGet("/api/fleet", (DatabaseService db) =>
 });
 
 // ── Submit Ticket ─────────────────────────────────────────────────────────────
-app.MapPost("/api/ticket", async (DatabaseService db, HttpContext ctx) =>
+Func<DatabaseService, HttpContext, Task<IResult>> submitTicketHandler = async (DatabaseService db, HttpContext ctx) =>
 {
     try
     {
@@ -379,13 +568,16 @@ app.MapPost("/api/ticket", async (DatabaseService db, HttpContext ctx) =>
         app.Logger.LogInformation("New Ticket: [{CloudId}] {Title} from {Host} (Priority: {Priority})",
             cloudId, ticket.Title, ticket.Hostname, ticket.Priority);
 
-        return Results.Ok(new { cloudTicketId = cloudId });
+        return Results.Ok(new { cloudTicketId = cloudId, ticketId = cloudId, id = cloudId });
     }
     catch (Exception ex)
     {
         return Results.Problem(ex.Message);
     }
-});
+};
+
+app.MapPost("/api/ticket", submitTicketHandler);
+app.MapPost("/api/tickets", submitTicketHandler);
 
 // ── Get All Tickets (Admin) ───────────────────────────────────────────────────
 app.MapGet("/api/tickets", (DatabaseService db) =>
@@ -411,7 +603,7 @@ app.MapGet("/api/ticket/{cloudTicketId}/reply", (DatabaseService db, string clou
 });
 
 // ── Resolve Ticket + Send Reply (Admin) ──────────────────────────────────────
-app.MapMethods("/api/ticket/{cloudTicketId}", ["PATCH"], async (DatabaseService db, string cloudTicketId, HttpContext ctx) =>
+Func<DatabaseService, string, HttpContext, Task<IResult>> updateTicketHandler = async (DatabaseService db, string cloudTicketId, HttpContext ctx) =>
 {
     try
     {
@@ -424,13 +616,17 @@ app.MapMethods("/api/ticket/{cloudTicketId}", ["PATCH"], async (DatabaseService 
         app.Logger.LogInformation("Ticket [{CloudId}] updated: Status={Status}, Reply sent: {HasReply}",
             cloudTicketId, update.Status, !string.IsNullOrEmpty(update.AdminReply));
 
-        return Results.Ok(new { updated = true });
+        return Results.Ok(new { updated = true, status = update.Status });
     }
     catch (Exception ex)
     {
         return Results.Problem(ex.Message);
     }
-});
+};
+
+app.MapMethods("/api/ticket/{cloudTicketId}", ["PATCH", "POST", "PUT"], updateTicketHandler);
+app.MapMethods("/api/tickets/{cloudTicketId}", ["PATCH", "POST", "PUT"], updateTicketHandler);
+app.MapMethods("/api/tickets/{cloudTicketId}/resolve", ["POST", "PATCH"], updateTicketHandler);
 
 // ── Delete Device (housekeeping) ──────────────────────────────────────────────
 app.MapDelete("/api/device/{hostname}", (DatabaseService db, string hostname) =>
@@ -865,5 +1061,13 @@ public class DeviceEditRequest
 public class DeviceDeleteRequest
 {
     public string Hostname { get; set; } = "";
+}
+
+public class ServerSettingsUpdateRequest
+{
+    public int? IdleTimeoutMinutes { get; set; }
+    public int? MaxFailedAttempts { get; set; }
+    public int? LockoutSeconds { get; set; }
+    public string? NewPassword { get; set; }
 }
 

@@ -602,6 +602,7 @@ public partial class MainWindow
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
         string[] candidates = new[]
         {
+            Path.Combine(baseDir, "tools", "repo_store", "roomy", "Roomy.exe"),
             Path.Combine(baseDir, "tools", "Roomy", "Roomy.exe"),
             Path.Combine(baseDir, "tools", "Roomy.exe"),
             Path.Combine(baseDir, "Roomy.exe"),

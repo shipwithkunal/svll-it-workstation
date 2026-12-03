@@ -171,6 +171,21 @@ public class StirlingPdfStudioWindow : Window
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        var btnLaunchNative = new Button
+        {
+            Content = "🚀 Launch Native Stirling App",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 7, 12, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = AccentEmerald,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchNative.Click += (s, e) => LaunchNativeStirlingApp();
+        topActions.Children.Add(btnLaunchNative);
+
         var btnLaunchWeb = new Button
         {
             Content = "\u25B6 Open Stirling Web UI (Port 8080)",
@@ -1336,5 +1351,36 @@ public class StirlingPdfStudioWindow : Window
             }
         }
         return list.OrderBy(x => x).ToList();
+    }
+
+    private void LaunchNativeStirlingApp()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "Stirling-PDF", "Stirling-PDF.exe"),
+            Path.Combine(baseDir, "tools", "Stirling-PDF", "StirlingPDF.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "Stirling-PDF", "Stirling-PDF.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "Stirling-PDF", "StirlingPDF.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Stirling-PDF\Stirling-PDF.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    LogPdf($"Launched official Stirling-PDF native desktop application ({Path.GetFileName(c)}).");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Failed to launch Stirling-PDF native app:\n{ex.Message}", "Launch Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+            }
+        }
+        MessageBox.Show("Native Stirling-PDF.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }

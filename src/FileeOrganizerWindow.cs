@@ -164,6 +164,21 @@ public class FileeOrganizerWindow : Window
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        var btnLaunchNative = new Button
+        {
+            Content = "🚀 Launch Native Filee App",
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Padding = new Thickness(12, 7, 12, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = AccentEmerald,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand
+        };
+        btnLaunchNative.Click += (s, e) => LaunchNativeFileeApp();
+        topActions.Children.Add(btnLaunchNative);
+
         var btnOpenFolder = new Button
         {
             Content = "Open Repo Folder",
@@ -846,5 +861,34 @@ public class FileeOrganizerWindow : Window
                 });
             }
         });
+    }
+
+    private void LaunchNativeFileeApp()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "Filee", "Filee.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "Filee", "Filee.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Filee\Filee.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    LogFilee($"Launched official Filee native desktop app ({Path.GetFileName(c)}).");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Failed to launch Filee native app:\n{ex.Message}", "Launch Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+            }
+        }
+        MessageBox.Show("Native Filee.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }

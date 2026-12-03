@@ -1,3 +1,5 @@
-﻿fc888198988efdafb270b7e76e514f589dbc793fcf429ab88554040d6b0ecbbe  SVLL-IT-Workstation-Admin-v1.4-Setup.exe
-1b5a0f8315b66a940232ba3849ac447b597d9cd71816ddd9ac956142fab5b1e3  SVLL-IT-Workstation-User-v1.4-Setup.exe
-1b5a0f8315b66a940232ba3849ac447b597d9cd71816ddd9ac956142fab5b1e3  SVLL-IT-Workstation-v1.4-Setup.exe
+﻿f1ba35e7ed50275ab19c1c95e188a475d1e4bf9e9f742982c403ad2055c153f2  SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe
+9681ad13d31edd1a5071b4b3cd45707d48ff38f31feafdb9f8f81d96a4cfdd89  SVLL-IT-Workstation-User-v1.5.5-Setup.exe
+f1ba35e7ed50275ab19c1c95e188a475d1e4bf9e9f742982c403ad2055c153f2  SVLL-IT-Workstation-v1.5.5-FullOffline-Admin-Setup.exe
+9681ad13d31edd1a5071b4b3cd45707d48ff38f31feafdb9f8f81d96a4cfdd89  SVLL-IT-Workstation-v1.5.5-FullOffline-User-Setup.exe
+9681ad13d31edd1a5071b4b3cd45707d48ff38f31feafdb9f8f81d96a4cfdd89  SVLL-IT-Workstation-v1.5.5-Setup.exe

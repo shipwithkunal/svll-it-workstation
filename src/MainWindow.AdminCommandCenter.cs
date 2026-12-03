@@ -24,6 +24,7 @@ public partial class MainWindow
 {
     // ─── State for Hub 7 ─────────────────────────────────────────────────────
     private static DispatcherTimer? _hub7RefreshTimer;
+    private Action<bool>? _hub7AdminModeHandler;
     private StackPanel _hub7DeviceListPanel = null!;
     private TextBox _hub7SearchBox = null!;
     private ComboBox _hub7BranchFilter = null!;
@@ -47,9 +48,15 @@ public partial class MainWindow
     public UIElement BuildAdminCommandCenterView()
     {
         var rootGrid = new Grid();
+        bool isUnlockedShown = false;
 
         void ShowContent()
         {
+            if (isUnlockedShown && rootGrid.Children.Count > 0 && rootGrid.Children[0] is ScrollViewer)
+            {
+                return;
+            }
+            isUnlockedShown = true;
             rootGrid.Children.Clear();
             rootGrid.Children.Add(BuildHub7MainContent());
             StartHub7ServicesAndTimer();
@@ -64,24 +71,51 @@ public partial class MainWindow
             ShowContent();
         }
 
-        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        if (_hub7AdminModeHandler != null)
+        {
+            AdminAuthService.Instance.AdminModeChanged -= _hub7AdminModeHandler;
+        }
+        _hub7AdminModeHandler = (isAdmin) => Dispatcher.Invoke(() =>
         {
             if (!isAdmin)
             {
+                isUnlockedShown = false;
                 StopHub7ServicesAndTimer();
                 rootGrid.Children.Clear();
                 rootGrid.Children.Add(BuildAdminLockScreen("Admin Command Center", ShowContent));
             }
+            else if (!isUnlockedShown)
+            {
+                ShowContent();
+            }
         });
+        AdminAuthService.Instance.AdminModeChanged += _hub7AdminModeHandler;
+
+        rootGrid.IsVisibleChanged += (_, e) =>
+        {
+            bool visible = e.NewValue is bool b && b;
+            if (!visible)
+            {
+                _hub7RefreshTimer?.Stop();
+            }
+            else if (AdminAuthService.Instance.IsAdminMode && isUnlockedShown)
+            {
+                _hub7RefreshTimer?.Start();
+                RefreshHub7FleetUiSafe();
+            }
+        };
 
         return rootGrid;
     }
 
+    private bool _hub7MeshEventsHooked = false;
+
     private void StartHub7ServicesAndTimer()
     {
-        // 1. Ensure Inbuilt Mesh Listener is running on Port 5055
+        // 1. Ensure Inbuilt NEON Listener is running on Port 5055 cleanly without port conflict
         try
         {
+            NeonAgentService.Instance.StopInboundListenerOnly();
             if (!SvllMeshListener.Instance.IsRunning)
             {
                 SvllMeshListener.Instance.Start(SvllMeshListener.DefaultPort);
@@ -89,11 +123,39 @@ public partial class MainWindow
         }
         catch { }
 
-        // 2. Start UI auto-refresh timer (every 15 seconds)
+        if (!_hub7MeshEventsHooked)
+        {
+            _hub7MeshEventsHooked = true;
+            SvllMeshListener.Instance.ClientConnected += OnHub7MeshClientChanged;
+            SvllMeshListener.Instance.ClientDisconnected += OnHub7MeshClientDisconnected;
+        }
+
+        // 2. Fetch latest fleet immediately on console open / unlock so users appear without waiting
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await CloudSyncService.Instance.PollFleetAsync();
+                Dispatcher.Invoke(() =>
+                {
+                    if (_hub7DeviceListPanel != null)
+                    {
+                        Hub7RenderDeviceCards();
+                        Hub7UpdateCounters();
+                        Hub7RefreshRelayBanner();
+                        Hub7RefreshTelemetryDeck();
+                    }
+                });
+            }
+            catch { }
+        });
+
+        // 3. Start UI auto-refresh timer (every 15 seconds)
         _hub7RefreshTimer?.Stop();
         _hub7RefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _hub7RefreshTimer.Tick += async (s, e) =>
         {
+            if (WindowState == WindowState.Minimized) return;
             await CloudSyncService.Instance.PollFleetAsync();
             Hub7RenderDeviceCards();
             Hub7UpdateCounters();
@@ -103,10 +165,31 @@ public partial class MainWindow
         _hub7RefreshTimer.Start();
     }
 
+    private void OnHub7MeshClientChanged(ConnectedMeshClient _) => RefreshHub7FleetUiSafe();
+    private void OnHub7MeshClientDisconnected(string _) => RefreshHub7FleetUiSafe();
+
+    private void RefreshHub7FleetUiSafe()
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_hub7DeviceListPanel == null) return;
+            Hub7RenderDeviceCards();
+            Hub7UpdateCounters();
+            Hub7RefreshRelayBanner();
+            Hub7RefreshTelemetryDeck();
+        });
+    }
+
     private void StopHub7ServicesAndTimer()
     {
         _hub7RefreshTimer?.Stop();
         _hub7RefreshTimer = null;
+        if (_hub7MeshEventsHooked)
+        {
+            SvllMeshListener.Instance.ClientConnected -= OnHub7MeshClientChanged;
+            SvllMeshListener.Instance.ClientDisconnected -= OnHub7MeshClientDisconnected;
+            _hub7MeshEventsHooked = false;
+        }
     }
 
     // ─── Main Content Layout ─────────────────────────────────────────────────
@@ -201,6 +284,67 @@ public partial class MainWindow
             btnMeshInfo.IsEnabled = true;
         }, "Poll latest heartbeat data from relay and LAN agents");
         right.Children.Add(btnSync);
+
+        // Push Update All Button
+        System.Windows.Controls.Button? btnPushUpdateAll = null;
+        btnPushUpdateAll = Hub7HeaderButton($"⬆ Push v{BuildConstants.AppVersion}", new SolidColorBrush(Color.FromRgb(236, 253, 245)), new SolidColorBrush(Color.FromRgb(4, 120, 87)), async () =>
+        {
+            var targets = CloudSyncService.Instance.CachedFleet
+                .Where(d => !d.IsLocalHost &&
+                            !string.Equals(d.Hostname, Environment.MachineName, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(d.RemoteEngine, "AdminProtected", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (targets.Count == 0)
+            {
+                MessageBox.Show("No remote fleet devices found yet. Click Sync Fleet first.", "Push Update", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (MessageBox.Show(
+                    $"Push silent SVLL v{BuildConstants.AppVersion} upgrade command to {targets.Count} fleet workstation(s) connected on port 5055?\n\nNote: PCs not currently connected on 5055 will still auto-prompt via Relay /api/version or can be upgraded via MeshCentral (:8086).",
+                    "Bulk Fleet Upgrade", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            if (btnPushUpdateAll != null) btnPushUpdateAll.IsEnabled = false;
+            int sentCount = 0;
+            try
+            {
+                string relayBase = AdminAuthService.Instance.GetRelayServerUrl();
+                if (string.IsNullOrWhiteSpace(relayBase) || relayBase.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase))
+                    relayBase = "http://192.168.10.222:5000";
+                relayBase = relayBase.TrimEnd('/');
+
+                string updatePs =
+                    $"Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command \"irm {relayBase}/u | iex\"'";
+
+                foreach (var dev in targets)
+                {
+                    string cmdId = Guid.NewGuid().ToString("N")[..8];
+                    bool sent = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(dev.Hostname, cmdId, updatePs, "powershell");
+                    if (!sent && !string.IsNullOrWhiteSpace(dev.IpAddress))
+                    {
+                        sent = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(dev.IpAddress, cmdId, updatePs, "powershell");
+                    }
+                    if (sent) sentCount++;
+                }
+
+                MessageBox.Show(
+                    $"Silent v{BuildConstants.AppVersion} upgrade command delivered to {sentCount} of {targets.Count} workstation(s).\n\nFor remaining/offline PCs, use MeshCentral (:8086 -> Run Command) or let users accept the automatic Update Available popup.",
+                    "Bulk Fleet Upgrade", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Bulk update failed: {ex.Message}", "Push Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (btnPushUpdateAll != null) btnPushUpdateAll.IsEnabled = true;
+            }
+        }, $"Push silent v{BuildConstants.AppVersion} update to all connected client PCs");
+        right.Children.Add(btnPushUpdateAll);
 
         // Export CSV Button
         var btnExport = Hub7HeaderButton("📄 Export CSV", Brushes.White, TextDark, () =>
@@ -1499,6 +1643,13 @@ public partial class MainWindow
         // Col 3: Direct Action Buttons
         var actionRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
+        bool isProtectedAdmin = string.Equals(dev.RemoteEngine, "AdminProtected", StringComparison.OrdinalIgnoreCase);
+        if (isProtectedAdmin)
+        {
+            actionRow.Children.Add(Hub7Badge("🛡️ PROTECTED ADMIN HOST", Color.FromRgb(22, 101, 52), Color.FromRgb(220, 252, 231)));
+        }
+        else
+        {
         // ⚡ Take Remote Button
         var btnTakeRemote = new Button
         {
@@ -1582,6 +1733,75 @@ public partial class MainWindow
             try { Process.Start(new ProcessStartInfo { FileName = "https://192.168.10.222:8086", UseShellExecute = true }); } catch { }
         };
         actionRow.Children.Add(btnMesh);
+
+        if (!dev.MeshAgentRunning)
+        {
+            var btnPushMesh = new Button
+            {
+                Content = "🛰️ Sync Mesh",
+                ToolTip = "Deploy/Start MeshCentral Agent on this PC so it appears on https://192.168.10.222:8086",
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Background = new SolidColorBrush(Color.FromRgb(254, 243, 199)),
+                Foreground = new SolidColorBrush(Color.FromRgb(146, 64, 14)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(253, 230, 138)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 4, 0),
+                Cursor = Cursors.Hand
+            };
+            btnPushMesh.Click += async (s, e) =>
+            {
+                btnPushMesh.IsEnabled = false;
+                btnPushMesh.Content = "⏳ Syncing...";
+                try
+                {
+                    if (dev.IsLocalHost)
+                    {
+                        bool ok = await Task.Run(() => MeshAgentService.TryInstallLocalAgent());
+                        MessageBox.Show(ok
+                            ? "MeshCentral Agent installed and started locally. It will appear on https://192.168.10.222:8086 within seconds."
+                            : "Could not install MeshCentral Agent locally.",
+                            "Mesh Agent Sync", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    }
+                    else
+                    {
+                        string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
+                        if (string.IsNullOrWhiteSpace(relayUrl)) relayUrl = "http://192.168.10.222:5000";
+                        string deployPs =
+                            "$svc = Get-Service 'Mesh Agent' -ErrorAction SilentlyContinue; " +
+                            "if (-not $svc) { " +
+                            "$m = \"$env:ProgramFiles\\ShreeVasuLogistics\\ITWorkstation\\tools\\MeshService64.exe\"; " +
+                            "if (-not (Test-Path $m)) { $m = \"$env:TEMP\\MeshService64.exe\"; (New-Object System.Net.WebClient).DownloadFile('" + relayUrl.TrimEnd('/') + "/download/meshagent', $m); }; " +
+                            "Start-Process $m -ArgumentList '-fullinstall' -Wait -WindowStyle Hidden; " +
+                            "}; " +
+                            "netsh advfirewall firewall add rule name='MeshCentral Agent' dir=in action=allow program='C:\\Program Files\\Mesh Agent\\MeshAgent.exe' enable=yes | Out-Null; " +
+                            "Start-Service 'Mesh Agent' -ErrorAction SilentlyContinue";
+
+                        bool sent = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(dev.Hostname, Guid.NewGuid().ToString("N")[..8], deployPs, "powershell");
+                        if (!sent && !string.IsNullOrWhiteSpace(dev.IpAddress))
+                        {
+                            sent = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(dev.IpAddress, Guid.NewGuid().ToString("N")[..8], deployPs, "powershell");
+                        }
+
+                        MessageBox.Show(sent
+                            ? $"Remote MeshCentral Agent sync command sent to {dev.Hostname} ({dev.IpAddress}). Refresh MeshCentral (:8086) in 5–10 seconds!"
+                            : $"{dev.Hostname} is not connected to live AegisMesh socket (port 5055) yet. Relay /api/heartbeat will also auto-order Mesh Agent provisioning on its next check-in.",
+                            "Mesh Agent Sync", MessageBoxButton.OK, sent ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Mesh sync error: {ex.Message}", "Mesh Agent Sync", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                finally
+                {
+                    btnPushMesh.IsEnabled = true;
+                    btnPushMesh.Content = "🛰️ Sync Mesh";
+                }
+            };
+            actionRow.Children.Add(btnPushMesh);
+        }
 
         // 📁 Fleet Files (Native AegisMesh Remote File Manager)
         var btnFiles = new Button
@@ -1722,6 +1942,7 @@ public partial class MainWindow
                 }
             };
             actionRow.Children.Add(btnDel);
+        }
         }
 
         Grid.SetColumn(actionRow, 3);

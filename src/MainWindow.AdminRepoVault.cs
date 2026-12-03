@@ -754,11 +754,11 @@ public partial class MainWindow
         }
         else if (id.Contains("stirling") || name.Contains("stirling"))
         {
-            StirlingPdfStudioWindow.Launch();
+            LaunchStirlingPdfApp();
         }
         else if (id.Contains("prism") || name.Contains("prism"))
         {
-            PrismDownloaderWindow.Launch();
+            LaunchPrismApp();
         }
         else if (id.Contains("secret") || name.Contains("secret"))
         {
@@ -766,7 +766,7 @@ public partial class MainWindow
         }
         else if (id.Contains("filee") || name.Contains("filee"))
         {
-            FileeOrganizerWindow.Launch();
+            LaunchFileeApp();
         }
         else
         {
@@ -791,6 +791,57 @@ public partial class MainWindow
                 try { Process.Start(new ProcessStartInfo(item.RepoUrl) { UseShellExecute = true }); } catch { }
             }
         }
+    }
+
+    private void LaunchPrismApp()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "prism-download-manager", "prism.exe"),
+            Path.Combine(baseDir, "tools", "prism-download-manager", "PrismDownloader.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "prism-download-manager", "prism.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "prism-download-manager", "PrismDownloader.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\prism-download-manager\prism.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    return;
+                }
+                catch { }
+            }
+        }
+        PrismDownloaderWindow.Launch();
+    }
+
+    private void LaunchStirlingPdfApp()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string[] candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "Stirling-PDF", "Stirling-PDF.exe"),
+            Path.Combine(baseDir, "tools", "Stirling-PDF", "StirlingPDF.exe"),
+            Path.Combine(baseDir, "tools", "repo_store", "Stirling-PDF", "Stirling-PDF.exe"),
+            @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Stirling-PDF\Stirling-PDF.exe"
+        };
+        foreach (var c in candidates)
+        {
+            if (File.Exists(c))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    return;
+                }
+                catch { }
+            }
+        }
+        StirlingPdfStudioWindow.Launch();
     }
 
     private void SelectRepoItem(GitHubRepoItem item)

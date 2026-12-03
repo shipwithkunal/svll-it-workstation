@@ -195,10 +195,10 @@ public partial class MainWindow
         sBannerStack.Children.Add(lblAdminSessionText);
         bannerAdminSession.Child = sBannerStack;
 
-        SvllMeshAgentService.Instance.AdminSessionStateChanged += (active, adminName) => Dispatcher.Invoke(() =>
+        NeonAgentService.Instance.AdminSessionStateChanged += (active, adminName) => Dispatcher.Invoke(() =>
         {
             bannerAdminSession.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-            lblAdminSessionText.Text = $"IT Administrator [{adminName}] is currently assisting your workstation.";
+            lblAdminSessionText.Text = $"IT Administrator [{adminName}] is currently assisting your workstation via NEON.";
         });
 
         root.Children.Add(bannerAdminSession);
@@ -275,14 +275,14 @@ public partial class MainWindow
         var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         var lblAgentConnection = new TextBlock
         {
-            Text = SvllMeshAgentService.Instance.IsConnected ? "🟢 Active & Linked to IT Admin Command Center" : "🟡 Reconnecting / Standby (Port 5055)",
+            Text = NeonAgentService.Instance.IsConnected ? "🟢 NEON Agent Connected & Ready" : "🟡 NEON Standing By for IT Support",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Foreground = SvllMeshAgentService.Instance.IsConnected ? SuccessText : WarningText
+            Foreground = NeonAgentService.Instance.IsConnected ? SuccessText : WarningText
         };
-        SvllMeshAgentService.Instance.ConnectionStatusChanged += (connected) => Dispatcher.Invoke(() =>
+        NeonAgentService.Instance.ConnectionStatusChanged += (connected) => Dispatcher.Invoke(() =>
         {
-            lblAgentConnection.Text = connected ? "🟢 Active & Linked to IT Admin Command Center" : "🟡 Reconnecting / Standby (Port 5055)";
+            lblAgentConnection.Text = connected ? "🟢 NEON Agent Connected & Ready" : "🟡 NEON Standing By for IT Support";
             lblAgentConnection.Foreground = connected ? SuccessText : WarningText;
         });
         statusRow.Children.Add(lblAgentConnection);
@@ -302,8 +302,8 @@ public partial class MainWindow
         var ultraActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var btnInstallDaemon = new Button
         {
-            Content = "🛡️ Enable Unattended Access",
-            ToolTip = "Provisions Windows RDP Port 3389, AegisMesh Port 5055, and Boot/Logon daemons for 100% unattended remote access",
+            Content = "🛡️ Enable NEON Unattended Access",
+            ToolTip = "Provisions Windows RDP Port 3389, NEON Agent Port 5055, and Boot/Logon services for unattended remote access",
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(12, 6, 12, 6),
@@ -315,11 +315,16 @@ public partial class MainWindow
         };
         btnInstallDaemon.Click += (s, e) =>
         {
-            bool ok = SvllMeshAgentService.ConfigureUnattendedAccess();
-            MessageBox.Show(ok 
-                ? "✔ Full Unattended Remote Access successfully configured!\n\n• Windows Remote Desktop (Port 3389): Enabled\n• AegisMesh Inbuilt 60 FPS (Port 5055): Active\n• Unattended Password: SVLL@Remote2026\n• System Boot & Logon Daemons: Registered\n• Telemetry: Synced with IT Admin Console" 
-                : "⚠️ Administrative privileges required to configure system unattended remote access.", 
-                "Unattended Access Configuration", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            bool ok = NeonAgentService.ConfigureUnattendedAccess();
+#if BUILD_ADMIN
+            string msg = "✔ Full NEON Unattended Remote Access configured!\n\n• Windows Remote Desktop (Port 3389): Enabled\n• NEON Agent 60 FPS (Port 5055): Active\n• NeonAgent Windows Service + Logon Helper: Registered\n• Telemetry: Synced with IT Admin Console";
+#else
+            string msg = "✔ NEON Remote Support readiness has been configured!\n\nYour workstation is ready to receive verified assistance from SVLL IT Helpdesk whenever needed.";
+#endif
+            MessageBox.Show(ok
+                ? msg
+                : "⚠️ Administrative privileges required to configure system remote support settings.",
+                "Remote Support Configuration", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
         };
         ultraActions.Children.Add(btnInstallDaemon);
 
@@ -336,9 +341,9 @@ public partial class MainWindow
         };
         btnReconnect.Click += (s, e) =>
         {
-            SvllMeshAgentService.Instance.Stop();
-            SvllMeshAgentService.Instance.Start();
-            MessageBox.Show("Triggered reconnect cycle to IT Admin Hub.", "Reconnecting", MessageBoxButton.OK, MessageBoxImage.Information);
+            NeonAgentService.Instance.Stop();
+            NeonAgentService.Instance.Start();
+            MessageBox.Show("Triggered NEON reconnect cycle to IT Admin Hub.", "Reconnecting", MessageBoxButton.OK, MessageBoxImage.Information);
         };
         ultraActions.Children.Add(btnReconnect);
 
@@ -724,6 +729,20 @@ public partial class MainWindow
             RefreshFleetAdminConsoleContent(root);
         }
 
+        // Listen for view visibility to pause background polling when away
+        root.IsVisibleChanged += (_, e) =>
+        {
+            bool visible = e.NewValue is bool b && b;
+            if (!visible)
+            {
+                _fleetAutoRefreshTimer?.Stop();
+            }
+            else if (AdminAuthService.Instance.IsAdminMode && _fleetDeviceListPanel != null)
+            {
+                StartFleetAutoRefresh();
+            }
+        };
+
         // Listen for session lock
         AdminAuthService.Instance.AdminModeChanged += (isAdmin) =>
         {
@@ -731,11 +750,16 @@ public partial class MainWindow
             {
                 if (!isAdmin)
                 {
+                    _fleetAutoRefreshTimer?.Stop();
                     root.Children.Clear();
                     root.Children.Add(BuildAdminLockScreen("Fleet Device Admin Console", () =>
                     {
                         RefreshFleetAdminConsoleContent(root);
                     }));
+                }
+                else if (root.Children.Count == 0 || root.Children[0] is not ScrollViewer)
+                {
+                    RefreshFleetAdminConsoleContent(root);
                 }
             });
         };
@@ -1169,9 +1193,10 @@ public partial class MainWindow
         if (_fleetAutoRefreshTimer == null)
         {
             _fleetAutoRefreshTimer = new System.Windows.Threading.DispatcherTimer();
-            _fleetAutoRefreshTimer.Interval = TimeSpan.FromSeconds(4);
+            _fleetAutoRefreshTimer.Interval = TimeSpan.FromSeconds(8);
             _fleetAutoRefreshTimer.Tick += async (s, e) =>
             {
+                if (WindowState == WindowState.Minimized) return;
                 try
                 {
                     await CloudSyncService.Instance.PollFleetAsync();
@@ -1693,7 +1718,14 @@ public partial class MainWindow
             }
             else
             {
-                lblErr.Text = "❌ Invalid Administrator ID or Password. Access Denied.";
+                if (AdminAuthService.Instance.IsLockedOut(out var remaining))
+                {
+                    lblErr.Text = $"⛔ Too many failed attempts. Locked for {Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds))}s.";
+                }
+                else
+                {
+                    lblErr.Text = "❌ Invalid Administrator ID or Password. Access Denied.";
+                }
                 lblErr.Visibility = Visibility.Visible;
                 passBox.SelectAll();
                 passBox.Focus();
@@ -1715,6 +1747,16 @@ public partial class MainWindow
 
         sp.Children.Add(btnUnlock);
 
+        sp.Children.Add(new TextBlock
+        {
+            Text = "🔒 Security Policy: Unlocked panels automatically lock after 15 minutes of inactivity or when the app closes.",
+            FontSize = 10,
+            Foreground = TextSubtle,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 12, 0, 0)
+        });
+
         centerCard.Child = sp;
         outerBorder.Child = centerCard;
         return outerBorder;
@@ -1722,6 +1764,13 @@ public partial class MainWindow
 
     private void ShowServerSettingsDialog()
     {
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            var authDlg = new AdminPasswordDialog("Enter IT Administrator credentials to modify Relay and MeshCentral Server Settings.") { Owner = this };
+            authDlg.ShowDialog();
+            if (!AdminAuthService.Instance.IsAdminMode) return;
+        }
+
         var dlg = new Window
         {
             Title = "⚙️ SVLL Server Settings (Relay & MeshCentral)",

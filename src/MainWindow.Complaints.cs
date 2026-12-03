@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -1175,7 +1175,7 @@ public partial class MainWindow
 
         var btnRefreshAdmin = new Button
         {
-            Content = "🔄 Refresh Live",
+            Content = "🔄 Refresh & Sync Relay",
             FontSize = 11,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 8, 0),
@@ -1183,7 +1183,31 @@ public partial class MainWindow
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
-        btnRefreshAdmin.Click += (s, e) => RefreshTicketAdminDeskContent(root);
+        btnRefreshAdmin.Click += async (s, e) =>
+        {
+            btnRefreshAdmin.IsEnabled = false;
+            btnRefreshAdmin.Content = "⏳ Syncing...";
+            try
+            {
+                var cloudTickets = await CloudSyncService.Instance.GetAllTicketsAsync();
+                if (cloudTickets != null && cloudTickets.Count > 0)
+                {
+                    foreach (var ct in cloudTickets)
+                    {
+                        var existing = ComplaintTicketService.Instance.GetAllTickets().FirstOrDefault(t => t.TicketId == ct.TicketId || (!string.IsNullOrEmpty(ct.CloudTicketId) && t.CloudTicketId == ct.CloudTicketId));
+                        if (existing == null)
+                        {
+                            ComplaintTicketService.Instance.GetAllTickets().Insert(0, ct);
+                        }
+                    }
+                    ComplaintTicketService.Instance.SaveTickets();
+                }
+            }
+            catch { }
+            btnRefreshAdmin.IsEnabled = true;
+            btnRefreshAdmin.Content = "🔄 Refresh & Sync Relay";
+            RefreshTicketAdminDeskContent(root);
+        };
         headerRight.Children.Add(btnRefreshAdmin);
 
         var btnExportCsv = new Button

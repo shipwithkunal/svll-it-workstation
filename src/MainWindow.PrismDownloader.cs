@@ -182,7 +182,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
         };
-        btnLaunchPopup.Click += (s, e) => PrismDownloaderWindow.Launch();
+        btnLaunchPopup.Click += (s, e) => LaunchPrismApp();
         topActions.Children.Add(btnLaunchPopup);
 
         var btnOpenFolder = new Button

@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -27,18 +28,103 @@ public class NvrTestResult
 public static class NvrStreamHelper
 {
     private static readonly HttpClient _sharedClient;
+    private static readonly ConcurrentDictionary<string, HttpClient> _authClientCache = new();
+    private static readonly ConcurrentDictionary<string, (bool Reachable, DateTime CheckedUtc)> _rtspProbeCache = new();
+    private static readonly ConcurrentDictionary<string, Task<bool>> _inFlightProbes = new();
 
     static NvrStreamHelper()
     {
-        var handler = new HttpClientHandler
+        var handler = new SocketsHttpHandler
         {
-            ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 8,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, _, _, _) => true
+            },
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         };
         _sharedClient = new HttpClient(handler)
         {
             Timeout = TimeSpan.FromSeconds(6)
         };
+    }
+
+    /// <summary>
+    /// Calculates grid layout dimensions capable of displaying any number of channels from a single NVR/DVR.
+    /// Supports 1x1, 2x2 (4), 3x3 (9), 4x4 (16), 5x5 (25), 6x6 (36), 7x7 (49), 8x8 (64), or larger dynamic grids.
+    /// </summary>
+    public static (int GridSize, int Rows, int Cols) CalculateOptimalGridDimensions(int channelCount)
+    {
+        int count = Math.Max(1, channelCount);
+        if (count == 1) return (1, 1, 1);
+        if (count <= 4) return (4, 2, 2);
+        if (count <= 9) return (9, 3, 3);
+        if (count <= 16) return (16, 4, 4);
+        if (count <= 25) return (25, 5, 5);
+        if (count <= 36) return (36, 6, 6);
+        if (count <= 49) return (49, 7, 7);
+        if (count <= 64) return (64, 8, 8);
+
+        int cols = (int)Math.Ceiling(Math.Sqrt(count));
+        int rows = (int)Math.Ceiling(count / (double)cols);
+        return (rows * cols, rows, cols);
+    }
+
+    /// <summary>
+    /// Determines whether playback footage is available on the NVR for the given calendar day up through today.
+    /// </summary>
+    public static bool HasPlaybackPreviewOnDate(DateTime day, int retentionDays, DateTime? referenceToday = null)
+    {
+        DateTime today = (referenceToday ?? DateTime.Today).Date;
+        int safeDays = retentionDays > 0 ? retentionDays : 30;
+        DateTime cutoff = today.AddDays(-safeDays);
+        DateTime target = day.Date;
+        return target >= cutoff && target <= today;
+    }
+
+    /// <summary>
+    /// Probes host TCP reachability once per endpoint with short-lived caching and request coalescing
+    /// so opening multi-channel NVRs (16–64 cameras) never spawns duplicate TCP connection storms.
+    /// </summary>
+    public static async Task<bool> FastProbeEndpointCachedAsync(string host, int port, int timeoutMs, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return false;
+        int targetPort = port > 0 ? port : 554;
+        string key = $"{host.Trim().ToLowerInvariant()}:{targetPort}";
+
+        if (_rtspProbeCache.TryGetValue(key, out var cached) &&
+            (DateTime.UtcNow - cached.CheckedUtc).TotalSeconds < 3.0)
+        {
+            return cached.Reachable;
+        }
+
+        Task<bool> probeTask = _inFlightProbes.GetOrAdd(key, _ => ProbeOnceAsync(host.Trim(), targetPort, timeoutMs));
+        try
+        {
+            bool result = await probeTask.WaitAsync(token);
+            _rtspProbeCache[key] = (result, DateTime.UtcNow);
+            return result;
+        }
+        finally
+        {
+            _inFlightProbes.TryRemove(key, out _);
+        }
+    }
+
+    private static async Task<bool> ProbeOnceAsync(string host, int port, int timeoutMs)
+    {
+        try
+        {
+            using var client = new TcpClient();
+            using var cts = new CancellationTokenSource(timeoutMs);
+            await client.ConnectAsync(host, port, cts.Token);
+            return client.Connected;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static string BuildRtspUrl(NvrDevice device, int channel, StreamQuality? overrideQuality = null)
@@ -209,24 +295,39 @@ public static class NvrStreamHelper
     {
         try
         {
-            var handler = new HttpClientHandler
+            var uri = new Uri(url);
+            string cacheKey = $"{uri.Scheme}://{uri.Authority}|{username}|{password}";
+            HttpClient client = _authClientCache.GetOrAdd(cacheKey, _ =>
             {
-                Credentials = new NetworkCredential(username, password),
-                PreAuthenticate = true,
-                ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true,
-                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
-            };
+                var handler = new SocketsHttpHandler
+                {
+                    Credentials = new NetworkCredential(username, password),
+                    PreAuthenticate = true,
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                    MaxConnectionsPerServer = 8,
+                    SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+                    {
+                        RemoteCertificateValidationCallback = (_, _, _, _) => true
+                    },
+                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+                };
+                return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+            });
 
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+            if (_authClientCache.Count > 64)
+            {
+                // Keep snapshot client cache bounded across fleet audits
+                _authClientCache.Clear();
+            }
 
-            // Add standard Basic Auth header directly as proactive auth for devices that don't challenge
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             if (!string.IsNullOrEmpty(username))
             {
                 var credBytes = System.Text.Encoding.ASCII.GetBytes($"{username}:{password}");
-                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", Convert.ToBase64String(credBytes));
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", Convert.ToBase64String(credBytes));
             }
 
-            var response = await client.GetAsync(url, ct);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.IsSuccessStatusCode)
             {
                 var bytes = await response.Content.ReadAsByteArrayAsync(ct);

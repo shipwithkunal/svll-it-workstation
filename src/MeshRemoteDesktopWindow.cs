@@ -6,6 +6,7 @@
 // =============================================================================
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
@@ -39,22 +40,39 @@ public class MeshRemoteDesktopWindow : Window
     private TextBlock _lblHudMeshPort = null!;
     private TextBlock _lblHudRdpPort = null!;
     private ComboBox _cmbQuality = null!;
+    private ComboBox _cmbMonitor = null!;
 
     private bool _isStreaming = false;
-    private long _quality = 60;
-    private int _targetWidth = 1920;
+    private long _quality = 50;
+    private int _targetWidth = 1366;
+    private int _monitorIndex = 0;
+    private bool _updatingMonitorList = false;
 
     private int _frameCount = 0;
     private DateTime _lastFpsCalc = DateTime.Now;
     private DateTime _lastFrameRequest = DateTime.Now;
+    private DateTime _lastIdleHudUpdate = DateTime.MinValue;
     private Point _lastSentMouse = new Point(-1, -1);
     private DateTime _lastMouseSentTime = DateTime.MinValue;
 
     // Direct P2P LAN connection state
     private TcpClient? _directTcpClient;
     private StreamWriter? _directWriter;
+    private readonly SemaphoreSlim _directWriteLock = new(1, 1);
+    private readonly SemaphoreSlim _frameAckSignal = new(0, 1);
     private bool _usingDirectSocket = false;
     private CancellationTokenSource? _streamCts;
+    private DateTime _lastRemoteInputUtc = DateTime.UtcNow;
+    private DispatcherTimer? _sessionIdleTimer;
+
+    // Coalesced decode pipeline (latest-frame-wins, drops backlog frames cleanly)
+    private int _forceKeyframePending = 1;
+    private volatile bool _hasInitialFrame = false;
+    private readonly object _frameSlotLock = new();
+    private (int w, int h, string b64)? _latestEncodedFrame;
+    private (BitmapImage bmp, int w, int h, long msLatency)? _latestDecodedFrame;
+    private bool _isDecodingFrame = false;
+    private int _uiRenderQueued = 0;
 
     public MeshRemoteDesktopWindow(string targetHost, string targetIp, string targetUser)
     {
@@ -62,7 +80,7 @@ public class MeshRemoteDesktopWindow : Window
         _targetIp = !string.IsNullOrEmpty(targetIp) ? targetIp : targetHost;
         _targetUser = targetUser;
 
-        Title = $"⚡ AegisMesh Remote Desktop — {_targetHost} ({_targetIp}) — User: {_targetUser}";
+        Title = $"⚡ NEON Remote Desktop — {_targetHost} ({_targetIp}) — User: {_targetUser}";
         Width = 1360;
         Height = 860;
         MinWidth = 960;
@@ -72,13 +90,26 @@ public class MeshRemoteDesktopWindow : Window
 
         BuildLayout();
 
-        // Subscribe to incoming screen frames from Admin listener
-        SvllMeshListener.Instance.ScreenFrameReceived += OnScreenFrameReceived;
+        // Track remote viewer input to auto-lock after 15 minutes of inactivity
+        PreviewMouseMove += (_, _) => RecordRemoteActivity();
+        PreviewMouseDown += (_, _) => RecordRemoteActivity();
+        PreviewMouseWheel += (_, _) => RecordRemoteActivity();
+        PreviewKeyDown += (_, _) => RecordRemoteActivity();
+
+        // Subscribe to incoming NEON frames, monitors, clipboard & hardware inventory
+        SvllMeshListener.Instance.ScreenFrameStatusReceived += OnScreenFrameStatusReceived;
+        SvllMeshListener.Instance.MonitorsListReceived += OnMonitorsListReceived;
+        SvllMeshListener.Instance.ClipboardReceived += OnClipboardReceived;
+        SvllMeshListener.Instance.InventoryReceived += OnInventoryReceived;
 
         Loaded += async (s, e) =>
         {
             _isStreaming = true;
+            _hasInitialFrame = false;
+            Interlocked.Exchange(ref _forceKeyframePending, 1);
             _streamCts = new CancellationTokenSource();
+            _lastRemoteInputUtc = DateTime.UtcNow;
+            StartIdleAutoLockTimer();
             await SvllMeshListener.Instance.SetSessionBannerAsync(_targetHost, true, Environment.UserName);
             StartStreamingEngine();
             StartPreFlightDiagnosticProbe();
@@ -87,11 +118,41 @@ public class MeshRemoteDesktopWindow : Window
         Closing += async (s, e) =>
         {
             _isStreaming = false;
+            try { _sessionIdleTimer?.Stop(); } catch { }
             _streamCts?.Cancel();
-            SvllMeshListener.Instance.ScreenFrameReceived -= OnScreenFrameReceived;
+            SvllMeshListener.Instance.ScreenFrameStatusReceived -= OnScreenFrameStatusReceived;
+            SvllMeshListener.Instance.MonitorsListReceived -= OnMonitorsListReceived;
+            SvllMeshListener.Instance.ClipboardReceived -= OnClipboardReceived;
+            SvllMeshListener.Instance.InventoryReceived -= OnInventoryReceived;
+            lock (_frameSlotLock)
+            {
+                _latestEncodedFrame = null;
+                _latestDecodedFrame = null;
+            }
             await SvllMeshListener.Instance.SetSessionBannerAsync(_targetHost, false, Environment.UserName);
             CloseDirectSocket();
         };
+    }
+
+    private void RecordRemoteActivity()
+    {
+        _lastRemoteInputUtc = DateTime.UtcNow;
+        AdminAuthService.Instance.RecordActivity(_lastRemoteInputUtc);
+    }
+
+    private void StartIdleAutoLockTimer()
+    {
+        _sessionIdleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _sessionIdleTimer.Tick += (_, _) =>
+        {
+            if (DateTime.UtcNow - _lastRemoteInputUtc >= AdminAuthService.Instance.InactivityAutoLockTimeout)
+            {
+                _sessionIdleTimer?.Stop();
+                AdminAuthService.Instance.LockAdmin();
+                Close();
+            }
+        };
+        _sessionIdleTimer.Start();
     }
 
     private void BuildLayout()
@@ -190,7 +251,7 @@ public class MeshRemoteDesktopWindow : Window
         };
         _lblStreamMode = new TextBlock
         {
-            Text = "🟢 LIVE AEGIS-MESH 60FPS",
+            Text = "🟢 LIVE NEON AGENT v2.0",
             FontSize = 9.5,
             FontWeight = FontWeights.ExtraBold,
             Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153))
@@ -236,6 +297,30 @@ public class MeshRemoteDesktopWindow : Window
         };
         right.Children.Add(_lblResolution);
 
+        // Monitor Selector (NEON Multi-Monitor Support)
+        _cmbMonitor = new ComboBox
+        {
+            Height = 26,
+            FontSize = 10.5,
+            Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+            Foreground = Brushes.White,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        _cmbMonitor.Items.Add(new ComboBoxItem { Content = "🖥️ Display 1 (Primary)", Tag = 0 });
+        _cmbMonitor.Items.Add(new ComboBoxItem { Content = "🖥️ All Monitors", Tag = -1 });
+        _cmbMonitor.SelectedIndex = 0;
+        _cmbMonitor.SelectionChanged += (s, e) =>
+        {
+            if (_updatingMonitorList) return;
+            if (_cmbMonitor.SelectedItem is ComboBoxItem cbi && cbi.Tag is int idx)
+            {
+                _monitorIndex = idx;
+                Interlocked.Exchange(ref _forceKeyframePending, 1);
+            }
+        };
+        right.Children.Add(_cmbMonitor);
+
         // Quality Presets
         _cmbQuality = new ComboBox
         {
@@ -246,20 +331,21 @@ public class MeshRemoteDesktopWindow : Window
             Margin = new Thickness(0, 0, 8, 0),
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        _cmbQuality.Items.Add("⚡ Turbo 60 FPS (Ultra Smooth)");
-        _cmbQuality.Items.Add("🎯 High Fidelity (80% Quality)");
-        _cmbQuality.Items.Add("📺 Balanced (55% Quality)");
-        _cmbQuality.Items.Add("💾 Low Bandwidth (35% Quality)");
+        _cmbQuality.Items.Add("⚡ Turbo Balanced (Low CPU, 1366px)");
+        _cmbQuality.Items.Add("🎯 High Fidelity (78% HD, 1920px)");
+        _cmbQuality.Items.Add("📺 Crisp Compact (42% Quality)");
+        _cmbQuality.Items.Add("💾 Ultra Low Bandwidth (30% Quality)");
         _cmbQuality.SelectedIndex = 0;
         _cmbQuality.SelectionChanged += (s, e) =>
         {
-            _quality = _cmbQuality.SelectedIndex switch
+            (_quality, _targetWidth) = _cmbQuality.SelectedIndex switch
             {
-                0 => 60,
-                1 => 80,
-                2 => 55,
-                _ => 35
+                0 => (50L, 1366),
+                1 => (78L, 1920),
+                2 => (42L, 1280),
+                _ => (30L, 1024)
             };
+            Interlocked.Exchange(ref _forceKeyframePending, 1);
         };
         right.Children.Add(_cmbQuality);
 
@@ -323,7 +409,7 @@ public class MeshRemoteDesktopWindow : Window
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) };
         titleRow.Children.Add(new TextBlock
         {
-            Text = "🛰️ AegisMesh Pre-Flight Operations HUD",
+            Text = "🛰️ NEON Agent Pre-Flight Operations HUD",
             FontSize = 16,
             FontWeight = FontWeights.Bold,
             Foreground = Brushes.White
@@ -546,6 +632,48 @@ public class MeshRemoteDesktopWindow : Window
             }
         }));
 
+        sp.Children.Add(MakeActionChip("📋 Push Clipboard", async () =>
+        {
+            try
+            {
+                string txt = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+                if (string.IsNullOrEmpty(txt))
+                {
+                    MessageBox.Show("Local Windows clipboard has no text to send.", "NEON Clipboard", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                if (_usingDirectSocket && _directWriter != null)
+                {
+                    await WriteDirectLineAsync(JsonSerializer.Serialize(new { action = "clipboard_set", text = txt }));
+                }
+                else
+                {
+                    await SvllMeshListener.Instance.SetRemoteClipboardAsync(_targetHost, txt);
+                }
+                MessageBox.Show($"Sent {txt.Length} characters to {_targetHost}'s clipboard.", "NEON Clipboard", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Clipboard send error: {ex.Message}", "NEON Clipboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }));
+
+        sp.Children.Add(MakeActionChip("📥 Pull Clipboard", async () =>
+        {
+            if (_usingDirectSocket && _directWriter != null)
+                await WriteDirectLineAsync(JsonSerializer.Serialize(new { action = "clipboard_get", reqId = Guid.NewGuid().ToString("N") }));
+            else
+                await SvllMeshListener.Instance.RequestClipboardAsync(_targetHost);
+        }));
+
+        sp.Children.Add(MakeActionChip("🧬 System Info", async () =>
+        {
+            if (_usingDirectSocket && _directWriter != null)
+                await WriteDirectLineAsync(JsonSerializer.Serialize(new { action = "neon_inventory" }));
+            else
+                await SvllMeshListener.Instance.RequestInventoryAsync(_targetHost);
+        }));
+
         bar.Child = sp;
         Grid.SetRow(bar, 2);
         return bar;
@@ -597,7 +725,8 @@ public class MeshRemoteDesktopWindow : Window
         {
             // Mode 1: Stream through Admin Mesh Listener
             _usingDirectSocket = false;
-            _lblStreamMode.Text = "🟢 LIVE AEGIS-MESH (INBUILT)";
+            _lblStreamMode.Text = "🟢 LIVE NEON AGENT (INBUILT)";
+            _ = SvllMeshListener.Instance.RequestMonitorsAsync(_targetHost);
             StartListenerStreamingLoop();
         }
         else
@@ -611,11 +740,24 @@ public class MeshRemoteDesktopWindow : Window
     {
         Task.Run(async () =>
         {
-            while (_isStreaming && !_usingDirectSocket)
+            var token = _streamCts?.Token ?? CancellationToken.None;
+            while (_isStreaming && !_usingDirectSocket && !token.IsCancellationRequested)
             {
-                _lastFrameRequest = DateTime.Now;
-                await SvllMeshListener.Instance.RequestScreenFrameAsync(_targetHost, _quality, _targetWidth);
-                await Task.Delay(25);
+                try
+                {
+                    // Drain stale ack signal before sending next request
+                    while (_frameAckSignal.CurrentCount > 0) _frameAckSignal.Wait(0);
+
+                    bool force = Interlocked.Exchange(ref _forceKeyframePending, 0) == 1 || !_hasInitialFrame;
+                    _lastFrameRequest = DateTime.Now;
+                    await SvllMeshListener.Instance.RequestScreenFrameAsync(_targetHost, _quality, _targetWidth, force, _monitorIndex);
+
+                    // Wait for frame ack (or 280ms adaptive timeout on packet loss) to eliminate buffer bloat
+                    await _frameAckSignal.WaitAsync(280, token);
+                    await Task.Delay(4, token);
+                }
+                catch (OperationCanceledException) { break; }
+                catch { try { await Task.Delay(50, token); } catch { break; } }
             }
         }, _streamCts?.Token ?? CancellationToken.None);
     }
@@ -628,6 +770,9 @@ public class MeshRemoteDesktopWindow : Window
             try
             {
                 var tcp = new TcpClient();
+                tcp.NoDelay = true;
+                tcp.SendBufferSize = 262144;
+                tcp.ReceiveBufferSize = 262144;
                 tcp.ReceiveTimeout = 10000;
                 tcp.SendTimeout = 10000;
 
@@ -642,47 +787,78 @@ public class MeshRemoteDesktopWindow : Window
                     _directWriter = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
                     var reader = new StreamReader(stream, Encoding.UTF8);
 
-                    Dispatcher.Invoke(() =>
+                    _ = Dispatcher.BeginInvoke(() =>
                     {
-                        _lblStreamMode.Text = "🟢 DIRECT LAN P2P (60 FPS)";
+                        _lblStreamMode.Text = "🟢 NEON DIRECT LAN P2P (60 FPS)";
                     });
 
-                    // Start frame request loop
+                    var token = _streamCts?.Token ?? CancellationToken.None;
+                    await WriteDirectLineAsync(JsonSerializer.Serialize(new { action = "monitors_list" }));
+
+                    // Ack-driven frame request loop (no TCP queue congestion)
                     _ = Task.Run(async () =>
                     {
-                        while (_isStreaming && _usingDirectSocket && tcp.Connected)
+                        while (_isStreaming && _usingDirectSocket && tcp.Connected && !token.IsCancellationRequested)
                         {
                             try
                             {
+                                while (_frameAckSignal.CurrentCount > 0) _frameAckSignal.Wait(0);
+                                bool force = Interlocked.Exchange(ref _forceKeyframePending, 0) == 1 || !_hasInitialFrame;
                                 _lastFrameRequest = DateTime.Now;
                                 string req = JsonSerializer.Serialize(new
                                 {
                                     action = "screen_frame",
                                     quality = _quality,
-                                    maxTargetWidth = _targetWidth
+                                    maxTargetWidth = _targetWidth,
+                                    force = force,
+                                    monitorIndex = _monitorIndex
                                 });
-                                await _directWriter.WriteLineAsync(req);
-                                await Task.Delay(25);
+                                await WriteDirectLineAsync(req);
+                                await _frameAckSignal.WaitAsync(250, token);
+                                await Task.Delay(4, token);
                             }
                             catch { break; }
                         }
-                    });
+                    }, token);
 
-                    // Read frames loop
-                    while (_isStreaming && tcp.Connected)
+                    // Read frames & NEON control replies with cancellation
+                    while (_isStreaming && tcp.Connected && !token.IsCancellationRequested)
                     {
-                        string? line = await reader.ReadLineAsync();
+                        string? line = await reader.ReadLineAsync(token);
                         if (line == null) break;
                         try
                         {
                             using var doc = JsonDocument.Parse(line);
                             var root = doc.RootElement;
-                            if (root.TryGetProperty("type", out var tElem) && tElem.GetString() == "screen_frame_reply")
+                            if (root.TryGetProperty("type", out var tElem))
                             {
-                                int w = root.TryGetProperty("width", out var wElem) ? wElem.GetInt32() : 1920;
-                                int h = root.TryGetProperty("height", out var hElem) ? hElem.GetInt32() : 1080;
-                                string b64 = root.TryGetProperty("data", out var dElem) ? dElem.GetString() ?? "" : "";
-                                RenderDesktopFrame(w, h, b64);
+                                string msgType = tElem.GetString() ?? "";
+                                if (msgType == "screen_frame_reply")
+                                {
+                                    int w = root.TryGetProperty("width", out var wElem) ? wElem.GetInt32() : 1920;
+                                    int h = root.TryGetProperty("height", out var hElem) ? hElem.GetInt32() : 1080;
+                                    string b64 = root.TryGetProperty("data", out var dElem) ? dElem.GetString() ?? "" : "";
+                                    HandleIncomingScreenFrame(w, h, b64, unchanged: false);
+                                }
+                                else if (msgType == "screen_frame_unchanged")
+                                {
+                                    int w = root.TryGetProperty("width", out var wElem) ? wElem.GetInt32() : 1920;
+                                    int h = root.TryGetProperty("height", out var hElem) ? hElem.GetInt32() : 1080;
+                                    HandleIncomingScreenFrame(w, h, "", unchanged: true);
+                                }
+                                else if (msgType == "monitors_list_reply")
+                                {
+                                    HandleMonitorsUpdated(SvllMeshListener.ParseMonitorList(root));
+                                }
+                                else if (msgType == "clipboard_reply")
+                                {
+                                    string clipText = root.TryGetProperty("text", out var cElem) ? cElem.GetString() ?? "" : "";
+                                    ShowRemoteClipboard(clipText);
+                                }
+                                else if (msgType == "neon_inventory_reply")
+                                {
+                                    ShowRemoteInventory(root.GetRawText());
+                                }
                             }
                         }
                         catch { }
@@ -705,62 +881,66 @@ public class MeshRemoteDesktopWindow : Window
         _usingDirectSocket = false;
     }
 
+    private void UpdateProbeLabel(TextBlock lbl, string text, Color color)
+    {
+        if (!_isStreaming) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isStreaming) return;
+            lbl.Text = text;
+            lbl.Foreground = new SolidColorBrush(color);
+        });
+    }
+
     private void StartPreFlightDiagnosticProbe()
     {
+        var token = _streamCts?.Token ?? CancellationToken.None;
         Task.Run(async () =>
         {
             string hostOrIp = !string.IsNullOrEmpty(_targetIp) ? _targetIp : _targetHost;
 
-            while (_isStreaming && _hudOverlay.Visibility == Visibility.Visible)
+            while (_isStreaming && !token.IsCancellationRequested)
             {
+                bool hudVisible = false;
+                try
+                {
+                    hudVisible = await Dispatcher.InvokeAsync(() => _hudOverlay.Visibility == Visibility.Visible, DispatcherPriority.Background, token);
+                }
+                catch { break; }
+                if (!hudVisible) break;
+
                 // 1. Probe ICMP Ping
                 try
                 {
                     using var ping = new Ping();
                     var reply = await ping.SendPingAsync(hostOrIp, 1800);
-                    Dispatcher.Invoke(() =>
-                    {
-                        if (reply.Status == IPStatus.Success)
-                        {
-                            _lblHudPing.Text = $"Reply in {reply.RoundtripTime} ms 🟢 (Host Awake & Online)";
-                            _lblHudPing.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-                        }
-                        else
-                        {
-                            _lblHudPing.Text = $"{reply.Status} 🔴 (Host Asleep / Offline)";
-                            _lblHudPing.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
-                        }
-                    });
+                    if (reply.Status == IPStatus.Success)
+                        UpdateProbeLabel(_lblHudPing, $"Reply in {reply.RoundtripTime} ms 🟢 (Host Awake & Online)", Color.FromRgb(52, 211, 153));
+                    else
+                        UpdateProbeLabel(_lblHudPing, $"{reply.Status} 🔴 (Host Asleep / Offline)", Color.FromRgb(248, 113, 113));
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        _lblHudPing.Text = $"Ping Failed: {ex.Message}";
-                        _lblHudPing.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
-                    });
+                    UpdateProbeLabel(_lblHudPing, $"Ping Failed: {ex.Message}", Color.FromRgb(248, 113, 113));
                 }
+
+                if (!_isStreaming || token.IsCancellationRequested) break;
 
                 // 2. Probe Port 3389 (Windows RDP)
                 try
                 {
                     using var rdpProbe = new TcpClient();
-                    using var ctsRdp = new CancellationTokenSource(1200);
+                    using var ctsRdp = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    ctsRdp.CancelAfter(1200);
                     await rdpProbe.ConnectAsync(hostOrIp, 3389, ctsRdp.Token);
-                    Dispatcher.Invoke(() =>
-                    {
-                        _lblHudRdpPort.Text = "Port 3389 Open 🟢 (Instant RDP Ready)";
-                        _lblHudRdpPort.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-                    });
+                    UpdateProbeLabel(_lblHudRdpPort, "Port 3389 Open 🟢 (Instant RDP Ready)", Color.FromRgb(52, 211, 153));
                 }
                 catch
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        _lblHudRdpPort.Text = "Port 3389 Unreachable";
-                        _lblHudRdpPort.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
-                    });
+                    UpdateProbeLabel(_lblHudRdpPort, "Port 3389 Unreachable", Color.FromRgb(148, 163, 184));
                 }
+
+                if (!_isStreaming || token.IsCancellationRequested) break;
 
                 // 3. Probe Port 5055 (AegisMesh)
                 try
@@ -768,54 +948,230 @@ public class MeshRemoteDesktopWindow : Window
                     var c = SvllMeshListener.Instance.GetClient(_targetHost);
                     if (c != null && c.Socket != null && c.Socket.Connected)
                     {
-                        Dispatcher.Invoke(() =>
-                        {
-                            _lblHudMeshPort.Text = "Active Socket on Listener Port 5055 🟢";
-                            _lblHudMeshPort.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-                        });
+                        UpdateProbeLabel(_lblHudMeshPort, "Active Socket on Listener Port 5055 🟢", Color.FromRgb(52, 211, 153));
                     }
                     else
                     {
                         using var meshProbe = new TcpClient();
-                        using var ctsMesh = new CancellationTokenSource(1200);
+                        using var ctsMesh = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        ctsMesh.CancelAfter(1200);
                         await meshProbe.ConnectAsync(hostOrIp, 5055, ctsMesh.Token);
-                        Dispatcher.Invoke(() =>
-                        {
-                            _lblHudMeshPort.Text = "Direct Port 5055 Available 🟢";
-                            _lblHudMeshPort.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-                        });
+                        UpdateProbeLabel(_lblHudMeshPort, "Direct Port 5055 Available 🟢", Color.FromRgb(52, 211, 153));
                     }
                 }
                 catch
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        _lblHudMeshPort.Text = "Awaiting Agent Connection";
-                        _lblHudMeshPort.Foreground = new SolidColorBrush(Color.FromRgb(251, 191, 36));
-                    });
+                    UpdateProbeLabel(_lblHudMeshPort, "Awaiting Agent Connection", Color.FromRgb(251, 191, 36));
                 }
 
-                await Task.Delay(2500);
+                try { await Task.Delay(2500, token); }
+                catch (OperationCanceledException) { break; }
+            }
+        }, token);
+    }
+
+    private void OnMonitorsListReceived(string host, List<NeonMonitorInfo> monitors)
+    {
+        if (!_isStreaming || _usingDirectSocket || !host.Equals(_targetHost, StringComparison.OrdinalIgnoreCase))
+            return;
+        HandleMonitorsUpdated(monitors);
+    }
+
+    private void HandleMonitorsUpdated(List<NeonMonitorInfo> monitors)
+    {
+        if (monitors == null || monitors.Count == 0) return;
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isStreaming) return;
+            _updatingMonitorList = true;
+            try
+            {
+                int prevIdx = _monitorIndex;
+                _cmbMonitor.Items.Clear();
+                foreach (var m in monitors)
+                {
+                    string tagText = m.IsPrimary ? $"Display {m.Index + 1} (Primary {m.Width}x{m.Height})" : $"Display {m.Index + 1} ({m.Width}x{m.Height})";
+                    _cmbMonitor.Items.Add(new ComboBoxItem { Content = $"🖥️ {tagText}", Tag = m.Index });
+                }
+                if (monitors.Count > 1)
+                {
+                    _cmbMonitor.Items.Add(new ComboBoxItem { Content = "🖥️ All Monitors (Virtual)", Tag = -1 });
+                }
+                for (int i = 0; i < _cmbMonitor.Items.Count; i++)
+                {
+                    if (_cmbMonitor.Items[i] is ComboBoxItem cbi && cbi.Tag is int idx && idx == prevIdx)
+                    {
+                        _cmbMonitor.SelectedIndex = i;
+                        return;
+                    }
+                }
+                if (_cmbMonitor.Items.Count > 0) _cmbMonitor.SelectedIndex = 0;
+            }
+            finally
+            {
+                _updatingMonitorList = false;
             }
         });
     }
 
-    private void OnScreenFrameReceived(string host, int w, int h, string b64Data)
+    private void OnClipboardReceived(string host, string clipText)
+    {
+        if (!_isStreaming || _usingDirectSocket || !host.Equals(_targetHost, StringComparison.OrdinalIgnoreCase))
+            return;
+        ShowRemoteClipboard(clipText);
+    }
+
+    private void ShowRemoteClipboard(string clipText)
+    {
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isStreaming) return;
+            if (string.IsNullOrEmpty(clipText))
+            {
+                MessageBox.Show($"Remote clipboard on {_targetHost} is empty (no text).", "NEON Clipboard", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            try { Clipboard.SetText(clipText); } catch { }
+            string preview = clipText.Length > 350 ? clipText.Substring(0, 350) + "..." : clipText;
+            MessageBox.Show($"Copied remote clipboard ({clipText.Length} chars) to your local clipboard:\n\n{preview}", "NEON Clipboard", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+    }
+
+    private void OnInventoryReceived(string host, string rawJson)
+    {
+        if (!_isStreaming || _usingDirectSocket || !host.Equals(_targetHost, StringComparison.OrdinalIgnoreCase))
+            return;
+        ShowRemoteInventory(rawJson);
+    }
+
+    private void ShowRemoteInventory(string rawJson)
+    {
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isStreaming) return;
+            try
+            {
+                using var doc = JsonDocument.Parse(rawJson);
+                var r = doc.RootElement;
+                string eng = r.TryGetProperty("agentEngine", out var eEl) ? eEl.GetString() ?? "NEON" : "NEON";
+                string os = r.TryGetProperty("os", out var oEl) ? oEl.GetString() ?? "" : "";
+                int cores = r.TryGetProperty("cpuCores", out var cEl) ? cEl.GetInt32() : 0;
+                double cpu = r.TryGetProperty("cpuLoad", out var clEl) ? clEl.GetDouble() : 0;
+                double ram = r.TryGetProperty("ramUsage", out var rmEl) ? rmEl.GetDouble() : 0;
+                long up = r.TryGetProperty("uptimeSeconds", out var uEl) ? uEl.GetInt64() : 0;
+                bool ac = r.TryGetProperty("acOnline", out var aEl) && aEl.GetBoolean();
+                int bat = r.TryGetProperty("batteryPercent", out var bEl) ? bEl.GetInt32() : -1;
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"Host: {_targetHost} ({_targetIp}) • Engine: {eng}");
+                sb.AppendLine($"OS: {os}");
+                sb.AppendLine($"CPU: {cores} cores @ {cpu:0.0}% • RAM Usage: {ram:0.0}%");
+                sb.AppendLine($"Uptime: {TimeSpan.FromSeconds(up):dd\\d\\ hh\\h\\ mm\\m} • Power: {(ac ? "AC" : "Battery")}{(bat >= 0 ? $" ({bat}%)" : "")}");
+
+                if (r.TryGetProperty("disks", out var dArr) && dArr.ValueKind == JsonValueKind.Array)
+                {
+                    sb.AppendLine("\nFixed Disks:");
+                    foreach (var d in dArr.EnumerateArray())
+                        sb.AppendLine($"  • {d.GetProperty("name").GetString()} ({d.GetProperty("label").GetString()}): {d.GetProperty("freeGb").GetDouble()} GB free / {d.GetProperty("totalGb").GetDouble()} GB");
+                }
+                if (r.TryGetProperty("nics", out var nArr) && nArr.ValueKind == JsonValueKind.Array)
+                {
+                    sb.AppendLine("\nActive Network Adapters:");
+                    foreach (var n in nArr.EnumerateArray())
+                        sb.AppendLine($"  • {n.GetProperty("name").GetString()} [{n.GetProperty("type").GetString()}]: {n.GetProperty("ipv4").GetString()} ({n.GetProperty("speedMbps").GetInt64()} Mbps)");
+                }
+
+                MessageBox.Show(sb.ToString(), $"NEON Endpoint Inventory — {_targetHost}", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not parse NEON inventory: {ex.Message}", "NEON Inventory", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        });
+    }
+
+    private void OnScreenFrameStatusReceived(string host, int w, int h, string b64Data, bool unchanged)
     {
         if (!_isStreaming || _usingDirectSocket || !host.Equals(_targetHost, StringComparison.OrdinalIgnoreCase))
             return;
 
-        RenderDesktopFrame(w, h, b64Data);
+        HandleIncomingScreenFrame(w, h, b64Data, unchanged);
     }
 
-    private void RenderDesktopFrame(int w, int h, string b64Data)
+    private void HandleIncomingScreenFrame(int w, int h, string b64Data, bool unchanged)
     {
         try
         {
-            byte[] bytes = Convert.FromBase64String(b64Data);
+            long msLatency = Math.Max(1, (long)(DateTime.Now - _lastFrameRequest).TotalMilliseconds);
 
-            Dispatcher.Invoke(() =>
+            // Signal ack gate immediately so next frame request can pipeline cleanly
+            try { if (_frameAckSignal.CurrentCount == 0) _frameAckSignal.Release(); } catch { }
+
+            if (unchanged || string.IsNullOrEmpty(b64Data))
             {
+                if (!_hasInitialFrame)
+                    Interlocked.Exchange(ref _forceKeyframePending, 1);
+
+                var nowUtc = DateTime.UtcNow;
+                if ((nowUtc - _lastIdleHudUpdate).TotalMilliseconds >= 500)
+                {
+                    _lastIdleHudUpdate = nowUtc;
+                    Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                    {
+                        if (!_isStreaming) return;
+                        _lblLatency.Text = $"📶 {msLatency} ms (Idle)";
+                        var now = DateTime.Now;
+                        if ((now - _lastFpsCalc).TotalSeconds >= 1.0)
+                        {
+                            _lblFps.Text = $"⚡ {_frameCount} FPS";
+                            _frameCount = 0;
+                            _lastFpsCalc = now;
+                        }
+                    });
+                }
+                return;
+            }
+
+            // Coalesce into a single latest-frame slot so socket ReadLineAsync never stalls
+            bool shouldStartWorker = false;
+            lock (_frameSlotLock)
+            {
+                _latestEncodedFrame = (w, h, b64Data);
+                if (!_isDecodingFrame)
+                {
+                    _isDecodingFrame = true;
+                    shouldStartWorker = true;
+                }
+            }
+
+            if (shouldStartWorker)
+            {
+                _ = Task.Run(() => DrainDecodeFrameLoop(msLatency));
+            }
+        }
+        catch { }
+    }
+
+    private void DrainDecodeFrameLoop(long latestLatencyMs)
+    {
+        long currentLatencyMs = latestLatencyMs;
+        while (_isStreaming)
+        {
+            (int w, int h, string b64) next;
+            lock (_frameSlotLock)
+            {
+                if (!_latestEncodedFrame.HasValue)
+                {
+                    _isDecodingFrame = false;
+                    return;
+                }
+                next = _latestEncodedFrame.Value;
+                _latestEncodedFrame = null;
+            }
+
+            try
+            {
+                byte[] bytes = Convert.FromBase64String(next.b64);
                 using var ms = new MemoryStream(bytes);
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
@@ -824,32 +1180,59 @@ public class MeshRemoteDesktopWindow : Window
                 bmp.EndInit();
                 bmp.Freeze();
 
-                _screenImage.Source = bmp;
-
-                // Seamlessly collapse HUD as soon as the live frame arrives
-                if (_hudOverlay.Visibility != Visibility.Collapsed)
+                lock (_frameSlotLock)
                 {
-                    _hudOverlay.Visibility = Visibility.Collapsed;
+                    _latestDecodedFrame = (bmp, next.w, next.h, currentLatencyMs);
                 }
 
-                // Update FPS & Latency
-                _frameCount++;
-                var now = DateTime.Now;
-                double sec = (now - _lastFpsCalc).TotalSeconds;
-                if (sec >= 1.0)
+                if (Interlocked.CompareExchange(ref _uiRenderQueued, 1, 0) == 0)
                 {
-                    double fps = Math.Round(_frameCount / sec, 1);
-                    _lblFps.Text = $"⚡ {fps} FPS";
-                    _frameCount = 0;
-                    _lastFpsCalc = now;
-                }
+                    Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+                    {
+                        Interlocked.Exchange(ref _uiRenderQueued, 0);
+                        if (!_isStreaming) return;
 
-                long msLatency = Math.Max(1, (long)(now - _lastFrameRequest).TotalMilliseconds);
-                _lblLatency.Text = $"📶 {msLatency} ms";
-                _lblResolution.Text = $"📐 {w}x{h}";
-            });
+                        (BitmapImage bmp, int w, int h, long msLatency)? frameToShow;
+                        lock (_frameSlotLock)
+                        {
+                            frameToShow = _latestDecodedFrame;
+                            _latestDecodedFrame = null;
+                        }
+
+                        if (!frameToShow.HasValue) return;
+                        var f = frameToShow.Value;
+
+                        _screenImage.Source = f.bmp;
+                        _hasInitialFrame = true;
+
+                        if (_hudOverlay.Visibility != Visibility.Collapsed)
+                            _hudOverlay.Visibility = Visibility.Collapsed;
+
+                        _frameCount++;
+                        var now = DateTime.Now;
+                        double sec = (now - _lastFpsCalc).TotalSeconds;
+                        if (sec >= 1.0)
+                        {
+                            double fps = Math.Round(_frameCount / sec, 1);
+                            _lblFps.Text = $"⚡ {fps} FPS";
+                            _frameCount = 0;
+                            _lastFpsCalc = now;
+                        }
+
+                        _lblLatency.Text = $"📶 {f.msLatency} ms";
+                        _lblResolution.Text = $"📐 {f.w}x{f.h}";
+                    });
+                }
+            }
+            catch { }
+
+            currentLatencyMs = Math.Max(1, (long)(DateTime.Now - _lastFrameRequest).TotalMilliseconds);
         }
-        catch { }
+
+        lock (_frameSlotLock)
+        {
+            _isDecodingFrame = false;
+        }
     }
 
     // ─── Mouse & Keyboard Event Handlers ─────────────────────────────────────
@@ -869,9 +1252,16 @@ public class MeshRemoteDesktopWindow : Window
         var coords = GetNormalizedCoordinates(e);
         if (!coords.HasValue) return;
 
-        // Throttle mouse moves to ~40 Hz
-        if ((DateTime.Now - _lastMouseSentTime).TotalMilliseconds < 25) return;
-        _lastMouseSentTime = DateTime.Now;
+        // Skip sub-pixel / duplicate move packets to save TCP & input thread overhead
+        if (Math.Abs(coords.Value.normX - _lastSentMouse.X) < 0.0015 &&
+            Math.Abs(coords.Value.normY - _lastSentMouse.Y) < 0.0015)
+            return;
+
+        // Cap move cadence cleanly around ~60 Hz
+        var now = DateTime.UtcNow;
+        if ((now - _lastMouseSentTime).TotalMilliseconds < 16) return;
+        _lastMouseSentTime = now;
+        _lastSentMouse = new Point(coords.Value.normX, coords.Value.normY);
 
         SendRemoteMouse("move", coords.Value.normX, coords.Value.normY);
     }
@@ -904,16 +1294,33 @@ public class MeshRemoteDesktopWindow : Window
 
     private void HandleKeyDown(object sender, KeyEventArgs e)
     {
-        ushort vk = (ushort)KeyInterop.VirtualKeyFromKey(e.Key);
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        ushort vk = (ushort)KeyInterop.VirtualKeyFromKey(key);
         _ = SendRemoteKeyAsync(vk, "down");
         e.Handled = true;
     }
 
     private void HandleKeyUp(object sender, KeyEventArgs e)
     {
-        ushort vk = (ushort)KeyInterop.VirtualKeyFromKey(e.Key);
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        ushort vk = (ushort)KeyInterop.VirtualKeyFromKey(key);
         _ = SendRemoteKeyAsync(vk, "up");
         e.Handled = true;
+    }
+
+    private async Task WriteDirectLineAsync(string json)
+    {
+        if (_directWriter == null) return;
+        await _directWriteLock.WaitAsync();
+        try
+        {
+            await _directWriter.WriteLineAsync(json);
+        }
+        catch { }
+        finally
+        {
+            _directWriteLock.Release();
+        }
     }
 
     private void SendRemoteMouse(string evType, double normX, double normY, int btn = 0, int delta = 0)
@@ -929,15 +1336,16 @@ public class MeshRemoteDesktopWindow : Window
                     normX = normX,
                     normY = normY,
                     button = btn,
-                    delta = delta
+                    delta = delta,
+                    monitorIndex = _monitorIndex
                 });
-                _ = _directWriter.WriteLineAsync(json);
+                _ = WriteDirectLineAsync(json);
             }
             catch { }
         }
         else
         {
-            _ = SvllMeshListener.Instance.SendMouseEventAsync(_targetHost, evType, normX, normY, btn, delta);
+            _ = SvllMeshListener.Instance.SendMouseEventAsync(_targetHost, evType, normX, normY, btn, delta, _monitorIndex);
         }
     }
 
@@ -953,7 +1361,7 @@ public class MeshRemoteDesktopWindow : Window
                     @event = evType,
                     keyCode = (int)vk
                 });
-                await _directWriter.WriteLineAsync(json);
+                await WriteDirectLineAsync(json);
             }
             catch { }
         }
@@ -974,7 +1382,7 @@ public class MeshRemoteDesktopWindow : Window
                     action = "quick_fix",
                     fixType = fixType
                 });
-                await _directWriter.WriteLineAsync(json);
+                await WriteDirectLineAsync(json);
             }
             catch { }
         }

@@ -1,5 +1,5 @@
 // =============================================================================
-// SVLL IT Workstation v1.4 - Build Identity Constants
+// SVLL IT Workstation v1.5 - Build Identity Constants
 // Controls which features are compiled in for Admin vs User editions.
 // =============================================================================
 
@@ -19,7 +19,8 @@ public static class BuildConstants
     public const string BuildEditionColor = "#1A4BB2"; // SVLL blue
 #endif
 
-    public const string AppVersion = "1.4";
+    public const string AppVersion = "1.5.5";
+    public const string BuildVersion = "1.5.5";
     public const string RelayApiKey = "SVLL-RELAY-KEY-2026-KUNAL";  // shared secret, same in both builds
 
     /// <summary>Default corporate server IP for Shree Vasu Logistics</summary>

@@ -72,12 +72,23 @@ public class CloudSyncService
         _relayBaseUrl = relayServerUrl.TrimEnd('/');
         _cts = new CancellationTokenSource();
 
+        AdminAuthService.Instance.AdminModeChanged += OnAdminModeChangedRefreshFleet;
+
         // Start background task
         _ = Task.Run(() => BackgroundLoopAsync(_cts.Token));
     }
 
+    private void OnAdminModeChangedRefreshFleet(bool isAdmin)
+    {
+        if (isAdmin && IsRelayReachable)
+        {
+            _ = Task.Run(() => PollFleetAsync());
+        }
+    }
+
     public void Stop()
     {
+        AdminAuthService.Instance.AdminModeChanged -= OnAdminModeChangedRefreshFleet;
         _cts.Cancel();
     }
 
@@ -95,11 +106,26 @@ public class CloudSyncService
             {
                 await PollFleetAsync();
             }
+
+            // Re-push telemetry shortly after startup so post-boot MeshAgent self-healing reflects promptly
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(15), ct);
+                    if (!ct.IsCancellationRequested && IsRelayReachable)
+                    {
+                        await SendHeartbeatAsync();
+                    }
+                }
+                catch { }
+            }, ct);
         }
 
         int heartbeatTick = 0;
         int fleetPollTick = 0;
-        int replyPollTick = 0;
+        int offlineBackoffSec = 5;
+        int offlineWaitAccumSec = 0;
 
         while (!ct.IsCancellationRequested)
         {
@@ -108,13 +134,23 @@ public class CloudSyncService
                 await Task.Delay(5000, ct); // tick every 5 seconds
                 heartbeatTick += 5;
                 fleetPollTick += 5;
-                replyPollTick += 5;
 
-                // Re-check relay every 60s if currently offline
+                // Re-check relay with exponential backoff (5s -> 15s -> 30s) when offline to minimize network/CPU churn
                 if (!IsRelayReachable)
                 {
+                    offlineWaitAccumSec += 5;
+                    if (offlineWaitAccumSec < offlineBackoffSec) continue;
+                    offlineWaitAccumSec = 0;
+
                     await CheckRelayReachabilityAsync();
-                    if (!IsRelayReachable) continue;
+                    if (!IsRelayReachable)
+                    {
+                        offlineBackoffSec = Math.Min(30, offlineBackoffSec * 2);
+                        continue;
+                    }
+                    offlineBackoffSec = 5;
+                    heartbeatTick = 0;
+                    await SendHeartbeatAsync();
                 }
 
                 // Heartbeat: every 60 seconds (all builds)
@@ -162,7 +198,7 @@ public class CloudSyncService
                     if (doc != null && doc.RootElement.TryGetProperty("command", out var cmdElem))
                     {
                         string? cmd = cmdElem.GetString();
-                        if (cmd == "provision-ultra-remote")
+                        if (!BuildConstants.IsAdminBuild && cmd == "provision-ultra-remote")
                         {
                             _ = Task.Run(async () =>
                             {
@@ -170,6 +206,18 @@ public class CloudSyncService
                                 if (ok)
                                 {
                                     await Task.Delay(3000);
+                                    await SendHeartbeatAsync();
+                                }
+                            });
+                        }
+                        else if (!BuildConstants.IsAdminBuild && cmd == "provision-mesh-agent")
+                        {
+                            _ = Task.Run(async () =>
+                            {
+                                bool ok = MeshAgentService.TryInstallLocalAgent();
+                                if (ok)
+                                {
+                                    await Task.Delay(3500);
                                     await SendHeartbeatAsync();
                                 }
                             });
@@ -208,6 +256,7 @@ public class CloudSyncService
         double cpu = GetCpuLoad();
         double ram = GetRamUsage();
 
+        bool isAdminHost = BuildConstants.IsAdminBuild;
         return new RemoteDeviceItem
         {
             Id = $"SVLL-{Environment.MachineName}",
@@ -218,9 +267,9 @@ public class CloudSyncService
             LoggedInUser = Environment.UserName,
             AnyDeskId = local.AnyDeskId,
             AnyDeskInstalled = local.AnyDeskInstalled,
-            RemoteId = !string.IsNullOrEmpty(ultraId) ? ultraId : local.RemoteId,
-            RemotePassword = ultraPass,
-            RemoteEngine = UltraRemoteService.EngineName,
+            RemoteId = isAdminHost ? "" : (!string.IsNullOrEmpty(ultraId) ? ultraId : local.RemoteId),
+            RemotePassword = isAdminHost ? "" : ultraPass,
+            RemoteEngine = isAdminHost ? "AdminProtected" : UltraRemoteService.EngineName,
             RdpEnabled = local.RdpEnabled,
             Status = local.Status,
             SupportRequestMessage = local.SupportRequestMessage,
@@ -231,8 +280,8 @@ public class CloudSyncService
             CpuLoadPercent = cpu,
             RamUsagePercent = ram,
             DiskFreePercent = diskFree,
-            MeshAgentRunning = meshRunning,
-            MeshNodeId = meshNodeId,
+            MeshAgentRunning = !isAdminHost && meshRunning,
+            MeshNodeId = isAdminHost ? "" : meshNodeId,
             LastSeen = DateTime.Now,
             IsLocalHost = true
         };
@@ -434,16 +483,37 @@ public class CloudSyncService
         if (!IsRelayReachable || string.IsNullOrEmpty(_relayBaseUrl)) return null;
         try
         {
-            var resp = await _http.PostAsJsonAsync($"{_relayBaseUrl}/api/tickets", ticket);
+            var resp = await _http.PostAsJsonAsync($"{_relayBaseUrl}/api/ticket", ticket);
+            if (!resp.IsSuccessStatusCode)
+            {
+                resp = await _http.PostAsJsonAsync($"{_relayBaseUrl}/api/tickets", ticket);
+            }
             if (resp.IsSuccessStatusCode)
             {
                 var res = await resp.Content.ReadFromJsonAsync<JsonElement>();
-                if (res.TryGetProperty("id", out var idElem)) return idElem.GetString();
+                if (res.TryGetProperty("cloudTicketId", out var cidElem)) return cidElem.GetString();
                 if (res.TryGetProperty("ticketId", out var tidElem)) return tidElem.GetString();
+                if (res.TryGetProperty("id", out var idElem)) return idElem.GetString();
             }
         }
         catch { }
         return null;
+    }
+
+    public async Task<List<ComplaintTicket>> GetAllTicketsAsync()
+    {
+        if (!IsRelayReachable || string.IsNullOrEmpty(_relayBaseUrl)) return new();
+        try
+        {
+            var resp = await _http.GetAsync($"{_relayBaseUrl}/api/tickets");
+            if (resp.IsSuccessStatusCode)
+            {
+                var list = await resp.Content.ReadFromJsonAsync<List<ComplaintTicket>>();
+                return list ?? new();
+            }
+        }
+        catch { }
+        return new();
     }
 
     public async Task<bool> ResolveTicketAsync(string ticketId, string status, string resolution, string adminNotes)
@@ -451,9 +521,12 @@ public class CloudSyncService
         if (!IsRelayReachable || string.IsNullOrEmpty(_relayBaseUrl)) return false;
         try
         {
-            var payload = new { status, resolution, adminNotes, resolvedAt = DateTime.UtcNow };
-            var resp = await _http.PostAsJsonAsync($"{_relayBaseUrl}/api/tickets/{Uri.EscapeDataString(ticketId)}/resolve", payload);
-            return resp.IsSuccessStatusCode;
+            var payload = new { Status = status, AdminNotes = adminNotes, AdminReply = resolution, AssignedTechnician = "Kunal Turkar (SVLL IT)" };
+            var resp = await _http.PatchAsJsonAsync($"{_relayBaseUrl}/api/ticket/{Uri.EscapeDataString(ticketId)}", payload);
+            if (resp.IsSuccessStatusCode) return true;
+
+            var respFallback = await _http.PostAsJsonAsync($"{_relayBaseUrl}/api/tickets/{Uri.EscapeDataString(ticketId)}/resolve", payload);
+            return respFallback.IsSuccessStatusCode;
         }
         catch { }
         return false;

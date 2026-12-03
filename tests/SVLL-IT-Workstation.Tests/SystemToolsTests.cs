@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Xunit;
 using SVLL_IT_Workstation;
@@ -222,6 +223,222 @@ namespace SVLL_IT_Workstation.Tests
             t.Join();
 
             Assert.Null(threadEx);
+        }
+
+        [Fact]
+        public void AdminAuthService_StartsLocked_And_ResetsOnLock()
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            var auth = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+            try
+            {
+                Assert.False(auth.IsAdminMode);
+                bool unlocked = auth.UnlockAdmin(AdminAuthService.DefaultAdminId, AdminAuthService.DefaultAdminPassword);
+                Assert.True(unlocked);
+                Assert.True(auth.IsAdminMode);
+
+                auth.LockAdmin();
+                Assert.False(auth.IsAdminMode);
+            }
+            finally
+            {
+                auth.LockAdmin();
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Fact]
+        public void AdminAuthService_AutoLocks_WhenInactivePastTimeout()
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            var auth = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+            try
+            {
+                Assert.Equal(TimeSpan.FromMinutes(15), auth.InactivityAutoLockTimeout);
+                Assert.True(auth.UnlockAdmin(AdminAuthService.DefaultAdminId, AdminAuthService.DefaultAdminPassword));
+
+                DateTime startUtc = new DateTime(2026, 11, 25, 10, 0, 0, DateTimeKind.Utc);
+                auth.RecordActivity(startUtc);
+
+                Assert.False(auth.EvaluateInactivityAutoLock(startUtc.AddMinutes(14.5)));
+                Assert.True(auth.IsAdminMode);
+
+                Assert.True(auth.EvaluateInactivityAutoLock(startUtc.AddMinutes(15.01)));
+                Assert.False(auth.IsAdminMode);
+            }
+            finally
+            {
+                auth.LockAdmin();
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Fact]
+        public void MeshAgentService_BlocksLocalInstallOnAdminBuild()
+        {
+            Assert.True(BuildConstants.IsAdminBuild);
+            Assert.False(MeshAgentService.TryInstallLocalAgent());
+        }
+
+        [Fact]
+        public void MainWindow_CurrentVersion_MatchesBuildConstants_NoSelfUpdateLoop()
+        {
+            Assert.Equal(BuildConstants.AppVersion, MainWindow.CurrentVersion);
+            Assert.False(AppUpdateService.IsVersionGreater(BuildConstants.AppVersion, MainWindow.CurrentVersion));
+        }
+
+        [Fact]
+        public void AdminAuthService_SetAutoLockTimeoutMinutes_PersistsAndClampsTimeout()
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            try
+            {
+                var auth = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+                auth.SetAutoLockTimeoutMinutes(30);
+                Assert.Equal(TimeSpan.FromMinutes(30), auth.InactivityAutoLockTimeout);
+
+                var reloaded = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+                Assert.Equal(TimeSpan.FromMinutes(30), reloaded.InactivityAutoLockTimeout);
+
+                reloaded.SetAutoLockTimeoutMinutes(0);
+                Assert.Equal(TimeSpan.FromMinutes(1), reloaded.InactivityAutoLockTimeout);
+
+                reloaded.SetAutoLockTimeoutMinutes(999);
+                Assert.Equal(TimeSpan.FromMinutes(240), reloaded.InactivityAutoLockTimeout);
+            }
+            finally
+            {
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Fact]
+        public void AppUpdateService_CompareVersions_HandlesMajorMinorPatchUniformly()
+        {
+            Assert.Equal(0, AppUpdateService.CompareVersions("v1.5", "1.5.0"));
+            Assert.Equal(0, AppUpdateService.CompareVersions("1.5.0.0", "1.5"));
+            Assert.False(AppUpdateService.IsVersionGreater("v1.5.0", "1.5"));
+            Assert.False(AppUpdateService.IsVersionGreater("v1.4", "1.5"));
+            Assert.True(AppUpdateService.IsVersionGreater("v1.5.1", "1.5"));
+            Assert.True(AppUpdateService.IsVersionGreater("v1.10", "v1.9"));
+        }
+
+        [Fact]
+        public void AppUpdateService_SelectBestCandidate_PicksHighestVersionAcrossRelayAndGitHub()
+        {
+            var relay15 = new AppUpdateInfo { Version = "1.5", SourceName = "SVLL LAN Relay", DownloadUrl = "http://192.168.10.222:5000/download/user" };
+            var github16 = new AppUpdateInfo { Version = "1.6", SourceName = "GitHub Releases", DownloadUrl = "https://github.com/example/setup.exe" };
+            var relay17 = new AppUpdateInfo { Version = "1.7", SourceName = "SVLL LAN Relay", DownloadUrl = "http://192.168.10.222:5000/download/user" };
+            var relay16 = new AppUpdateInfo { Version = "1.6", SourceName = "SVLL LAN Relay", DownloadUrl = "http://192.168.10.222:5000/download/user", RelayScriptUrl = "http://192.168.10.222:5000/u" };
+
+            Assert.Same(github16, AppUpdateService.SelectBestCandidate("1.5", relay15, github16));
+            Assert.Same(relay17, AppUpdateService.SelectBestCandidate("1.5", relay17, github16));
+            Assert.Same(relay16, AppUpdateService.SelectBestCandidate("1.5", relay16, github16));
+        }
+
+        [Fact]
+        public void AppUpdateService_ExtractVersionFromRelayScript_ParsesHeaderAndSetupName()
+        {
+            string sampleScript = """
+                # Shree Vasu Logistics Limited - Client Workstation Automated Installer
+                # Target: SVLL IT Support Workstation (User Edition v1.5)
+                $ServerUrl = "http://192.168.10.222:5000"
+                $downloadCandidates = @(
+                    "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
+                    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.5-Setup.exe",
+                    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe"
+                )
+                """;
+            string extracted = AppUpdateService.ExtractVersionFromRelayScript(sampleScript);
+            Assert.Equal("1.5", extracted);
+            Assert.False(AppUpdateService.IsVersionGreater(extracted, "1.5"));
+        }
+
+        [Fact]
+        public void AdminAuthService_LocksOutAfterMaxFailedAttempts_AndBlocksValidCredentials()
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            var auth = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+            try
+            {
+                for (int i = 0; i < AdminAuthService.MaxFailedAttempts; i++)
+                {
+                    Assert.False(auth.VerifyCredentials(AdminAuthService.DefaultAdminId, "WrongPass#" + i));
+                }
+
+                Assert.True(auth.IsLockedOut(out var remaining));
+                Assert.True(remaining > TimeSpan.Zero);
+                Assert.False(auth.VerifyCredentials(AdminAuthService.DefaultAdminId, AdminAuthService.DefaultAdminPassword));
+            }
+            finally
+            {
+                auth.ResetLockoutForTesting();
+                auth.LockAdmin();
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Fact]
+        public void AdminAuthService_CustomPassword_RejectsDefaultAndLegacyPasswords()
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            var auth = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+            try
+            {
+                const string customPass = "Svll$ecureCustom!2026";
+                Assert.True(auth.ChangePassword(AdminAuthService.DefaultAdminPassword, customPass));
+                Assert.False(auth.VerifyCredentials(AdminAuthService.DefaultAdminId, AdminAuthService.DefaultAdminPassword));
+                Assert.False(auth.VerifyCredentials(AdminAuthService.DefaultAdminId, AdminAuthService.LegacyAdminPassword));
+                Assert.True(auth.VerifyCredentials(AdminAuthService.DefaultAdminId, customPass));
+            }
+            finally
+            {
+                auth.LockAdmin();
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Theory]
+        [InlineData("SVLL@Admin2026")]
+        [InlineData("Asta@#9131")]
+        public void AdminAuthService_MigratesRetiredDefaultPasswords_ToUnifiedDefault(string retiredPassword)
+        {
+            string tempConfig = Path.Combine(Path.GetTempPath(), $"svll_auth_{Guid.NewGuid():N}.json");
+            try
+            {
+                var seed = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+                Assert.True(seed.ChangePassword(AdminAuthService.DefaultAdminPassword, retiredPassword));
+
+                var reloaded = AdminAuthService.CreateIsolatedForTesting(tempConfig);
+                Assert.False(reloaded.VerifyCredentials(AdminAuthService.DefaultAdminId, retiredPassword));
+                Assert.True(reloaded.VerifyCredentials(AdminAuthService.DefaultAdminId, AdminAuthService.DefaultAdminPassword));
+            }
+            finally
+            {
+                try { if (File.Exists(tempConfig)) File.Delete(tempConfig); } catch { }
+            }
+        }
+
+        [Fact]
+        public void SvllMeshAgentService_BuildOnLogonTaskXml_DisablesBatteryAndTimeLimits()
+        {
+            string xml = SvllMeshAgentService.BuildOnLogonTaskXml(@"C:\Program Files\SVLL & Ops\Agent.exe");
+            Assert.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", xml);
+            Assert.Contains("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>", xml);
+            Assert.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", xml);
+            Assert.Contains("<RestartOnFailure>", xml);
+            Assert.Contains("SVLL &amp; Ops", xml);
+        }
+
+        [Fact]
+        public void SvllWindowsService_LockedServiceSddl_RestrictsControlToSystemAndAdmins()
+        {
+            string sddl = SvllWindowsService.LockedServiceSddl;
+            Assert.Contains("(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)", sddl);
+            Assert.Contains("(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)", sddl);
+            Assert.Contains("(A;;CCLCRPRC;;;IU)", sddl);
+            Assert.Contains("(A;;CCLCRPRC;;;AU)", sddl);
+            Assert.DoesNotContain(";;;WD)", sddl);
         }
     }
 }

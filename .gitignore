@@ -33,3 +33,16 @@ src/tools/repo_store/
 tools/ToolLauncher/bin/
 tools/ToolLauncher/obj/
 
+# Bundled native tool runtime assets (bundled by make_project.ps1, excluded from git due to size)
+tools/Stirling-PDF/runtime/
+tools/Stirling-PDF/libs/
+tools/Stirling-PDF/*.msi
+tools/Filee/*
+!tools/Filee/Filee.exe
+tools/prism-download-manager/*
+!tools/prism-download-manager/PrismDownloader.exe
+!tools/prism-download-manager/prism.exe
+tools/Roomy/*.exe
+tools/Roomy/*.pdb
+
+

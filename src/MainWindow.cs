@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
-    public const string CurrentVersion = "1.4";
+    public const string CurrentVersion = BuildConstants.AppVersion;
 
     // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
     public static SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
@@ -154,10 +154,11 @@ public partial class MainWindow : Window
     private Button? _btnToggleTerminal;
     private Grid? _terminalInputBar;
 
-    // 5-Hub Enterprise Workspaces Architecture
+    // Enterprise Workspaces Architecture (Strict User vs Admin Separation)
     private class HubInfo
     {
         public string Id { get; set; } = "";
+        public string Section { get; set; } = "CORE OPERATIONS";
         public string Title { get; set; } = "";
         public string Subtitle { get; set; } = "";
         public string Glyph { get; set; } = "";
@@ -169,30 +170,34 @@ public partial class MainWindow : Window
         new HubInfo
         {
             Id = "Hub_Monitoring",
-            Title = "LIVE MONITORING & TRIAGE",
-            Subtitle = "System Vitals, Task Manager, Watchdog & Latency Tests",
+            Section = "CORE OPERATIONS",
+            Title = "Live Monitoring & Health",
+            Subtitle = "Dashboard, Task Manager, Watchdog & Speed Test",
             Glyph = "\uE80F",
             SubTools = new()
             {
                 ("Dashboard", "Executive Dashboard", "📊"),
                 ("TaskManager", "Task Manager & Processes", "⚡"),
-                ("PingMonitor", "24/7 Ping Watchdog", "⚡"),
-                ("WmsLatency", "WMS & ERP Latency", "🏢"),
+                ("PingMonitor", "Network Ping Watchdog", "📶"),
+                ("WmsLatency", "ERP Connection Check", "🏢"),
                 ("SpeedTest", "Internet Speed Test", "🚀")
             }
         },
         new HubInfo
         {
             Id = "Hub_Network",
-            Title = "NETWORK OPERATIONS CENTER",
-            Subtitle = "IPConfig, Subnets, DNS Switching & Wi-Fi Diagnostics",
+            Section = "CORE OPERATIONS",
+            Title = "Network & Wi-Fi Support",
+            Subtitle = "IP Refresh, DNS Switching, Subnets & Wi-Fi Tools",
             Glyph = "\uE968",
             SubTools = new()
             {
                 ("NetshSuite", "IPConfig & Netsh", "📋"),
                 ("Network", "Network & DNS Profiles", "🌐"),
                 ("SubnetScanner", "Subnet IP Scanner", "🔍"),
+#if BUILD_ADMIN
                 ("SocketInspector", "Bandwidth Hog Hunter", "📡"),
+#endif
                 ("Wifi", "Wi-Fi Diagnostics", "📶"),
                 ("LanShares", "LAN File Shares", "📂")
             }
@@ -200,64 +205,101 @@ public partial class MainWindow : Window
         new HubInfo
         {
             Id = "Hub_Optimization",
-            Title = "SYSTEM OPTIMIZATION & SERVICING",
-            Subtitle = "Debloating, Temp Purge, Storage TRIM & Baseline Configs",
+            Section = "CORE OPERATIONS",
+            Title = "PC Speed & Cleanup",
+            Subtitle = "RAM Booster, Temp Purge, Storage TRIM & Updates",
             Glyph = "\uE74C",
             SubTools = new()
             {
                 ("TurboBooster", "RAM & CPU Booster", "⚡"),
-                ("WinUtilTweaks", "WinUtil Tweaks", "⚙️"),
                 ("Cleanup", "Disk & Temp Purge", "🧹"),
                 ("Disk", "Storage & TRIM", "💾"),
-                ("WinFeatures", "Windows Features", "🧩"),
                 ("WinUpdateConfig", "Windows Updates", "🔄"),
+#if BUILD_ADMIN
+                ("WinUtilTweaks", "WinUtil Tweaks", "⚙️"),
+                ("WinFeatures", "Windows Features", "🧩"),
                 ("ConfigManager", "Baseline Profiles", "📋")
+#endif
             }
         },
         new HubInfo
         {
             Id = "Hub_Diagnostics",
-            Title = "FLEET DIAGNOSTICS & SUPPORT",
-            Subtitle = "OS Repairs, S.M.A.R.T. Health, Task Manager, Remote Support & Logs",
+            Section = "SUPPORT & HELPDESK",
+#if BUILD_ADMIN
+            Title = "Fleet Diagnostics & Support",
+            Subtitle = "OS Repairs, S.M.A.R.T. Health, Task Manager & Logs",
+#else
+            Title = "Self-Service Repair & Printers",
+            Subtitle = "Printer Reset, PC Health, OS Repair & IT Support",
+#endif
             Glyph = "\uE90F",
             SubTools = new()
             {
-                ("TaskManager", "Detailed Task Manager", "⚡"),
+                ("Printer", "Print Spooler Fix", "🖨️"),
+                ("Health", "PC Health & Battery", "🔋"),
                 ("Repair", "Windows OS Repair", "🩺"),
-                ("StorageSmart", "S.M.A.R.T. Drive Health", "💾"),
-                ("Printer", "Print Spooler Diagnostic", "🖨️"),
+                ("StorageSmart", "Drive Health Check", "💾"),
+                ("RemoteClient", "IT Remote Assistance", "🛟"),
+                ("SupportBundle", "Create Support Zip", "📦"),
+#if BUILD_ADMIN
+                ("TaskManager", "Detailed Task Manager", "⚡"),
                 ("Services", "Windows Services", "⚙️"),
                 ("EventLog", "Event Log Analyzer", "⚠️"),
-                ("Health", "PC Health & Battery", "🔋"),
-                ("AssetPassport", "Asset Passport & QR", "🛡️"),
-                ("RemoteClient", "Remote Support (AegisMesh)", "🔴"),
-                ("SupportBundle", "IT Support Bundle", "📦")
+                ("AssetPassport", "Asset Passport & QR", "🛡️")
+#endif
+            }
+        },
+        new HubInfo
+        {
+            Id = "Hub_Helpdesk",
+            Section = "SUPPORT & HELPDESK",
+            Title = "IT Helpdesk & Tickets",
+            Subtitle = "Report Issues, Track Tickets, AI Copilot & Barcodes",
+            Glyph = "\uE8F2",
+            SubTools = new()
+            {
+                ("SubmitComplaint", "Submit IT Complaint", "📝"),
+                ("MyTickets", "My Support Tickets", "📋"),
+                ("AiComplaintBot", "AI IT Copilot", "🤖"),
+                ("BarcodeScanner", "Barcode Scanner / Generator", "🏷️"),
+                ("AdminTickets", "Active Helpdesk Tickets (Admin Lock)", "🔒")
             }
         },
         new HubInfo
         {
             Id = "Hub_Playbook",
-            Title = "COMMAND PLAYBOOK & DEPLOYMENT",
-            Subtitle = "37 Dual-Syntax Fixes, Offline USB Depot, Driver Finder & WinGet",
+            Section = "SUPPORT & HELPDESK",
+#if BUILD_ADMIN
+            Title = "Command Playbook & Deployment",
+            Subtitle = "37 Dual-Syntax Fixes, USB Depot, Driver Finder & WinGet",
+#else
+            Title = "Daily Help & Apps",
+            Subtitle = "Daily Problem Guides, Approved Apps & File Share",
+#endif
             Glyph = "\uE82D",
             SubTools = new()
             {
                 ("UserFixesGuide", "Daily PC & Network Solutions", "💡"),
+                ("FastFileShare", "Fast LAN File Share", "⚡"),
+                ("WinGetSoftware", "Approved Software Store", "📦"),
+                ("About", "Updates & About", "ℹ️"),
+#if BUILD_ADMIN
                 ("ProvisioningWizard", "New PC Setup Wizard", "🚀"),
-                ("FastFileShare", "Turbo LAN File Share", "⚡"),
                 ("Library", "IT Command Playbook", "📖"),
                 ("UsbDepot", "USB Depot & Driver Finder", "🔌"),
-                ("WinGetSoftware", "WinGet Software", "📦"),
                 ("AppUninstaller", "App Uninstaller & Force Purge", "🗑️"),
-                ("Users", "Local Users & Vault", "👤"),
-                ("About", "Updates & About", "ℹ️")
+                ("Users", "Local Users & Vault", "👤")
+#endif
             }
         },
+#if BUILD_ADMIN
         new HubInfo
         {
             Id = "Hub_Security",
-            Title = "ENDPOINT SECURITY & HARDENING",
-            Subtitle = "Zero-Trust Shield, CIS Benchmark, DLP & Port Threat Hunter",
+            Section = "SECURITY, SURVEILLANCE & FLEET",
+            Title = "Endpoint Security & Hardening",
+            Subtitle = "Zero-Trust Shield, CIS Benchmark, DLP & Port Hunter",
             Glyph = "\uE72E",
             SubTools = new()
             {
@@ -269,11 +311,17 @@ public partial class MainWindow : Window
                 ("CertHealthInspector", "SSL/TLS & Domain Health", "🌐")
             }
         },
+#endif
         new HubInfo
         {
             Id = "Hub_Cctv",
-            Title = "CCTV & NVR SURVEILLANCE",
-            Subtitle = "Live 46 NVR Video Wall, Playback & Subnet Camera Diagnostics",
+            Section = "SECURITY, SURVEILLANCE & FLEET",
+            Title = "CCTV & NVR Surveillance",
+#if BUILD_ADMIN
+            Subtitle = "Live 46 NVR Video Wall, Playback & Camera Diagnostics",
+#else
+            Subtitle = "🔒 Admin Password Required — Live Video Wall & Playback",
+#endif
             Glyph = "\uE714",
             SubTools = new()
             {
@@ -283,24 +331,14 @@ public partial class MainWindow : Window
         },
         new HubInfo
         {
-            Id = "Hub_Helpdesk",
-            Title = "IT HELPDESK & LOGISTICS",
-            Subtitle = "Submit Complaints, Tickets, AI Assistant & Barcode Scanner",
-            Glyph = "\uE8F2",
-            SubTools = new()
-            {
-                ("AdminTickets", "Active Helpdesk Tickets", "🎫"),
-                ("SubmitComplaint", "Submit IT Complaint", "📝"),
-                ("MyTickets", "My Support Tickets", "📋"),
-                ("AiComplaintBot", "AI IT Copilot", "🤖"),
-                ("BarcodeScanner", "Barcode Scanner / Generator", "🏷️")
-            }
-        },
-        new HubInfo
-        {
             Id = "Hub_AdminCenter",
-            Title = "ADMIN COMMAND CENTER",
-            Subtitle = "Live Fleet Monitor, 1-Click Remote Access & Real-Time Vitals",
+            Section = "SECURITY, SURVEILLANCE & FLEET",
+            Title = "Admin Command Center",
+#if BUILD_ADMIN
+            Subtitle = "Live Fleet Monitor, 60 FPS Remote Control & Repo Vault",
+#else
+            Subtitle = "🔒 Admin Password Required — Fleet, Repairs & Tool Vault",
+#endif
             Glyph = "\uEC09",
             SubTools = new()
             {
@@ -314,6 +352,21 @@ public partial class MainWindow : Window
                 ("AdminRepoVault", "GitHub Repos & Tool Store", "📦")
             }
         }
+#if BUILD_ADMIN
+        ,
+        new HubInfo
+        {
+            Id = "Hub_ServerManagement",
+            Section = "SECURITY, SURVEILLANCE & FLEET",
+            Title = "Hub 10: Server Management",
+            Subtitle = "Restart All Servers, Live Status, Passwords & Auto-Lock",
+            Glyph = "\uE977",
+            SubTools = new()
+            {
+                ("ServerManagementConsole", "All-Server Control & Security", "🖥️")
+            }
+        }
+#endif
     };
 
     private readonly Dictionary<string, (Border Container, ContentControl Host, Dictionary<string, Button> SubButtons, string ActiveSubTag)> _hubViews 
@@ -346,9 +399,13 @@ public partial class MainWindow : Window
         MinHeight = 600;
         Background = BgApp;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, -apple-system, Roboto, sans-serif");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Auto);
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         Instance = this;
+
+        InitializeAdminAutoLockMonitor();
 
         try
         {
@@ -391,39 +448,44 @@ public partial class MainWindow : Window
             Log($"[DEVICE AUDIT] Session started on host {Environment.MachineName} (User: {Environment.UserName}). Build: {BuildConstants.BuildEdition}. Initial state verified.");
             await HandleCommandLineArgsAsync(args);
 
-            // Pre-warm LibVLC CCTV Engine in background so opening CCTV tab is instant (0ms delay)
-            _ = Task.Run(() => InitializeLibVlcEngine());
+            // NOTE: LibVLC is initialized lazily only when CCTV Surveillance is opened/unlocked,
+            // saving ~50 MB baseline RAM and accelerating app startup on both User and Admin editions.
 
             // v8.0: Start cloud sync (heartbeat + fleet poll + reply poll)
             string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
             if (!string.IsNullOrEmpty(relayUrl))
             {
                 CloudSyncService.Instance.Start(relayUrl);
+#if BUILD_ADMIN
                 Log($"[CLOUD SYNC] Relay server configured: {relayUrl}. Heartbeat active.");
-            }
-            else
-            {
-                Log("[CLOUD SYNC] No relay server URL configured. Fleet sync inactive. Configure in Admin Security Settings.");
+#else
+                Log("[CLOUD SYNC] Corporate IT support service connected.");
+#endif
             }
 
-            // v8.0: Check MeshAgent service and auto-install/heal if bundled
+#if !BUILD_ADMIN
+            // v8.0: User Edition only — check MeshAgent service and auto-install/heal if bundled
             try
             {
                 if (!MeshAgentService.IsInstalled())
                 {
-                    Task.Run(() => MeshAgentService.TryInstallLocalAgent());
+                    _ = Task.Run(() => MeshAgentService.TryInstallLocalAgent());
                 }
                 else
                 {
-                    Task.Run(() => MeshAgentService.StartService());
+                    _ = Task.Run(() => MeshAgentService.StartService());
                 }
             }
             catch { }
+#else
+            // Admin Edition security policy: ensure Mesh Agent is disabled so Admin PCs cannot be remote-controlled
+            _ = Task.Run(() => MeshAgentService.EnsureDisabledOnAdminHost());
+#endif
 
 
-            // Auto-start Turbo LAN File Share Receiver (Port 5056) & Ensure Windows Firewall
+            // Auto-start Turbo LAN File Share Receiver & Ensure Windows Firewall in background
             StartTurboTransferServer();
-            EnsureTurboFirewallConfigured();
+            _ = Task.Run(() => EnsureTurboFirewallConfigured());
 
 #if BUILD_ADMIN
             // Admin build: Start Inbuilt Mesh Listener and subscribe to live fleet updates
@@ -433,6 +495,7 @@ public partial class MainWindow : Window
             try { SvllMeshAgentService.Instance.Start(); } catch { }
 #endif
             CloudSyncService.Instance.FleetUpdated += OnCloudFleetUpdated;
+            StartAutoUpdateMonitor();
         };
 
         PreviewKeyDown += (s, e) =>
@@ -452,6 +515,11 @@ public partial class MainWindow : Window
                 _watchdogTimer?.Stop();
                 _isWatchdogRunning = false;
                 _vitalsTimer?.Stop();
+                _taskMgrRefreshTimer?.Stop();
+                _autoUpdateTimer?.Stop();
+                _adminAutoLockTimer?.Stop();
+                System.Windows.Input.InputManager.Current.PreProcessInput -= OnWindowPreProcessInput;
+                AdminAuthService.Instance.LockAdmin();
 
                 // v8.0: Send offline status to relay before closing
                 CloudSyncService.Instance.Stop();
@@ -460,6 +528,7 @@ public partial class MainWindow : Window
                 try { SvllMeshListener.Instance.Stop(); } catch { }
 #else
                 try { SvllMeshAgentService.Instance.Stop(); } catch { }
+                try { if (SvllMeshListener.Instance.IsRunning) SvllMeshListener.Instance.Stop(); } catch { }
 #endif
                 await CloudSyncService.Instance.SendOfflineStatusAsync();
 
@@ -475,15 +544,56 @@ public partial class MainWindow : Window
         };
     }
 
+    private System.Windows.Threading.DispatcherTimer? _adminAutoLockTimer;
+    private DateTime _lastAdminActivityRecordedUtc = DateTime.UtcNow;
+
+    private void InitializeAdminAutoLockMonitor()
+    {
+        System.Windows.Input.InputManager.Current.PreProcessInput += OnWindowPreProcessInput;
+        _adminAutoLockTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(10)
+        };
+        _adminAutoLockTimer.Tick += (_, _) =>
+        {
+            AdminAuthService.Instance.EvaluateInactivityAutoLock();
+        };
+        _adminAutoLockTimer.Start();
+    }
+
+    private void OnWindowPreProcessInput(object sender, System.Windows.Input.PreProcessInputEventArgs e)
+    {
+        if (!AdminAuthService.Instance.IsAdminMode)
+        {
+            return;
+        }
+
+        var inputEvent = e.StagingItem.Input;
+        bool isUserInput = inputEvent is System.Windows.Input.KeyEventArgs
+            || inputEvent is System.Windows.Input.MouseButtonEventArgs
+            || inputEvent is System.Windows.Input.MouseWheelEventArgs
+            || inputEvent is System.Windows.Input.TextCompositionEventArgs
+            || (inputEvent is System.Windows.Input.MouseEventArgs && IsActive);
+
+        if (!isUserInput)
+        {
+            return;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        if ((now - _lastAdminActivityRecordedUtc).TotalSeconds >= 2)
+        {
+            _lastAdminActivityRecordedUtc = now;
+            AdminAuthService.Instance.RecordActivity(now);
+        }
+    }
+
     // -------------------------------------------------------------------------
     // v8.0 Cloud sync event handlers
     // -------------------------------------------------------------------------
 
     private void OnCloudFleetUpdated(List<SVLL_IT_Workstation.Models.RemoteDeviceItem> devices)
     {
-        // Invalidate cached views so they re-render with fresh data
-        _viewCache.Remove("FleetAdminConsole");
-        _viewCache.Remove("AdminCommandCenter");
         Dispatcher.Invoke(() =>
         {
             try
@@ -492,6 +602,14 @@ public partial class MainWindow : Window
                 {
                     RenderFleetDeviceCards();
                     UpdateFleetMetricCounters();
+                }
+
+                if (_hub7DeviceListPanel != null)
+                {
+                    Hub7RenderDeviceCards();
+                    Hub7UpdateCounters();
+                    Hub7RefreshRelayBanner();
+                    Hub7RefreshTelemetryDeck();
                 }
             }
             catch { }
@@ -842,7 +960,11 @@ public partial class MainWindow : Window
         };
         _lblTopBarGateway = new TextBlock
         {
+#if BUILD_ADMIN
             Text = $"GW: {DetectLocalGatewayIp()} 🟢",
+#else
+            Text = "Corporate Network Ready 🟢",
+#endif
             FontSize = 9.5,
             Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : new SolidColorBrush(Color.FromRgb(3, 105, 161)),
             VerticalAlignment = VerticalAlignment.Center
@@ -975,7 +1097,7 @@ public partial class MainWindow : Window
         btnPalette.Click += (s, e) => OpenCommandPalette();
         rightStack.Children.Add(btnPalette);
 
-        // Admin Mode Session Pill / Unlock Toggle
+        // Admin Mode Session Pill / Unlock Toggle (Available in both Admin & User Editions)
         var btnAdminMode = new Button
         {
             Content = AdminAuthService.Instance.IsAdminMode ? "👑 Admin" : "🔒 Locked",
@@ -1019,7 +1141,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                var dlg = new AdminPasswordDialog("Authenticate as IT Administrator to unlock fleet management and service desk consoles.") { Owner = this };
+                var dlg = new AdminPasswordDialog("Authenticate as IT Administrator to unlock CCTV and Admin consoles.") { Owner = this };
                 dlg.ShowDialog();
             }
         };
@@ -1063,10 +1185,12 @@ public partial class MainWindow : Window
         {
             FontSize = 11.5,
             Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1)
         };
 
+#if BUILD_ADMIN
         var itemSetup = new MenuItem { Header = "🚀  Zero-Touch New PC Setup Wizard", FontWeight = FontWeights.SemiBold };
         itemSetup.Click += (s, e) => NavigateTo("ProvisioningWizard");
         quickMenu.Items.Add(itemSetup);
@@ -1083,24 +1207,34 @@ public partial class MainWindow : Window
         itemDlp.Click += (s, e) => NavigateTo("UsbDlpGuardian");
         quickMenu.Items.Add(itemDlp);
 
-        var itemSmart = new MenuItem { Header = "💾  S.M.A.R.T. Drive Health & Crash Predictor", FontWeight = FontWeights.SemiBold };
-        itemSmart.Click += (s, e) => NavigateTo("StorageSmart");
-        quickMenu.Items.Add(itemSmart);
-
         var itemSocket = new MenuItem { Header = "📡  Bandwidth Hog & Socket Hunter", FontWeight = FontWeights.SemiBold };
         itemSocket.Click += (s, e) => NavigateTo("SocketInspector");
         quickMenu.Items.Add(itemSocket);
+#endif
 
-        var itemTaskMgr = new MenuItem { Header = "⚡  Interactive Task Manager & Processes", FontWeight = FontWeights.SemiBold };
+        var itemSmart = new MenuItem { Header = "💾  Drive Health Check", FontWeight = FontWeights.SemiBold };
+        itemSmart.Click += (s, e) => NavigateTo("StorageSmart");
+        quickMenu.Items.Add(itemSmart);
+
+        var itemTaskMgr = new MenuItem { Header = "⚡  Task Manager & Processes", FontWeight = FontWeights.SemiBold };
         itemTaskMgr.Click += (s, e) => NavigateTo("TaskManager");
         quickMenu.Items.Add(itemTaskMgr);
 
+        var itemPrinter = new MenuItem { Header = "🖨️  Fix Stuck Printer (Reset Spooler)", FontWeight = FontWeights.SemiBold };
+        itemPrinter.Click += (s, e) => NavigateTo("Printer");
+        quickMenu.Items.Add(itemPrinter);
+
+        var itemTicket = new MenuItem { Header = "📝  Submit IT Support Ticket", FontWeight = FontWeights.SemiBold };
+        itemTicket.Click += (s, e) => NavigateTo("SubmitComplaint");
+        quickMenu.Items.Add(itemTicket);
+
         quickMenu.Items.Add(new Separator());
 
-        var itemRemote = new MenuItem { Header = "🔴  Remote Access & AnyDesk Status", FontWeight = FontWeights.SemiBold };
+        var itemRemote = new MenuItem { Header = "🛟  Request Remote IT Support", FontWeight = FontWeights.SemiBold };
         itemRemote.Click += (s, e) => NavigateTo("RemoteClient");
         quickMenu.Items.Add(itemRemote);
 
+#if BUILD_ADMIN
         var itemFleet = new MenuItem { Header = "👑  Fleet Device Admin Console", FontWeight = FontWeights.SemiBold };
         itemFleet.Click += (s, e) => NavigateTo("FleetAdminConsole");
         quickMenu.Items.Add(itemFleet);
@@ -1130,6 +1264,7 @@ public partial class MainWindow : Window
             }
         };
         quickMenu.Items.Add(itemAudit);
+#endif
 
         var itemFlush = new MenuItem { Header = "🧹  Instant Flush DNS & ARP Cache" };
         itemFlush.Click += async (s, e) =>
@@ -1228,10 +1363,14 @@ public partial class MainWindow : Window
         _navButtons.Clear();
         _navPanel.Children.Clear();
 
-        AddNavSectionHeader("ENTERPRISE WORKSPACES");
-
+        string lastSection = "";
         foreach (var hub in _hubs)
         {
+            if (!string.Equals(lastSection, hub.Section, StringComparison.Ordinal))
+            {
+                AddNavSectionHeader(hub.Section);
+                lastSection = hub.Section;
+            }
             AddHubNav(hub.Id, hub.Glyph, hub.Title, hub.Subtitle);
         }
     }
@@ -1244,7 +1383,7 @@ public partial class MainWindow : Window
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
             Foreground = TextSubtle,
-            Margin = new Thickness(8, 12, 0, 6)
+            Margin = new Thickness(8, 12, 0, 5)
         };
         _navPanel.Children.Add(txt);
     }
@@ -1254,18 +1393,31 @@ public partial class MainWindow : Window
         var btn = new Button
         {
             Tag = hubId,
-            MinHeight = 48,
+            MinHeight = 46,
             Margin = new Thickness(0, 2, 0, 2),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(10, 6, 10, 6)
+            Padding = new Thickness(8, 6, 8, 6)
         };
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });   // Active Left Pill
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });  // Fluent Icon
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var activeIndicator = new Border
+        {
+            Width = 3,
+            Height = 24,
+            CornerRadius = new CornerRadius(2),
+            Background = Brushes.Transparent,
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(activeIndicator, 0);
+        grid.Children.Add(activeIndicator);
 
         var icon = new TextBlock
         {
@@ -1273,29 +1425,32 @@ public partial class MainWindow : Window
             FontFamily = IconFont,
             FontSize = 15,
             Foreground = TextSubtle,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
         };
-        Grid.SetColumn(icon, 0);
+        Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
 
-        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         var txtTitle = new TextBlock
         {
             Text = title,
             FontSize = 11.5,
-            FontWeight = FontWeights.Bold,
-            Foreground = TextDark
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextDark,
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
         var txtSub = new TextBlock
         {
             Text = subtitle,
             FontSize = 9.5,
             Foreground = TextSubtle,
-            Margin = new Thickness(0, 1, 0, 0)
+            Margin = new Thickness(0, 1, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
         textStack.Children.Add(txtTitle);
         textStack.Children.Add(txtSub);
-        Grid.SetColumn(textStack, 1);
+        Grid.SetColumn(textStack, 2);
         grid.Children.Add(textStack);
 
         btn.Content = grid;
@@ -1383,8 +1538,8 @@ public partial class MainWindow : Window
 
         var badge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(7, 2, 7, 2),
@@ -1395,7 +1550,7 @@ public partial class MainWindow : Window
                 Text = hubBadgeText,
                 FontSize = 9.5,
                 FontWeight = FontWeights.ExtraBold,
-                Foreground = SvllBlue
+                Foreground = InfoText
             }
         };
 
@@ -1471,13 +1626,13 @@ public partial class MainWindow : Window
     {
         if (!_hubViews.TryGetValue(hubId, out var hubData)) return;
 
-        // Update Tab Button Styles
+        // Update Tab Button Styles (theme-aware Light/Dark mode)
         foreach (var kvp in hubData.SubButtons)
         {
             bool isCurrent = kvp.Key == subTag;
-            kvp.Value.Background = isCurrent ? SvllBlue : new SolidColorBrush(Color.FromRgb(248, 250, 252));
-            kvp.Value.Foreground = isCurrent ? Brushes.White : new SolidColorBrush(Color.FromRgb(51, 65, 85));
-            kvp.Value.FontWeight = isCurrent ? FontWeights.Bold : FontWeights.Normal;
+            kvp.Value.Background = isCurrent ? SvllBlue : BgCardAlt;
+            kvp.Value.Foreground = isCurrent ? Brushes.White : TextDark;
+            kvp.Value.FontWeight = isCurrent ? FontWeights.Bold : FontWeights.SemiBold;
             kvp.Value.BorderBrush = isCurrent ? SvllBlue : BorderMuted;
         }
 
@@ -1532,24 +1687,26 @@ public partial class MainWindow : Window
 
         _activeHubId = targetHub.Id;
 
-        // 2. Highlight Sidebar Button
+        // 2. Highlight Sidebar Button & Active Indicator Pill
         foreach (var kvp in _navButtons)
         {
             bool isCurrent = kvp.Key == targetHub.Id;
             var btn = kvp.Value;
-            btn.Background = isCurrent 
-                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255))) 
+            btn.Background = isCurrent
+                ? (IsDarkMode ? new SolidColorBrush(Color.FromArgb(45, 96, 165, 250)) : InfoBg)
                 : Brushes.Transparent;
-            if (btn.Content is Grid g && g.Children.Count >= 2)
+            if (btn.Content is Grid g && g.Children.Count >= 3)
             {
-                if (g.Children[0] is TextBlock icon)
+                if (g.Children[0] is Border indicator)
+                    indicator.Background = isCurrent ? SvllBlue : Brushes.Transparent;
+                if (g.Children[1] is TextBlock icon)
                     icon.Foreground = isCurrent ? SvllBlue : TextSubtle;
-                if (g.Children[1] is StackPanel sp && sp.Children.Count >= 2)
+                if (g.Children[2] is StackPanel sp && sp.Children.Count >= 2)
                 {
                     if (sp.Children[0] is TextBlock title)
                         title.Foreground = isCurrent ? (IsDarkMode ? Brushes.White : SvllBlue) : TextDark;
                     if (sp.Children[1] is TextBlock sub)
-                        sub.Foreground = isCurrent ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : new SolidColorBrush(Color.FromRgb(3, 105, 161))) : TextSubtle;
+                        sub.Foreground = isCurrent ? (IsDarkMode ? SvllLightBlue : SvllBlue) : TextSubtle;
                 }
             }
         }
@@ -1657,6 +1814,16 @@ public partial class MainWindow : Window
             _topStatusBarContainer.Content = BuildTopStatusBar();
         }
 
+        if (_navPanel != null)
+        {
+            if (_navPanel.Parent is ScrollViewer sc && sc.Parent is Grid sbGrid && sbGrid.Parent is Border sbBorder)
+            {
+                sbBorder.Background = BgSidebar;
+                sbBorder.BorderBrush = BorderMuted;
+            }
+            BuildCategorizedNavigation();
+        }
+
         if (_devCardContainer != null)
         {
             _devCardContainer.Content = BuildDeveloperAttributionCard();
@@ -1738,6 +1905,9 @@ public partial class MainWindow : Window
             "PortThreatHunter" => BuildPortThreatHunterView(),
             "ForensicsCollector" => BuildForensicsCollectorView(),
             "CertHealthInspector" => BuildCertHealthInspectorView(),
+#if BUILD_ADMIN
+            "ServerManagementConsole" => BuildServerManagementView(),
+#endif
             _ => BuildDashboardView()
         };
     }
@@ -1844,6 +2014,15 @@ public partial class MainWindow : Window
         };
         _btnToggleTerminal.Click += (s, e) =>
         {
+            if (_isTerminalCollapsed && !AdminAuthService.Instance.IsAdminMode)
+            {
+                var dlg = new AdminPasswordDialog("Enter IT Administrator credentials to unlock the Administrative Terminal.") { Owner = this };
+                if (dlg.ShowDialog() != true && !AdminAuthService.Instance.IsAdminMode)
+                {
+                    return;
+                }
+            }
+
             _isTerminalCollapsed = !_isTerminalCollapsed;
             if (_isTerminalCollapsed)
             {
@@ -1860,6 +2039,17 @@ public partial class MainWindow : Window
                 if (_terminalInputBar != null) _terminalInputBar.Visibility = Visibility.Visible;
             }
         };
+        AdminAuthService.Instance.AdminModeChanged += (isAdmin) => Dispatcher.Invoke(() =>
+        {
+            if (!isAdmin && !_isTerminalCollapsed)
+            {
+                _isTerminalCollapsed = true;
+                _terminalRow.Height = new GridLength(32);
+                _btnToggleTerminal.Content = "▲ Expand Terminal";
+                _txtConsole.Visibility = Visibility.Collapsed;
+                if (_terminalInputBar != null) _terminalInputBar.Visibility = Visibility.Collapsed;
+            }
+        });
         actions.Children.Add(_btnToggleTerminal);
 
         Grid.SetColumn(actions, 1);
@@ -2064,6 +2254,18 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void TrimProcessMemoryLightly()
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
+            }
+            catch { }
+        });
+    }
+
     public void Log(string msg)
     {
         string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
@@ -2071,8 +2273,15 @@ public partial class MainWindow : Window
 
         Dispatcher.Invoke(() =>
         {
-            _txtConsole.AppendText(msg + Environment.NewLine);
-            _txtConsole.ScrollToEnd();
+            if (_txtConsole != null)
+            {
+                if (_txtConsole.Text.Length > 40000)
+                {
+                    _txtConsole.Text = _txtConsole.Text.Substring(_txtConsole.Text.Length - 20000);
+                }
+                _txtConsole.AppendText(msg + Environment.NewLine);
+                _txtConsole.ScrollToEnd();
+            }
         });
 
         // Store action permanently in local device audit history file
@@ -2308,199 +2517,317 @@ public partial class MainWindow : Window
 
     #region In-App Check Updates Tool (User & Admin Panels)
 
+    private DispatcherTimer? _autoUpdateTimer;
+    private bool _isCheckingForUpdates = false;
+    private bool _isUpdatePromptOpen = false;
+    private string _lastPromptedUpdateVersion = "";
+
+    private void StartAutoUpdateMonitor()
+    {
+        if (_autoUpdateTimer != null)
+        {
+            return;
+        }
+
+        // Initial background check 6 seconds after launch so UI settles first
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(6));
+            await Dispatcher.InvokeAsync(async () => await CheckForAppUpdatesAsync(showPromptIfLatest: false));
+        });
+
+        // Re-check periodically while open so any new Relay / GitHub release triggers the update popup automatically
+        _autoUpdateTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMinutes(30)
+        };
+        _autoUpdateTimer.Tick += async (_, _) => await CheckForAppUpdatesAsync(showPromptIfLatest: false);
+        _autoUpdateTimer.Start();
+    }
+
     public async Task CheckForAppUpdatesAsync(bool showPromptIfLatest = true)
     {
+        if (_isCheckingForUpdates || _isUpdatePromptOpen)
+        {
+            return;
+        }
+
+        _isCheckingForUpdates = true;
         try
         {
-            Log($"[UPDATER] Checking update servers for latest release. Installed version: v{CurrentVersion}...");
+            Log($"[UPDATER] Checking GitHub Releases & SVLL Relay for updates. Installed: v{CurrentVersion}...");
 
-#if BUILD_ADMIN
-            bool isUser = false;
-#else
-            bool isUser = true;
-#endif
-            try
-            {
-                string? mainModule = Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrEmpty(mainModule))
-                {
-                    if (mainModule.Contains("User", StringComparison.OrdinalIgnoreCase)) isUser = true;
-                    else if (mainModule.Contains("Admin", StringComparison.OrdinalIgnoreCase)) isUser = false;
-                }
-            }
-            catch { }
-
-            string editionKey = isUser ? "User" : "Admin";
+            string? mainModule = null;
+            try { mainModule = Process.GetCurrentProcess().MainModule?.FileName; } catch { }
+            string editionKey = AppUpdateService.GetCurrentEditionKey(BuildConstants.IsAdminBuild, mainModule);
             string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
-            if (string.IsNullOrEmpty(relayUrl)) relayUrl = "http://192.168.10.222:5000";
 
-            string tag = "";
-            string releaseNotes = "";
-            string downloadUrl = "";
-            string updateFileName = "";
+            AppUpdateCheckResult result = await AppUpdateService.CheckForUpdatesAsync(
+                CurrentVersion,
+                editionKey,
+                relayUrl);
 
-            // 1. Check Local SVLL Relay Server first (high-speed gigabit LAN upgrade)
-            try
+            string relaySummary = result.RelayCandidate != null ? $"v{result.RelayCandidate.Version}" : "Unreachable";
+            string ghSummary = result.GitHubCandidate != null ? $"v{result.GitHubCandidate.Version}" : "None";
+            Log($"[UPDATER] Check complete -> Relay: {relaySummary}, GitHub: {ghSummary}, Installed: v{CurrentVersion}.");
+
+            if (result.UpdateAvailable && result.LatestUpdate != null)
             {
-                using var relayClient = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-                string verJson = await relayClient.GetStringAsync($"{relayUrl.TrimEnd('/')}/api/version");
-                using var verDoc = JsonDocument.Parse(verJson);
-                string relayVer = verDoc.RootElement.GetProperty("version").GetString() ?? "";
-                if (!string.IsNullOrEmpty(relayVer))
+                string latestVer = result.LatestUpdate.Version;
+                if (!showPromptIfLatest && string.Equals(_lastPromptedUpdateVersion, latestVer, StringComparison.OrdinalIgnoreCase))
                 {
-                    tag = "v" + relayVer;
-                    releaseNotes = $"SVLL Official Release v{relayVer} with Turbo Gigabit Socket file share, selective disk cleanup, and modern UI tokens.";
-                    downloadUrl = isUser ? $"{relayUrl.TrimEnd('/')}/download/user" : $"{relayUrl.TrimEnd('/')}/download/admin";
-                    updateFileName = isUser ? $"SVLL-IT-Workstation-User-v{relayVer}-Setup.exe" : $"SVLL-IT-Workstation-Admin-v{relayVer}-Setup.exe";
+                    return;
                 }
+
+                _lastPromptedUpdateVersion = latestVer;
+                ShowUpdateAvailablePopup(result);
             }
-            catch
-            {
-                // Relay server unreachable, proceed to fallback
-            }
-
-            // 2. Fallback to GitHub Releases if Relay did not provide update info
-            if (string.IsNullOrEmpty(downloadUrl))
-            {
-                try
-                {
-                    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-                    client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation/" + CurrentVersion);
-                    string json = await client.GetStringAsync("https://api.github.com/repos/kunal-dev-stack/svll-workstation/releases/latest");
-                    using var doc = JsonDocument.Parse(json);
-                    tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-                    releaseNotes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
-
-                    if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var asset in assets.EnumerateArray())
-                        {
-                            string name = asset.GetProperty("name").GetString() ?? "";
-                            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                                name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                                name.Contains(editionKey, StringComparison.OrdinalIgnoreCase))
-                            {
-                                downloadUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
-                                updateFileName = name;
-                                break;
-                            }
-                        }
-                    }
-                }
-                catch { }
-            }
-
-            string cleanTag = tag.TrimStart('v', 'V');
-            bool isNewer = IsVersionGreater(cleanTag, CurrentVersion);
-
-            if (isNewer && !string.IsNullOrEmpty(downloadUrl))
-            {
-                string notePreview = releaseNotes.Length > 280 ? releaseNotes[..280] + "..." : releaseNotes;
-                var result = MessageBox.Show(
-                    $"\U0001F389 New Update Available!\n\n" +
-                    $"• Installed Version: v{CurrentVersion} ({editionKey} Edition)\n" +
-                    $"• Latest Available: {tag}\n" +
-                    $"• Package: {updateFileName}\n\n" +
-                    $"Release Highlights:\n{(string.IsNullOrWhiteSpace(notePreview) ? "Latest stability, diagnostic, and automation updates." : notePreview)}\n\n" +
-                    $"Would you like to download and install this update automatically now?",
-                    "SVLL IT Workstation - Update Available",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Information);
-
-                if (result == MessageBoxResult.Yes)
-                {
-                    await DownloadAndExecuteUpdateAsync(downloadUrl, updateFileName);
-                }
-            }
-            else if (isNewer && string.IsNullOrEmpty(downloadUrl))
+            else if (showPromptIfLatest)
             {
                 MessageBox.Show(
-                    $"A new release tag '{tag}' was found, but the {editionKey} installer (.exe) is still being finalized. Please check back shortly.",
-                    "Update Release Notice",
+                    $"\u2714 You are running the latest version!\n\n" +
+                    $"• Installed: v{CurrentVersion} ({editionKey} Edition)\n" +
+                    $"• SVLL LAN Relay ({result.RelayScriptUrl}): {relaySummary}\n" +
+                    $"• GitHub Releases: {ghSummary}\n\n" +
+                    $"Automatic update notifications remain active whenever a newer version is published.",
+                    "Up to Date",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
-            }
-            else
-            {
-                if (showPromptIfLatest)
-                {
-                    MessageBox.Show(
-                        $"\u2714 You are running the latest version!\n\n" +
-                        $"• Installed: v{CurrentVersion} ({editionKey} Edition)\n" +
-                        $"• Latest on Server: {tag}\n" +
-                        $"• Release Channel: Production Stable\n\n" +
-                        $"No updates required at this time.",
-                        "Up to Date",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-                }
             }
         }
         catch (Exception ex)
         {
+            Log($"[UPDATER] Update check error: {ex.Message}");
             if (showPromptIfLatest)
             {
                 MessageBox.Show(
-                    $"Could not connect to update servers:\n{ex.Message}\n\nPlease verify network connection to SVLL Relay Server (192.168.10.222:5000).",
+                    $"Could not connect to update servers:\n{ex.Message}\n\nPlease verify internet access or connection to SVLL Relay Server (192.168.10.222:5000).",
                     "Update Check Notice",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
         }
-    }
-
-    private static bool IsVersionGreater(string latest, string current)
-    {
-        if (Version.TryParse(latest, out var vLatest) && Version.TryParse(current, out var vCurrent))
+        finally
         {
-            return vLatest > vCurrent;
+            _isCheckingForUpdates = false;
         }
-        return string.Compare(latest, current, StringComparison.OrdinalIgnoreCase) > 0;
     }
 
-    private async Task DownloadAndExecuteUpdateAsync(string downloadUrl, string fileName)
+    private void ShowUpdateAvailablePopup(AppUpdateCheckResult result)
     {
+        if (result.LatestUpdate == null || _isUpdatePromptOpen)
+        {
+            return;
+        }
+
+        _isUpdatePromptOpen = true;
+        var latest = result.LatestUpdate;
+
         try
         {
-            string tempDir = System.IO.Path.GetTempPath();
-            string targetPath = System.IO.Path.Combine(tempDir, string.IsNullOrEmpty(fileName) ? "SVLL-Update-Setup.exe" : fileName);
-
-            Log($"[UPDATER] Downloading update binary from {downloadUrl} to {targetPath}...");
-
-            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-            client.DefaultRequestHeaders.Add("User-Agent", "SVLL-Workstation/" + CurrentVersion);
-
-            using (var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
+            var dlg = new Window
             {
-                response.EnsureSuccessStatusCode();
-                using var contentStream = await response.Content.ReadAsStreamAsync();
-                using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-                await contentStream.CopyToAsync(fileStream);
-            }
-
-            Log($"[UPDATER] Download completed. Stopping any locked background tasks before installer launch: {targetPath}");
-
-            try
-            {
-                Process.Start(new ProcessStartInfo { FileName = "schtasks.exe", Arguments = "/End /TN \"SVLL-MeshAgent-Boot\"", UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(1500);
-                Process.Start(new ProcessStartInfo { FileName = "schtasks.exe", Arguments = "/End /TN \"SVLL-MeshAgent\"", UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(1500);
-            }
-            catch { }
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = targetPath,
-                Arguments = "/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
-                UseShellExecute = true
+                Title = "SVLL IT Workstation — Update Available",
+                Width = 540,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                Background = BgApp,
+                Owner = IsVisible ? this : null,
+                FontFamily = FontFamily
             };
-            Process.Start(psi);
+            TextOptions.SetTextFormattingMode(dlg, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(dlg, TextRenderingMode.ClearType);
+            TextOptions.SetTextHintingMode(dlg, TextHintingMode.Auto);
 
-            // Terminate current process so the installer can replace application binaries cleanly
-            Application.Current.Shutdown();
+            var outer = new Border
+            {
+                Margin = new Thickness(16),
+                Padding = new Thickness(20),
+                Background = BgCard,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12)
+            };
+
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock
+            {
+                Text = $"\U0001F389 New Update Available: v{latest.Version}",
+                FontSize = 17,
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = SvllBlue
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = $"Installed: v{result.InstalledVersion} ({result.EditionKey} Edition)  →  Available: {latest.Tag}",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TextDark,
+                Margin = new Thickness(0, 6, 0, 2)
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = $"Source: {latest.SourceName}  |  Package: {latest.FileName}",
+                FontSize = 11,
+                Foreground = TextSubtle,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+
+            string notePreview = string.IsNullOrWhiteSpace(latest.ReleaseNotes)
+                ? "Includes latest security, performance, and reliability upgrades."
+                : (latest.ReleaseNotes.Length > 340 ? latest.ReleaseNotes[..340] + "..." : latest.ReleaseNotes);
+
+            var notesBox = new Border
+            {
+                Background = BgApp,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            notesBox.Child = new TextBlock
+            {
+                Text = notePreview,
+                FontSize = 11.5,
+                Foreground = TextDark,
+                TextWrapping = TextWrapping.Wrap
+            };
+            sp.Children.Add(notesBox);
+
+            var progressStatus = new TextBlock
+            {
+                Text = $"PowerShell 1-Line Mirror: irm {result.RelayScriptUrl} | iex",
+                FontSize = 10.5,
+                Foreground = TextSubtle,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            sp.Children.Add(progressStatus);
+
+            var progressBar = new ProgressBar
+            {
+                Height = 10,
+                Minimum = 0,
+                Maximum = 100,
+                Value = 0,
+                Visibility = Visibility.Collapsed,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            sp.Children.Add(progressBar);
+
+            var btnRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+
+            var btnLater = new Button
+            {
+                Content = "Later",
+                Height = 34,
+                Padding = new Thickness(14, 0, 14, 0),
+                Background = BgApp,
+                Foreground = TextDark,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 8, 0),
+                Cursor = Cursors.Hand
+            };
+
+            var btnRelayScript = new Button
+            {
+                Content = $"⚡ Relay (irm /{(result.EditionKey == "Admin" ? "a" : "u")} | iex)",
+                Height = 34,
+                Padding = new Thickness(12, 0, 12, 0),
+                Background = new SolidColorBrush(Color.FromRgb(14, 116, 144)),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 8, 0),
+                Visibility = string.IsNullOrWhiteSpace(result.RelayScriptUrl) ? Visibility.Collapsed : Visibility.Visible,
+                Cursor = Cursors.Hand
+            };
+
+            var btnInstallNow = new Button
+            {
+                Content = "\u2B07 Install Update Now",
+                Height = 34,
+                Padding = new Thickness(16, 0, 16, 0),
+                Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.Bold,
+                Visibility = string.IsNullOrWhiteSpace(latest.DownloadUrl) ? Visibility.Collapsed : Visibility.Visible,
+                Cursor = Cursors.Hand
+            };
+
+            btnLater.Click += (_, _) => dlg.Close();
+
+            btnRelayScript.Click += (_, _) =>
+            {
+                try
+                {
+                    Log($"[UPDATER] User selected Relay PowerShell update: irm {result.RelayScriptUrl} | iex");
+                    AppUpdateService.LaunchRelayScriptUpdate(result.RelayScriptUrl);
+                    dlg.Close();
+                    Application.Current.Shutdown();
+                }
+                catch (Exception ex)
+                {
+                    progressStatus.Text = $"Relay update error: {ex.Message}";
+                    progressStatus.Foreground = SvllRed;
+                }
+            };
+
+            btnInstallNow.Click += async (_, _) =>
+            {
+                btnInstallNow.IsEnabled = false;
+                btnRelayScript.IsEnabled = false;
+                btnLater.IsEnabled = false;
+                progressBar.Visibility = Visibility.Visible;
+                progressStatus.Foreground = SvllBlue;
+
+                try
+                {
+                    string installerPath = await AppUpdateService.DownloadUpdateAsync(
+                        latest,
+                        (pct, msg) => Dispatcher.Invoke(() =>
+                        {
+                            progressBar.Value = pct;
+                            progressStatus.Text = msg;
+                        }));
+
+                    Log($"[UPDATER] Launching silent update installer: {installerPath}");
+                    AppUpdateService.LaunchDownloadedInstaller(installerPath);
+                    dlg.Close();
+                    Application.Current.Shutdown();
+                }
+                catch (Exception ex)
+                {
+                    progressStatus.Text = $"Direct download failed ({ex.Message}). You can retry or click Relay (irm | iex).";
+                    progressStatus.Foreground = SvllRed;
+                    btnInstallNow.IsEnabled = true;
+                    btnRelayScript.IsEnabled = true;
+                    btnLater.IsEnabled = true;
+                }
+            };
+
+            btnRow.Children.Add(btnLater);
+            btnRow.Children.Add(btnRelayScript);
+            btnRow.Children.Add(btnInstallNow);
+            sp.Children.Add(btnRow);
+
+            outer.Child = sp;
+            dlg.Content = outer;
+            dlg.ShowDialog();
         }
-        catch (Exception ex)
+        finally
         {
-            MessageBox.Show($"Failed to download or apply update:\n{ex.Message}", "Update Failure", MessageBoxButton.OK, MessageBoxImage.Error);
+            _isUpdatePromptOpen = false;
         }
     }
 

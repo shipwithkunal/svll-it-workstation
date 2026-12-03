@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // SVLL IT Workstation v8.0 - MeshCentral Agent Service
 // Detects if MeshAgent is installed and running, reads the node ID,
 // and provides the Admin build with a direct launch URL.
@@ -63,8 +63,8 @@ public static class MeshAgentService
         }
         catch { }
 
-        // Fallback: parse meshagent.msh config file
-        if (string.IsNullOrEmpty(nodeId))
+        // Fallback: parse meshagent.msh config file if registry NodeID is empty or placeholder "0"
+        if (string.IsNullOrEmpty(nodeId) || nodeId == "0")
         {
             foreach (var path in MshConfigPaths)
             {
@@ -72,7 +72,7 @@ public static class MeshAgentService
                 {
                     if (!File.Exists(path)) continue;
                     string content = File.ReadAllText(path);
-                    var match = Regex.Match(content, @"MeshID=([a-fA-F0-9]+)");
+                    var match = Regex.Match(content, @"MeshID=(?:0x)?([a-fA-F0-9]+)");
                     if (match.Success)
                     {
                         nodeId = match.Groups[1].Value;
@@ -86,14 +86,41 @@ public static class MeshAgentService
         return (isRunning, nodeId);
     }
 
-    /// <summary>Returns true if MeshAgent.exe is installed on disk.</summary>
+    /// <summary>Returns true only if MeshAgent.exe, config .msh, and Windows Service 'Mesh Agent' are all registered.</summary>
     public static bool IsInstalled()
     {
+        bool exeFound = false;
         foreach (var path in AgentExePaths)
         {
-            if (File.Exists(path)) return true;
+            if (File.Exists(path))
+            {
+                exeFound = true;
+                break;
+            }
         }
-        return false;
+        if (!exeFound) return false;
+
+        bool mshFound = false;
+        foreach (var path in MshConfigPaths)
+        {
+            if (File.Exists(path))
+            {
+                mshFound = true;
+                break;
+            }
+        }
+        if (!mshFound) return false;
+
+        try
+        {
+            using var svc = new ServiceController(ServiceName);
+            _ = svc.Status;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>Returns path to MeshAgent.exe if found, null otherwise.</summary>
@@ -147,6 +174,9 @@ public static class MeshAgentService
     /// </summary>
     public static void StartService()
     {
+#if BUILD_ADMIN
+        return;
+#else
         try
         {
             using var svc = new ServiceController(ServiceName);
@@ -157,13 +187,49 @@ public static class MeshAgentService
             }
         }
         catch { }
+#endif
     }
 
     /// <summary>
-    /// Silently installs MeshAgent service using local executable if available.
+    /// Security guard for Admin Edition hosts: stops and disables the local Mesh Agent service
+    /// so no other user can take remote control of an IT Administrator workstation.
+    /// </summary>
+    public static void EnsureDisabledOnAdminHost()
+    {
+#if BUILD_ADMIN
+        try
+        {
+            using var pStop = Process.Start(new ProcessStartInfo
+            {
+                FileName = "sc.exe",
+                Arguments = $"stop \"{ServiceName}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pStop?.WaitForExit(3000);
+
+            using var pDisable = Process.Start(new ProcessStartInfo
+            {
+                FileName = "sc.exe",
+                Arguments = $"config \"{ServiceName}\" start= disabled",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            pDisable?.WaitForExit(3000);
+        }
+        catch { }
+#endif
+    }
+
+    /// <summary>
+    /// Silently installs MeshAgent service using bundled MeshService64.exe (or relay fallback) if available.
+    /// Disabled on Admin Edition builds to prevent unauthorized remote takeover of Admin workstations.
     /// </summary>
     public static bool TryInstallLocalAgent(string? sourceExe = null)
     {
+#if BUILD_ADMIN
+        return false;
+#else
         try
         {
             if (IsInstalled())
@@ -172,25 +238,101 @@ public static class MeshAgentService
                 return true;
             }
 
-            string candidate = sourceExe ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MeshAgent.exe");
-            if (!File.Exists(candidate)) return false;
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string[] candidates = new[]
+            {
+                sourceExe ?? "",
+                Path.Combine(baseDir, "tools", "MeshService64.exe"),
+                Path.Combine(baseDir, "MeshService64.exe"),
+                Path.Combine(baseDir, "MeshAgent.exe"),
+                @"D:\SVLL-WORKSTATION\svll-it-workstation\src\tools\MeshService64.exe"
+            };
+
+            string? installerPath = null;
+            foreach (string path in candidates)
+            {
+                if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                {
+                    installerPath = path;
+                    break;
+                }
+            }
+
+            // Fallback: fetch pre-configured corporate MeshService64.exe from LAN Relay if missing locally
+            if (installerPath == null)
+            {
+                try
+                {
+                    string relayBase = AdminAuthService.Instance.GetRelayServerUrl();
+                    if (string.IsNullOrWhiteSpace(relayBase)) relayBase = "http://192.168.10.222:5000";
+                    string tempAgent = Path.Combine(Path.GetTempPath(), "MeshService64.exe");
+
+                    using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                    byte[] bytes = client.GetByteArrayAsync($"{relayBase.TrimEnd('/')}/download/meshagent").GetAwaiter().GetResult();
+                    if (bytes.Length > 500_000)
+                    {
+                        File.WriteAllBytes(tempAgent, bytes);
+                        installerPath = tempAgent;
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrWhiteSpace(installerPath) || !File.Exists(installerPath))
+                return false;
+
+            string installArgs = Path.GetFileName(installerPath).Contains("MeshService", StringComparison.OrdinalIgnoreCase)
+                ? "-fullinstall"
+                : "-install";
 
             var psi = new ProcessStartInfo
             {
-                FileName = candidate,
-                Arguments = "-install",
+                FileName = installerPath,
+                Arguments = installArgs,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            var proc = Process.Start(psi);
-            proc?.WaitForExit(10000);
+            using var proc = Process.Start(psi);
+            proc?.WaitForExit(30000);
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "sc.exe",
+                    Arguments = "failure \"Mesh Agent\" reset= 0 actions= restart/5000/restart/5000/restart/5000",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                })?.WaitForExit(3000);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "netsh.exe",
+                    Arguments = "advfirewall firewall add rule name=\"MeshCentral Agent\" dir=in action=allow program=\"C:\\Program Files\\Mesh Agent\\MeshAgent.exe\" enable=yes",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                })?.WaitForExit(3000);
+            }
+            catch { }
 
             StartService();
+
+            // Immediately push updated MeshNodeId/MeshAgentRunning status to the Fleet Relay Panel
+            _ = System.Threading.Tasks.Task.Run(async () =>
+            {
+                try
+                {
+                    await System.Threading.Tasks.Task.Delay(2500);
+                    await CloudSyncService.Instance.SendHeartbeatAsync();
+                }
+                catch { }
+            });
+
             return IsInstalled();
         }
         catch { }
         return false;
+#endif
     }
 }
 

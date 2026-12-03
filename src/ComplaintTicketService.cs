@@ -16,12 +16,12 @@ public class ComplaintTicketService
     public static ComplaintTicketService Instance => _instance ??= new ComplaintTicketService();
 
     public const string RealSheetName = "Complain Log sheet IT - New Complaint.csv";
-    public static readonly string ProjectFolderCsvPath = Path.Combine(@"c:\IT PROJECTS\svll-workstation", RealSheetName);
+    public static readonly string WorkspaceCsvPath = Path.Combine(@"D:\SVLL-WORKSTATION\svll-it-workstation", RealSheetName);
     public static readonly string LocalAppCsvPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, RealSheetName);
     public static readonly string AppDataCsvPath = Path.Combine(MainWindow.AuditLogDirectory, RealSheetName);
+    public static readonly string CommonAppDataCsvPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SVLL-IT-Workstation", RealSheetName);
 
     // Fallback paths
-    public static readonly string LegacyProjectCsvPath = @"c:\IT PROJECTS\svll-workstation\complaints_log_sheet.csv";
     public static readonly string LegacyAppDataCsvPath = Path.Combine(MainWindow.AuditLogDirectory, "complaints_log_sheet.csv");
 
     // Event notifying UI subscribers that tickets have changed
@@ -31,13 +31,12 @@ public class ComplaintTicketService
 
     public static string GetActiveCsvPath()
     {
-        if (File.Exists(ProjectFolderCsvPath)) return ProjectFolderCsvPath;
         if (File.Exists(LocalAppCsvPath)) return LocalAppCsvPath;
         if (File.Exists(AppDataCsvPath)) return AppDataCsvPath;
-        if (Directory.Exists(@"c:\IT PROJECTS\svll-workstation")) return ProjectFolderCsvPath;
-        if (File.Exists(LegacyProjectCsvPath)) return LegacyProjectCsvPath;
+        if (File.Exists(WorkspaceCsvPath)) return WorkspaceCsvPath;
+        if (File.Exists(CommonAppDataCsvPath)) return CommonAppDataCsvPath;
         if (File.Exists(LegacyAppDataCsvPath)) return LegacyAppDataCsvPath;
-        return LocalAppCsvPath;
+        return AppDataCsvPath;
     }
 
     private readonly string _ticketsFilePath;
@@ -313,29 +312,29 @@ public class ComplaintTicketService
         {
             string csv = ExportTicketsCsv();
 
-            // 1. Write to Project Folder if folder exists
-            if (Directory.Exists(@"c:\IT PROJECTS\svll-workstation"))
-            {
-                try
-                {
-                    File.WriteAllText(ProjectFolderCsvPath, csv);
-                }
-                catch { }
-            }
-
-            // 2. Write to AppData Directory
+            // 1. Write to AppData Directory
             if (!Directory.Exists(MainWindow.AuditLogDirectory))
             {
                 Directory.CreateDirectory(MainWindow.AuditLogDirectory);
             }
             File.WriteAllText(AppDataCsvPath, csv);
 
-            // 3. Write to local application directory
+            // 2. Write to local application directory
             try
             {
                 File.WriteAllText(LocalAppCsvPath, csv);
             }
             catch { }
+
+            // 3. Write to workspace path if present
+            if (File.Exists(WorkspaceCsvPath))
+            {
+                try
+                {
+                    File.WriteAllText(WorkspaceCsvPath, csv);
+                }
+                catch { }
+            }
         }
         catch { }
     }
@@ -498,10 +497,10 @@ public class ComplaintTicketService
                 File.AppendAllText(targetCsv, line, System.Text.Encoding.UTF8);
             }
 
-            // If ProjectFolderCsvPath exists and differs, also write there
-            if (File.Exists(ProjectFolderCsvPath) && !string.Equals(targetCsv, ProjectFolderCsvPath, StringComparison.OrdinalIgnoreCase))
+            // If WorkspaceCsvPath exists and differs, also write there
+            if (File.Exists(WorkspaceCsvPath) && !string.Equals(targetCsv, WorkspaceCsvPath, StringComparison.OrdinalIgnoreCase))
             {
-                File.AppendAllText(ProjectFolderCsvPath, line, System.Text.Encoding.UTF8);
+                File.AppendAllText(WorkspaceCsvPath, line, System.Text.Encoding.UTF8);
             }
         }
         catch { }

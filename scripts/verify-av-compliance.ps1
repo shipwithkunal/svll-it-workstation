@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-    Validates AegisMesh Agent binary against Microsoft Defender and antivirus standards.
+    Validates SVLL NEON Agent & Workstation binaries against Microsoft Defender and enterprise AV standards.
 .DESCRIPTION
-    Verifies PE manifest metadata, code-signing validity, and runs an endpoint scan.
+    Verifies PE manifest metadata, Authenticode code-signing validity, packer absence, and Defender status.
 #>
 
 [CmdletBinding()]
@@ -11,15 +11,21 @@ param (
 )
 
 if (-not $BinaryPath) {
-    $BinaryPath = Join-Path $PSScriptRoot "..\agent-windows\bin\Debug\net8.0-windows\AegisMeshAgent.exe"
+    $candidates = @(
+        (Join-Path $PSScriptRoot "..\publish-user\SVLL-IT-Workstation-User.exe"),
+        (Join-Path $PSScriptRoot "..\publish-admin\SVLL-IT-Workstation-Admin.exe"),
+        (Join-Path $PSScriptRoot "..\src\bin\UserRelease\net9.0-windows7.0\SVLL-IT-Workstation-User.exe"),
+        (Join-Path $PSScriptRoot "..\src\bin\AdminRelease\net9.0-windows7.0\SVLL-IT-Workstation-Admin.exe")
+    )
+    $BinaryPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "🛡️  AegisMesh Antivirus & EDR Compatibility Verification" -ForegroundColor Cyan
+Write-Host "NEON Agent Enterprise Authenticode & AV Compliance Check" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-if (-not (Test-Path $BinaryPath)) {
-    Write-Error "Target binary not found at $BinaryPath"
+if (-not $BinaryPath -or -not (Test-Path $BinaryPath)) {
+    Write-Error "Target binary not found. Pass -BinaryPath or build UserRelease/AdminRelease first."
     exit 1
 }
 
@@ -40,6 +46,7 @@ if ($versionInfo.ProductName -and $versionInfo.CompanyName) {
 
 # 2. Inspect Authenticode Digital Signature
 Write-Host "[2/4] Verifying Authenticode Signature..." -ForegroundColor Yellow
+$sig = Get-AuthenticodeSignature -FilePath $BinaryPath
 $sigColor = if ($sig.Status -eq 'Valid') { 'Green' } else { 'Yellow' }
 Write-Host "  Signature Status: $($sig.Status)" -ForegroundColor $sigColor
 if ($sig.SignerCertificate) {

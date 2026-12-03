@@ -411,6 +411,23 @@ public partial class MainWindow
     {
         try
         {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string[] candidates = new[]
+            {
+                Path.Combine(baseDir, "tools", "Filee", "Filee.exe"),
+                Path.Combine(baseDir, "tools", "repo_store", "Filee", "Filee.exe"),
+                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Filee\Filee.exe"
+            };
+            foreach (var c in candidates)
+            {
+                if (File.Exists(c))
+                {
+                    Process.Start(new ProcessStartInfo(c) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(c) });
+                    LogFilee($"Launched native Filee application ({c}).");
+                    return;
+                }
+            }
+
             FileeOrganizerWindow.Launch();
             LogFilee("Launched Filee Deep Organizer & Converter standalone popup tool.");
         }

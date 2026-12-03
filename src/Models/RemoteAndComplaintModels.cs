@@ -100,6 +100,8 @@ public class AdminSecurityConfig
     public string RelayServerUrl { get; set; } = "";
     /// <summary>v8.0: URL of the MeshCentral server e.g. http://192.168.1.10:8086</summary>
     public string MeshCentralUrl { get; set; } = "";
+    /// <summary>Configurable idle auto-lock timeout in minutes for Admin, CCTV, and Remote sessions.</summary>
+    public int AutoLockMinutes { get; set; } = 15;
 }
 
 /// <summary>

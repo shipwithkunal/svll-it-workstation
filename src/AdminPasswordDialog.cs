@@ -27,6 +27,11 @@ public class AdminPasswordDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(Color.FromRgb(248, 250, 252));
         ResizeMode = ResizeMode.NoResize;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, -apple-system, Roboto, sans-serif");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Auto);
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
 
         var outerBorder = new Border
         {
@@ -186,7 +191,14 @@ public class AdminPasswordDialog : Window
         }
         else
         {
-            _lblError.Text = "\u2716 Invalid IT Admin Password. Access Denied.";
+            if (AdminAuthService.Instance.IsLockedOut(out var remaining))
+            {
+                _lblError.Text = $"\u26D4 Too many failed attempts. Try again in {Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds))}s.";
+            }
+            else
+            {
+                _lblError.Text = "\u2716 Invalid IT Admin Password. Access Denied.";
+            }
             _lblError.Visibility = Visibility.Visible;
             _txtPassword.SelectAll();
             _txtPassword.Focus();

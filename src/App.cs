@@ -10,20 +10,40 @@ public class App : Application
     public static void Main(string[] args)
     {
         if (args != null && args.Length > 0 && Array.Exists(args, a =>
+            a.Equals("--service", StringComparison.OrdinalIgnoreCase)))
+        {
+            System.ServiceProcess.ServiceBase.Run(new SvllWindowsService());
+            return;
+        }
+
+        if (args != null && args.Length > 0 && Array.Exists(args, a =>
+            a.Equals("--uninstall-admin", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = SvllWindowsService.RunAdminUninstall(args);
+            return;
+        }
+
+        if (args != null && args.Length > 0 && Array.Exists(args, a =>
             a.Equals("--install-daemon", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--install-unattended", StringComparison.OrdinalIgnoreCase)))
         {
-            SvllMeshAgentService.ConfigureUnattendedAccess();
+            NeonAgentService.ConfigureUnattendedAccess();
             return;
         }
 
         if (args != null && args.Length > 0 && Array.Exists(args, a => a.Equals("--daemon", StringComparison.OrdinalIgnoreCase)))
         {
-            // Headless unattended background daemon (System service / Boot-time)
+            // Headless unattended background daemon fallback (starts telemetry, firewall, and NEON/Mesh watchdog)
             SVLL_IT_Workstation.MainWindow.EnsureTurboFirewallConfigured();
             SVLL_IT_Workstation.MainWindow.StartTurboTransferServer();
-            SvllMeshAgentService.Instance.Start();
-            while (true) Thread.Sleep(30000);
+            CloudSyncService.Instance.Start(AdminAuthService.Instance.GetRelayServerUrl());
+            SvllWindowsService.EnsureMeshAgentHealthy();
+            NeonAgentService.Instance.Start();
+            while (true)
+            {
+                Thread.Sleep(45000);
+                SvllWindowsService.EnsureMeshAgentHealthy();
+            }
         }
 
         // Direct standalone tool popup launcher CLI arguments (--tool <name> or --<tool>)
@@ -70,11 +90,41 @@ public class App : Application
                         var toolApp = new App();
                         if (targetTool.Contains("stirling"))
                         {
+                            string[] stirlingCandidates = new[]
+                            {
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Stirling-PDF", "Stirling-PDF.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Stirling-PDF", "StirlingPDF.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "Stirling-PDF", "Stirling-PDF.exe"),
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Stirling-PDF\Stirling-PDF.exe"
+                            };
+                            foreach (var sc in stirlingCandidates)
+                            {
+                                if (System.IO.File.Exists(sc))
+                                {
+                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(sc) });
+                                    return;
+                                }
+                            }
                             toolApp.Run(new StirlingPdfStudioWindow());
                             return;
                         }
                         if (targetTool.Contains("prism"))
                         {
+                            string[] prismCandidates = new[]
+                            {
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "prism-download-manager", "prism.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "prism-download-manager", "PrismDownloader.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "prism-download-manager", "prism.exe"),
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\prism-download-manager\prism.exe"
+                            };
+                            foreach (var pc in prismCandidates)
+                            {
+                                if (System.IO.File.Exists(pc))
+                                {
+                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(pc) });
+                                    return;
+                                }
+                            }
                             toolApp.Run(new PrismDownloaderWindow());
                             return;
                         }
@@ -85,6 +135,20 @@ public class App : Application
                         }
                         if (targetTool.Contains("filee"))
                         {
+                            string[] fileeCandidates = new[]
+                            {
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Filee", "Filee.exe"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "Filee", "Filee.exe"),
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Filee\Filee.exe"
+                            };
+                            foreach (var fc in fileeCandidates)
+                            {
+                                if (System.IO.File.Exists(fc))
+                                {
+                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(fc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(fc) });
+                                    return;
+                                }
+                            }
                             toolApp.Run(new FileeOrganizerWindow());
                             return;
                         }
@@ -92,15 +156,18 @@ public class App : Application
                         {
                             string[] roomyCandidates = new[]
                             {
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "roomy", "Roomy.exe"),
                                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Roomy", "Roomy.exe"),
                                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Roomy.exe"),
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Roomy.exe")
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Roomy.exe"),
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\src\tools\Roomy\Roomy.exe",
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Roomy\bin\Release\net9.0-windows10.0.19041.0\Roomy.exe"
                             };
                             foreach (var rc in roomyCandidates)
                             {
                                 if (System.IO.File.Exists(rc))
                                 {
-                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(rc) { UseShellExecute = true });
+                                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(rc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(rc) });
                                     return;
                                 }
                             }
@@ -129,7 +196,7 @@ public class App : Application
                 e.Handled = true;
             };
 
-            app.Run(new MainWindow(args));
+            app.Run(new MainWindow(args ?? Array.Empty<string>()));
         }
         catch (Exception ex)
         {

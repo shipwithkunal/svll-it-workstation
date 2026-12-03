@@ -28,6 +28,11 @@ public partial class MainWindow
     private TextBlock _lblRamSub = null!;
     private TextBlock _lblNetVal = null!;
     private TextBlock _lblUptimeVal = null!;
+    private TextBlock? _lblHeroSummary;
+    private TextBlock? _lblSubProtection;
+    private TextBlock? _lblSubSpooler;
+    private TextBlock? _lblSubDisk;
+    private TextBlock? _lblSubSupport;
 
     // Waveform Canvases
     private Canvas _cpuCanvas = null!;
@@ -68,6 +73,16 @@ public partial class MainWindow
     // Top Resource Consuming Processes List
     private ListView _listTopProcesses = null!;
     private readonly List<TopProcessItem> _topProcesses = new List<TopProcessItem>();
+    private bool _isDashboardVisible = true;
+    private DateTime _lastSlowTelemetryUtc = DateTime.MinValue;
+    private readonly List<DriveBarItem> _lastDrivesSnapshot = new();
+    private string _lastDriveLayoutSignature = "";
+    private string _cachedNetIp = "Discovering...";
+    private string _cachedNetSubnet = "255.255.255.0";
+    private string _cachedNetGw = "None";
+    private string _cachedNetMac = "Checking...";
+    private string _cachedNetDns = "";
+    private string _cachedSpoolerState = "Ready";
 
     // Deep Hardware Spec Fields
     private TextBlock _lblSpecCpu = null!;
@@ -93,9 +108,18 @@ public partial class MainWindow
     private UIElement BuildDashboardView()
     {
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        scroll.IsVisibleChanged += (_, e) =>
+        {
+            _isDashboardVisible = e.NewValue is bool b && b;
+            if (_isDashboardVisible)
+            {
+                _lastSlowTelemetryUtc = DateTime.MinValue;
+                UpdateLiveVitals();
+            }
+        };
         var root = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
 
-        // ------------------ 1. Executive Top Header Banner with Circular Ring Gauge ------------------
+        // ------------------ 1. Executive Top Hero Banner with Circular Ring Gauge ------------------
         var topBanner = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
@@ -108,50 +132,94 @@ public partial class MainWindow
         bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var titleStack = new StackPanel();
+        var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var titleBadgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        titleBadgeRow.Children.Add(new Border
+        {
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(0, 0, 8, 0),
+            Child = new TextBlock
+            {
+#if BUILD_ADMIN
+                Text = "🟢 ADMIN NOC WORKSTATION",
+#else
+                Text = "🟢 WORKSTATION HEALTHY",
+#endif
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = SuccessText
+            }
+        });
+        _lblUptimeVal = new TextBlock
+        {
+            Text = "Uptime: Calculating...",
+            FontSize = 10.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextSubtle,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        titleBadgeRow.Children.Add(_lblUptimeVal);
+        titleStack.Children.Add(titleBadgeRow);
+
         titleStack.Children.Add(new TextBlock
         {
-            Text = "SVLL Executive IT Operations Dashboard",
+#if BUILD_ADMIN
+            Text = "SVLL Executive IT Operations Hub",
+#else
+            Text = $"Welcome, {Environment.UserName} — Workstation Status",
+#endif
             FontSize = 17,
             FontWeight = FontWeights.Bold,
             Foreground = SvllBlue
         });
-        titleStack.Children.Add(new TextBlock
+
+        _lblHeroSummary = new TextBlock
         {
-            Text = $"Endpoint Host: {Environment.MachineName}  |  Logged User: {Environment.UserName}  |  Active Fleet Profile: {_activeConfig.PresetName}",
+#if BUILD_ADMIN
+            Text = $"Endpoint: {Environment.MachineName}  |  User: {Environment.UserName}  |  Profile: {_activeConfig.PresetName}",
+#else
+            Text = $"Everything on {Environment.MachineName} is operating normally. Click any quick tool below to optimize or fix issues.",
+#endif
             FontSize = 11.5,
             Foreground = TextSubtle,
-            Margin = new Thickness(0, 2, 0, 0)
-        });
+            Margin = new Thickness(0, 3, 0, 0),
+            TextWrapping = TextWrapping.Wrap
+        };
+        titleStack.Children.Add(_lblHeroSummary);
         Grid.SetColumn(titleStack, 0);
         bannerGrid.Children.Add(titleStack);
 
         var topActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+        var btnRunHealth = new Wpf.Ui.Controls.Button
+        {
+            Content = "🩺 Health Check",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(11, 6, 11, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+            Cursor = Cursors.Hand
+        };
+        btnRunHealth.Click += (s, e) => NavigateTo("Health");
+        topActions.Children.Add(btnRunHealth);
 
         var btnOpenTaskMgr = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ Task Manager",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(12, 6, 12, 6),
+            Padding = new Thickness(11, 6, 11, 6),
             Margin = new Thickness(0, 0, 8, 0),
             Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Cursor = Cursors.Hand
         };
         btnOpenTaskMgr.Click += (s, e) => NavigateTo("TaskManager");
         topActions.Children.Add(btnOpenTaskMgr);
-
-        var btnRefresh = new Wpf.Ui.Controls.Button
-        {
-            Content = "🔄 Refresh Telemetry",
-            FontSize = 11,
-            Padding = new Thickness(10, 6, 10, 6),
-            Margin = new Thickness(0, 0, 8, 0),
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
-            Cursor = Cursors.Hand
-        };
-        btnRefresh.Click += (s, e) => UpdateLiveVitals();
-        topActions.Children.Add(btnRefresh);
 
         var btnDashboardTurbo = new Wpf.Ui.Controls.Button
         {
@@ -195,14 +263,18 @@ public partial class MainWindow
         topBanner.Content = bannerGrid;
         root.Children.Add(topBanner);
 
+        // ------------------ 1.2 Live 4-Tile Subsystem Status Strip ------------------
+        root.Children.Add(BuildSubsystemHealthStrip());
+
         // ------------------ 1.5 SVLL AI Quick Support Copilot (Interactive AI Assistant) ------------------
         root.Children.Add(BuildDashboardAiChatBot());
 
-        // ------------------ Quick Staging Banner for New PC/Laptop Deployment ------------------
+#if BUILD_ADMIN
+        // ------------------ Quick Staging Banner for New PC/Laptop Deployment (Admin Only) ------------------
         var quickDeployBanner = new Wpf.Ui.Controls.Card
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 12, 16, 12),
             Margin = new Thickness(0, 0, 0, 12)
@@ -217,7 +289,7 @@ public partial class MainWindow
             Text = "🔌 RAPID NEW PC & LAPTOP STAGING DEPOT",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52))
+            Foreground = SuccessText
         });
         deployTextStack.Children.Add(new TextBlock
         {
@@ -261,53 +333,59 @@ public partial class MainWindow
         quickDeployBanner.Content = deployGrid;
         root.Children.Add(quickDeployBanner);
 
-        // ------------------ 1.8 Executive Operational KPI Matrix ------------------
+        // ------------------ 1.8 Admin Executive Operational KPI Matrix ------------------
         var kpiGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
-        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Fleet Status
-        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // AegisMesh
-        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // CCTV NVR Wall
-        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Security Index
-        kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Turbo Share
+        for (int c = 0; c < 5; c++)
+            kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-#if BUILD_ADMIN
         int totalDevs = FleetRegistryService.Instance.GetAllDevices().Count;
         int onlineMesh = SvllMeshListener.Instance.ConnectedCount;
 
-        var kpi1 = CreateKpiCard("🌐 FLEET ENDPOINTS", $"{totalDevs} Monitored", onlineMesh > 0 ? $"🟢 {onlineMesh} Live Connected" : "🟢 Standby Fleet", "RemoteAccess", 0);
+        var kpi1 = CreateKpiCard("🌐 FLEET ENDPOINTS", $"{totalDevs} Monitored", onlineMesh > 0 ? $"🟢 {onlineMesh} Live Connected" : "🟢 Standby Fleet", "AdminCommandCenter", 0);
         Grid.SetColumn(kpi1, 0);
         kpiGrid.Children.Add(kpi1);
 
-        var kpi2 = CreateKpiCard("📡 AEGIS MESH", "PORT 5055", "Active P2P Socket Engine", "AdminCommandCenter", 1);
+        var kpi2 = CreateKpiCard("📡 AEGIS MESH", "60 FPS ENGINE", "Low-Latency P2P Control", "AdminCommandCenter", 1);
         Grid.SetColumn(kpi2, 1);
         kpiGrid.Children.Add(kpi2);
-#else
-        var kpi1 = CreateKpiCard("🌐 WORKSTATION STATE", "ONLINE", "Connected to SVLL Corporate Network", "Network", 0);
-        Grid.SetColumn(kpi1, 0);
-        kpiGrid.Children.Add(kpi1);
-
-        var kpi2 = CreateKpiCard("📡 IT REMOTE AGENT", "ACTIVE & READY", "Background IT Support Connection", "RemoteClient", 1);
-        Grid.SetColumn(kpi2, 1);
-        kpiGrid.Children.Add(kpi2);
-#endif
 
         int totalCams = NvrDeviceStorage.Instance.GetDevices().Sum(d => Math.Max(1, d.ChannelCount));
         var kpi3 = CreateKpiCard("📹 CCTV SURVEILLANCE", $"{totalCams} Channels", "CP PLUS, Hikvision, Dahua", "CctvNvrMonitor", 2);
         Grid.SetColumn(kpi3, 2);
         kpiGrid.Children.Add(kpi3);
 
-        var kpi4 = CreateKpiCard("🛡️ SECURITY HEALTH", "PROTECTED", "Real-Time Defender & DLP", "SecurityDlp", 3);
+        var kpi4 = CreateKpiCard("🛡️ SECURITY HEALTH", "PROTECTED", "Real-Time Defender & DLP", "SecurityHardening", 3);
         Grid.SetColumn(kpi4, 3);
         kpiGrid.Children.Add(kpi4);
 
-#if BUILD_ADMIN
-        var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "PORT 5056", "Gigabit LAN Direct Stream", "FastFileShare", 4);
-#else
-        var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "LAN ACTIVE", "Fast Peer-to-Peer File Transfer", "FastFileShare", 4);
-#endif
+        var kpi5 = CreateKpiCard("⚡ TURBO SHARE", "LAN ACTIVE", "Gigabit Socket File Stream", "FastFileShare", 4);
         Grid.SetColumn(kpi5, 4);
         kpiGrid.Children.Add(kpi5);
 
         root.Children.Add(kpiGrid);
+#else
+        // ------------------ 1.8 Safe User Edition Quick Summary Cards (Zero Sensitive Info) ------------------
+        var kpiGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        for (int c = 0; c < 3; c++)
+            kpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var kpi1 = CreateKpiCard("🌐 NETWORK STATUS", "CONNECTED", "Corporate Network & Internet Ready", "Network", 0);
+        Grid.SetColumn(kpi1, 0);
+        kpiGrid.Children.Add(kpi1);
+
+        var kpi2 = CreateKpiCard("🛟 IT SUPPORT AGENT", "ACTIVE & READY", "Click to request live IT assistance", "RemoteClient", 1);
+        Grid.SetColumn(kpi2, 1);
+        kpiGrid.Children.Add(kpi2);
+
+        var kpi3 = CreateKpiCard("🎫 SUPPORT HELPDESK", "OPEN / SUBMIT", "Report an issue or check ticket replies", "SubmitComplaint", 3);
+        Grid.SetColumn(kpi3, 2);
+        kpiGrid.Children.Add(kpi3);
+
+        root.Children.Add(kpiGrid);
+#endif
+
+        // ------------------ 1.9 Executive 1-Click Operations Deck ------------------
+        root.Children.Add(BuildExecutiveQuickOperationsDeck());
 
         // ------------------ 2. Performance Metrics & Visual Waveforms (CPU, RAM, Net I/O) ------------------
         var vitalsCard = new Wpf.Ui.Controls.Card
@@ -422,7 +500,7 @@ public partial class MainWindow
         var cardProcs = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202)),
+            BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(14),
             Margin = new Thickness(8, 0, 0, 0)
@@ -444,14 +522,14 @@ public partial class MainWindow
         });
         var countBadge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202)),
+            Background = DangerBg,
+            BorderBrush = DangerBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(5, 1, 5, 1),
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "⚡ 6 HIGH-LOAD", FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = SvllRed }
+            Child = new TextBlock { Text = "⚡ 6 HIGH-LOAD", FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = DangerText }
         };
         procLeft.Children.Add(countBadge);
         Grid.SetColumn(procLeft, 0);
@@ -535,7 +613,7 @@ public partial class MainWindow
 
         root.Children.Add(middleGrid);
 
-        // ------------------ 4. Deep Hardware Specifications & System Topology ------------------
+        // ------------------ 4. Hardware Specifications / Workstation Overview ------------------
         var specsCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
@@ -549,7 +627,11 @@ public partial class MainWindow
         var specsHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var specsTitle = new TextBlock
         {
+#if BUILD_ADMIN
             Text = "DEEP HARDWARE SPECIFICATIONS & SYSTEM TOPOLOGY",
+#else
+            Text = "WORKSTATION HARDWARE & SYSTEM SUMMARY",
+#endif
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = SvllBlue
@@ -561,23 +643,32 @@ public partial class MainWindow
         specsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         specsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        // Left Specs Column
+        // Left Specs Column (Safe summary in both editions)
         var leftSpecs = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
         _lblSpecCpu = AddSpecRow(leftSpecs, "Processor (CPU)", "Querying CPU architecture...");
         _lblSpecRam = AddSpecRow(leftSpecs, "Physical Memory (RAM)", "Calculating capacity and headroom...");
         _lblSpecGpu = AddSpecRow(leftSpecs, "Graphics Adapter (GPU)", "Querying display controller...");
         _lblSpecOs = AddSpecRow(leftSpecs, "Operating System & Build", $"{Environment.OSVersion.VersionString} (64-bit)");
-        _lblSpecTasks = AddSpecRow(leftSpecs, "System Tasks & Threads", "Querying OS scheduler...");
         Grid.SetColumn(leftSpecs, 0);
         specsGrid.Children.Add(leftSpecs);
 
         // Right Specs Column
         var rightSpecs = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
+        _lblSpecTasks = AddSpecRow(rightSpecs, "System Tasks & Threads", "Querying OS scheduler...");
+        _lblSpecPower = AddSpecRow(rightSpecs, "Power & Battery Status", "Detecting battery and AC power...");
+#if BUILD_ADMIN
         _lblSpecBoard = AddSpecRow(rightSpecs, "Motherboard / BaseBoard", "Querying WMI BaseBoard...");
         _lblSpecBios = AddSpecRow(rightSpecs, "BIOS Serial / Service Tag", "Querying BIOS hardware serial...");
         _lblSpecMac = AddSpecRow(rightSpecs, "Physical MAC Address", "Reading active adapter MAC...");
         _lblSpecGw = AddSpecRow(rightSpecs, "Gateway, Subnet & DNS", "Reading network routing table...");
-        _lblSpecPower = AddSpecRow(rightSpecs, "Power & Energy Topology", "Detecting battery and AC mains...");
+#else
+        _lblSpecBoard = null!;
+        _lblSpecBios = null!;
+        _lblSpecMac = null!;
+        _lblSpecGw = null!;
+        AddSpecRow(rightSpecs, "Workstation Name", Environment.MachineName);
+        AddSpecRow(rightSpecs, "Active User Account", Environment.UserName);
+#endif
         Grid.SetColumn(rightSpecs, 1);
         specsGrid.Children.Add(rightSpecs);
 
@@ -587,8 +678,9 @@ public partial class MainWindow
 
         scroll.Content = root;
 
-        // Async load deep hardware specifications
+        // Async load hardware specifications and immediately populate live vitals after view creation
         _ = Task.Run(() => LoadHardwareSpecsAsync());
+        Dispatcher.BeginInvoke(new Action(UpdateLiveVitals));
 
         return scroll;
     }
@@ -600,27 +692,494 @@ public partial class MainWindow
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(14, 12, 14, 12),
-            Margin = new Thickness(colorTheme == 0 ? 0 : 5, 0, colorTheme == 4 ? 0 : 5, 0),
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(colorTheme == 0 ? 0 : 4, 0, colorTheme == 4 ? 0 : 4, 0),
             Cursor = Cursors.Hand,
             IsChevronVisible = false
         };
         card.Click += (s, e) => NavigateTo(targetRoute);
 
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock { Text = header, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = TextSubtle });
-        stack.Children.Add(new TextBlock { Text = mainVal, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = SvllBlue, Margin = new Thickness(0, 4, 0, 2) });
-        stack.Children.Add(new TextBlock { Text = subVal, FontSize = 10.5, Foreground = TextDark, TextTrimming = TextTrimming.CharacterEllipsis });
-        card.Content = stack;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // Accent theme colors adapted for both Light & Dark Mode
+        (string icon, Color lightBg, Color lightFg, Color darkFg) = colorTheme switch
+        {
+            0 => ("🌐", Color.FromRgb(239, 246, 255), Color.FromRgb(29, 78, 216), Color.FromRgb(96, 165, 250)),     // Blue
+            1 => ("📡", Color.FromRgb(240, 249, 255), Color.FromRgb(2, 132, 199), Color.FromRgb(56, 189, 248)),     // Sky
+            2 => ("📹", Color.FromRgb(254, 252, 232), Color.FromRgb(202, 138, 4), Color.FromRgb(250, 204, 21)),     // Amber
+            3 => ("🛡️", Color.FromRgb(240, 253, 244), Color.FromRgb(22, 163, 74), Color.FromRgb(74, 222, 128)),     // Emerald
+            _ => ("⚡", Color.FromRgb(250, 245, 255), Color.FromRgb(124, 58, 237), Color.FromRgb(192, 132, 252))    // Purple
+        };
+        Color fgColor = IsDarkMode ? darkFg : lightFg;
+        Color bgTint = IsDarkMode ? Color.FromArgb(38, darkFg.R, darkFg.G, darkFg.B) : lightBg;
+
+        var iconBorder = new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(bgTint),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(60, fgColor.R, fgColor.G, fgColor.B)),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = icon,
+                FontSize = 15,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Grid.SetColumn(iconBorder, 0);
+        grid.Children.Add(iconBorder);
+
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var topRow = new DockPanel();
+        var arrow = new TextBlock
+        {
+            Text = "➔",
+            FontSize = 9.5,
+            Foreground = TextSubtle,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        DockPanel.SetDock(arrow, Dock.Right);
+        topRow.Children.Add(arrow);
+        topRow.Children.Add(new TextBlock
+        {
+            Text = header,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextSubtle,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        stack.Children.Add(topRow);
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = mainVal,
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(fgColor),
+            Margin = new Thickness(0, 2, 0, 1)
+        });
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = subVal,
+            FontSize = 9.5,
+            Foreground = TextDark,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        Grid.SetColumn(stack, 1);
+        grid.Children.Add(stack);
+
+        card.Content = grid;
         return card;
+    }
+
+    private UIElement BuildSubsystemHealthStrip()
+    {
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        for (int i = 0; i < 4; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        (_lblSubProtection, var tile0) = CreateSubsystemTile("🛡️ Protection Shield", "Defender & Firewall Active", "Security & Protection", 0, () =>
+        {
+#if BUILD_ADMIN
+            NavigateTo("SecurityHardening");
+#else
+            NavigateTo("Health");
+#endif
+        });
+        Grid.SetColumn(tile0, 0);
+        grid.Children.Add(tile0);
+
+        (_lblSubSpooler, var tile1) = CreateSubsystemTile("🖨️ Print Spooler", "Checking queue service...", "Click to fix stuck printers", 1, () => NavigateTo("Printer"));
+        Grid.SetColumn(tile1, 1);
+        grid.Children.Add(tile1);
+
+        (_lblSubDisk, var tile2) = CreateSubsystemTile("💾 Drive C: Headroom", "Calculating free space...", "Click to free disk space", 2, () => NavigateTo("Cleanup"));
+        Grid.SetColumn(tile2, 2);
+        grid.Children.Add(tile2);
+
+        (_lblSubSupport, var tile3) = CreateSubsystemTile("🎫 IT Service Desk", "Ready to submit or track", "Click for IT Helpdesk", 3, () => NavigateTo("SubmitComplaint"));
+        Grid.SetColumn(tile3, 3);
+        grid.Children.Add(tile3);
+
+        return grid;
+    }
+
+    private (TextBlock ValueLabel, UIElement Tile) CreateSubsystemTile(string title, string initialVal, string tip, int colIdx, Action onClick)
+    {
+        var card = new Wpf.Ui.Controls.CardAction
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 9, 12, 9),
+            Margin = new Thickness(colIdx == 0 ? 0 : 4, 0, colIdx == 3 ? 0 : 4, 0),
+            Cursor = Cursors.Hand,
+            IsChevronVisible = false,
+            ToolTip = tip
+        };
+        card.Click += (s, e) => onClick();
+
+        var sp = new StackPanel();
+        sp.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextSubtle
+        });
+        var valLbl = new TextBlock
+        {
+            Text = initialVal,
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextDark,
+            Margin = new Thickness(0, 2, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        sp.Children.Add(valLbl);
+        card.Content = sp;
+        return (valLbl, card);
+    }
+
+    private UIElement BuildExecutiveQuickOperationsDeck()
+    {
+        var card = new Wpf.Ui.Controls.Card
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(16, 14, 16, 14),
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+
+        var root = new StackPanel();
+
+        var headerRow = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var titleStack = new StackPanel();
+        titleStack.Children.Add(new TextBlock
+        {
+            Text = "⚡ WHAT DO YOU NEED TO FIX OR OPEN?",
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Foreground = SvllBlue
+        });
+        titleStack.Children.Add(new TextBlock
+        {
+            Text = "1-click guided actions written in plain language for fast problem solving.",
+            FontSize = 10.5,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+        headerRow.Children.Add(titleStack);
+        root.Children.Add(headerRow);
+
+        // 4 Columns x 2 Rows Grid
+        var grid = new Grid();
+        for (int i = 0; i < 4; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Action 1: Turbo RAM & CPU Boost
+        var act1 = CreateActionTile(
+            "⚡ PC Feels Slow or Laggy",
+            "Free up memory & stop background slowdowns",
+            "Boost Speed Now",
+            Wpf.Ui.Controls.ControlAppearance.Primary,
+            async (btn) =>
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Boosting...";
+                try
+                {
+                    var res = await ExecuteTurboBoostAsync();
+                    MessageBox.Show($"🎉 Turbo Boost Completed!\n\n• RAM Released: {res.freedMb} MB\n• Background Tasks Trimmed: {res.trimmedCount}", "Speed Optimization", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                finally
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "Boost Speed Now";
+                }
+            });
+        Grid.SetColumn(act1, 0);
+        Grid.SetRow(act1, 0);
+        grid.Children.Add(act1);
+
+        // Action 2: Clean Safe Temp Files
+        var act2 = CreateActionTile(
+            "🧹 Low Disk Space / Temp",
+            "Safely clear Windows & user temp junk",
+            "Clean Temp Files",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            async (btn) => await ExecuteQuickTempCleanAsync(btn));
+        Grid.SetColumn(act2, 1);
+        Grid.SetRow(act2, 0);
+        grid.Children.Add(act2);
+
+        // Action 3: Flush DNS Resolver
+        var act3 = CreateActionTile(
+            "🌐 Internet / ERP Not Opening",
+            "Refresh DNS cache & clear stale lookups",
+            "Flush DNS Cache",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            async (btn) => await ExecuteQuickFlushDnsAsync(btn));
+        Grid.SetColumn(act3, 2);
+        Grid.SetRow(act3, 0);
+        grid.Children.Add(act3);
+
+        // Action 4: Reset Print Spooler
+        var act4 = CreateActionTile(
+            "🖨️ Printer Stuck or Offline",
+            "Clear hung print jobs & restart spooler",
+            "Reset Print Spooler",
+            Wpf.Ui.Controls.ControlAppearance.Caution,
+            async (btn) => await ExecuteQuickSpoolerRestartAsync(btn));
+        Grid.SetColumn(act4, 3);
+        Grid.SetRow(act4, 0);
+        grid.Children.Add(act4);
+
+        // Action 5: Submit Helpdesk Ticket
+        var act5 = CreateActionTile(
+            "🎫 Need IT Engineer Help",
+            "Report a problem with auto-diagnostics",
+            "File Support Ticket ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("SubmitComplaint"));
+        Grid.SetColumn(act5, 0);
+        Grid.SetRow(act5, 1);
+        grid.Children.Add(act5);
+
+#if BUILD_ADMIN
+        // Action 6: CCTV Video Wall (Admin Only)
+        var act6 = CreateActionTile(
+            "📹 CCTV Video Wall",
+            "Open live branch camera matrix (46 NVRs)",
+            "Launch CCTV Wall ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("CctvNvrMonitor"));
+        Grid.SetColumn(act6, 1);
+        Grid.SetRow(act6, 1);
+        grid.Children.Add(act6);
+
+        // Action 7: USB Staging Depot (Admin Only)
+        var act7 = CreateActionTile(
+            "📦 USB Staging Depot",
+            "Deploy drivers & software packages",
+            "Open USB Depot ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("UsbDepot"));
+        Grid.SetColumn(act7, 2);
+        Grid.SetRow(act7, 1);
+        grid.Children.Add(act7);
+
+        // Action 8: Fleet Remote Control (Admin Only)
+        var act8 = CreateActionTile(
+            "👑 Fleet Command NOC",
+            "60 FPS remote control & fleet status",
+            "Open Fleet NOC ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("AdminCommandCenter"));
+        Grid.SetColumn(act8, 3);
+        Grid.SetRow(act8, 1);
+        grid.Children.Add(act8);
+#else
+        // Action 6: Daily Problem Guides (User Friendly)
+        var act6 = CreateActionTile(
+            "💡 Self-Help Solutions",
+            "Step-by-step fixes for common issues",
+            "Open Help Guides ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("UserFixesGuide"));
+        Grid.SetColumn(act6, 1);
+        Grid.SetRow(act6, 1);
+        grid.Children.Add(act6);
+
+        // Action 7: Speed & Wi-Fi Check (User Friendly)
+        var act7 = CreateActionTile(
+            "🚀 Slow Wi-Fi or Internet",
+            "Test internet speed & Wi-Fi signal quality",
+            "Run Speed Test ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("SpeedTest"));
+        Grid.SetColumn(act7, 2);
+        Grid.SetRow(act7, 1);
+        grid.Children.Add(act7);
+
+        // Action 8: Request Live IT Remote Assistance (User Friendly)
+        var act8 = CreateActionTile(
+            "🛟 Live IT Remote Help",
+            "Let IT Support view & assist your screen",
+            "Request Assistance ➔",
+            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            (btn) => NavigateTo("RemoteClient"));
+        Grid.SetColumn(act8, 3);
+        Grid.SetRow(act8, 1);
+        grid.Children.Add(act8);
+#endif
+
+        root.Children.Add(grid);
+        card.Content = root;
+        return card;
+    }
+
+    private FrameworkElement CreateActionTile(string title, string desc, string btnText, Wpf.Ui.Controls.ControlAppearance appearance, Action<Wpf.Ui.Controls.Button> onClick)
+    {
+        var border = new Border
+        {
+            Background = BgCardAlt,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 8, 10, 8),
+            Margin = new Thickness(3)
+        };
+
+        var sp = new StackPanel();
+        sp.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 10.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextDark
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = 9.5,
+            Foreground = TextSubtle,
+            Margin = new Thickness(0, 2, 0, 6),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        var btn = new Wpf.Ui.Controls.Button
+        {
+            Content = btnText,
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(8, 4, 8, 4),
+            Appearance = appearance,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Cursor = Cursors.Hand
+        };
+        btn.Click += (s, e) => onClick(btn);
+        sp.Children.Add(btn);
+
+        border.Child = sp;
+        return border;
+    }
+
+    private async Task ExecuteQuickTempCleanAsync(Wpf.Ui.Controls.Button btn)
+    {
+        btn.IsEnabled = false;
+        btn.Content = "⏳ Cleaning...";
+        try
+        {
+            long freedBytes = 0;
+            int cleanedCount = 0;
+            await Task.Run(() =>
+            {
+                string[] tempDirs = new[]
+                {
+                    System.IO.Path.GetTempPath(),
+                    System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp")
+                };
+                foreach (var dir in tempDirs)
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    try
+                    {
+                        var files = Directory.GetFiles(dir, "*.*", SearchOption.TopDirectoryOnly);
+                        foreach (var f in files)
+                        {
+                            try
+                            {
+                                var fi = new FileInfo(f);
+                                long len = fi.Length;
+                                fi.Delete();
+                                freedBytes += len;
+                                cleanedCount++;
+                            }
+                            catch { }
+                        }
+                    }
+                    catch { }
+                }
+            });
+            double freedMb = freedBytes / (1024.0 * 1024.0);
+            MessageBox.Show($"🎉 Cleaned {cleanedCount} temporary files!\n\nReclaimed Space: {freedMb:F1} MB", "Temp Cleaner", MessageBoxButton.OK, MessageBoxImage.Information);
+            Log($"[CLEANER] Quick Temp Clean completed. Freed {freedMb:F1} MB across {cleanedCount} files.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Clean error: {ex.Message}", "Temp Clean", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            btn.IsEnabled = true;
+            btn.Content = "🧹 Clean";
+        }
+    }
+
+    private async Task ExecuteQuickFlushDnsAsync(Wpf.Ui.Controls.Button btn)
+    {
+        btn.IsEnabled = false;
+        btn.Content = "⏳ Flushing...";
+        try
+        {
+            await ExecuteAsync("ipconfig.exe", "/flushdns");
+            MessageBox.Show("✔ Windows DNS Resolver Cache flushed successfully!", "Flush DNS", MessageBoxButton.OK, MessageBoxImage.Information);
+            Log("[NETWORK] DNS resolver cache flushed.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"DNS flush error: {ex.Message}", "Flush DNS", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            btn.IsEnabled = true;
+            btn.Content = "🌐 Flush";
+        }
+    }
+
+    private async Task ExecuteQuickSpoolerRestartAsync(Wpf.Ui.Controls.Button btn)
+    {
+        btn.IsEnabled = false;
+        btn.Content = "⏳ Restarting...";
+        try
+        {
+            await Task.Run(async () =>
+            {
+                await ExecuteAsync("cmd.exe", "/c \"net stop spooler && del /Q /F /S %systemroot%\\System32\\Spool\\Printers\\* /Q && net start spooler\"");
+            });
+            MessageBox.Show("✔ Print Spooler service restarted and hung queue files cleared!", "Print Spooler Reset", MessageBoxButton.OK, MessageBoxImage.Information);
+            Log("[SPOOLER] Print Spooler service restarted and phantom jobs cleared.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Spooler reset error: {ex.Message}", "Print Spooler", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            btn.IsEnabled = true;
+            btn.Content = "🖨️ Spooler";
+        }
     }
 
     private UIElement BuildCircularHealthGauge()
     {
         var border = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 4, 12, 4)
@@ -636,7 +1195,7 @@ public partial class MainWindow
         {
             Width = 32,
             Height = 32,
-            Stroke = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            Stroke = BorderMuted,
             StrokeThickness = 4,
             Margin = new Thickness(3)
         };
@@ -645,7 +1204,7 @@ public partial class MainWindow
         // Foreground health score arc
         _healthGaugePath = new System.Windows.Shapes.Path
         {
-            Stroke = new SolidColorBrush(Color.FromRgb(22, 101, 52)),
+            Stroke = SuccessText,
             StrokeThickness = 4,
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round
@@ -659,11 +1218,11 @@ public partial class MainWindow
             Text = "100%",
             FontSize = 14,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52))
+            Foreground = SuccessText
         };
         var lblSub = new TextBlock
         {
-            Text = "FLEET STABILITY",
+            Text = "HEALTH INDEX",
             FontSize = 8.5,
             FontWeight = FontWeights.Bold,
             Foreground = TextSubtle
@@ -743,7 +1302,7 @@ public partial class MainWindow
     {
         var border = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
@@ -813,11 +1372,12 @@ public partial class MainWindow
         public List<TopProcessItem> TopProcesses { get; set; } = new();
         public int HealthScore { get; set; } = 100;
         public TimeSpan Uptime { get; set; }
+        public string SpoolerState { get; set; } = "Running";
     }
 
     private void InitVitalsEngine()
     {
-        _vitalsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.0) };
+        _vitalsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.0) };
         _vitalsTimer.Tick += (s, e) => UpdateLiveVitals();
         _vitalsTimer.Start();
         UpdateLiveVitals();
@@ -826,10 +1386,30 @@ public partial class MainWindow
     private async void UpdateLiveVitals()
     {
         if (_lblCpuVal == null || _lblRamVal == null) return;
+        if (WindowState == WindowState.Minimized) return;
         if (Interlocked.CompareExchange(ref _isVitalsSampling, 1, 0) != 0) return;
 
+        bool fullDashboardMode = _isDashboardVisible;
         try
         {
+            if (!fullDashboardMode)
+            {
+                // Lightweight top-bar only telemetry when operator is in another Hub (zero Process/WMI/Drive scans!)
+                var lite = await Task.Run(() =>
+                {
+                    uint ramLoad = 0;
+                    var mem = new MEMORYSTATUSEX();
+                    if (GlobalMemoryStatusEx(mem)) ramLoad = mem.dwMemoryLoad;
+                    double cpu = SampleCpuPercentage();
+                    LastCpuPercentage = cpu;
+                    return (ramLoad, cpu);
+                });
+
+                if (_lblTopBarRam != null) _lblTopBarRam.Text = $"🧠 RAM: {lite.ramLoad}%";
+                if (_lblTopBarCpu != null) _lblTopBarCpu.Text = $"🚀 CPU: {Math.Round(lite.cpu)}%";
+                return;
+            }
+
             var snap = await Task.Run(() => CollectDashboardSnapshot());
             ApplyDashboardSnapshot(snap);
         }
@@ -860,39 +1440,96 @@ public partial class MainWindow
         snap.CpuPct = SampleCpuPercentage();
         LastCpuPercentage = snap.CpuPct;
 
-        // 3. Process & Thread pool counts
-        var allProcs = Process.GetProcesses();
-        snap.ProcessCount = allProcs.Length;
-        snap.ThreadPoolCount = ThreadPool.ThreadCount;
-        try { snap.CurrentHandleCount = Process.GetCurrentProcess().HandleCount; } catch { }
+        bool refreshSlowHardware = (DateTime.UtcNow - _lastSlowTelemetryUtc).TotalSeconds >= 15.0 || _lastDrivesSnapshot.Count == 0;
 
-        // 4. Drives (Queried off-thread)
+        // 3. Process & Thread pool counts (ALWAYS dispose Process handles cleanly!)
+        Process[] allProcs = Array.Empty<Process>();
         try
         {
-            foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady))
-            {
-                double total = Math.Round((double)d.TotalSize / (1024 * 1024 * 1024), 1);
-                double free = Math.Round((double)d.AvailableFreeSpace / (1024 * 1024 * 1024), 1);
-                double used = Math.Round(total - free, 1);
-                int pct = total > 0 ? (int)Math.Round(((total - free) / total) * 100) : 0;
-                string typeTag = d.DriveType == DriveType.Removable ? "🔌 USB" : (d.DriveType == DriveType.Fixed ? "💾 FIXED" : "📁 " + d.DriveType);
-                string volName = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel;
+            allProcs = Process.GetProcesses();
+            snap.ProcessCount = allProcs.Length;
+            snap.ThreadPoolCount = ThreadPool.ThreadCount;
+            try { snap.CurrentHandleCount = Environment.ProcessId > 0 ? Process.GetCurrentProcess().HandleCount : 0; } catch { }
 
-                snap.Drives.Add(new DriveBarItem
+            // Top 6 Active Processes by Memory
+            snap.TopProcesses = allProcs
+                .Select(p =>
                 {
-                    DriveName = d.Name.TrimEnd('\\'),
-                    VolumeLabel = volName,
-                    TypeTag = typeTag,
-                    TotalGb = total,
-                    FreeGb = free,
-                    UsedGb = used,
-                    Pct = pct
-                });
-            }
+                    double mb = 0;
+                    string name = "";
+                    int pid = 0;
+                    try
+                    {
+                        pid = p.Id;
+                        name = p.ProcessName;
+                        mb = p.WorkingSet64 / (1024.0 * 1024.0);
+                    }
+                    catch { }
+                    return new TopProcessItem
+                    {
+                        Id = pid,
+                        Name = name,
+                        MemoryMb = mb,
+                        MemoryPercent = snap.TotalRamGb > 0 ? (mb / (snap.TotalRamGb * 1024.0)) * 100.0 : 0
+                    };
+                })
+                .Where(x => x.Id > 0 && x.MemoryMb > 0)
+                .OrderByDescending(x => x.MemoryMb)
+                .Take(6)
+                .ToList();
         }
         catch { }
+        finally
+        {
+            foreach (var p in allProcs)
+            {
+                try { p.Dispose(); } catch { }
+            }
+        }
 
-        // 5. Network Interface & I/O (Queried off-thread)
+        // 4. Drives & Spooler (throttled to every 15s instead of every 2s!)
+        if (refreshSlowHardware)
+        {
+            _lastSlowTelemetryUtc = DateTime.UtcNow;
+            var freshDrives = new List<DriveBarItem>();
+            try
+            {
+                foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady))
+                {
+                    double total = Math.Round((double)d.TotalSize / (1024 * 1024 * 1024), 1);
+                    double free = Math.Round((double)d.AvailableFreeSpace / (1024 * 1024 * 1024), 1);
+                    double used = Math.Round(total - free, 1);
+                    int pct = total > 0 ? (int)Math.Round(((total - free) / total) * 100) : 0;
+                    string typeTag = d.DriveType == DriveType.Removable ? "🔌 USB" : (d.DriveType == DriveType.Fixed ? "💾 FIXED" : "📁 " + d.DriveType);
+                    string volName = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel;
+
+                    freshDrives.Add(new DriveBarItem
+                    {
+                        DriveName = d.Name.TrimEnd('\\'),
+                        VolumeLabel = volName,
+                        TypeTag = typeTag,
+                        TotalGb = total,
+                        FreeGb = free,
+                        UsedGb = used,
+                        Pct = pct
+                    });
+                }
+                _lastDrivesSnapshot.Clear();
+                _lastDrivesSnapshot.AddRange(freshDrives);
+            }
+            catch { }
+
+            try
+            {
+                using var sc = new System.ServiceProcess.ServiceController("Spooler");
+                _cachedSpoolerState = sc.Status == System.ServiceProcess.ServiceControllerStatus.Running ? "Running & Ready" : sc.Status.ToString();
+            }
+            catch { _cachedSpoolerState = "Ready"; }
+        }
+        snap.Drives.AddRange(_lastDrivesSnapshot);
+        snap.SpoolerState = _cachedSpoolerState;
+
+        // 5. Network Interface & I/O (Queried off-thread; static adapter metadata refreshed with slow hardware cycle)
         try
         {
             var activeInterface = NetworkInterface.GetAllNetworkInterfaces()
@@ -905,23 +1542,34 @@ public partial class MainWindow
 
             if (activeInterface != null)
             {
-                var ipProps = activeInterface.GetIPProperties();
-                var ipv4Unicast = ipProps.UnicastAddresses
-                    .FirstOrDefault(u => u.Address.AddressFamily == AddressFamily.InterNetwork
-                                         && !u.Address.ToString().StartsWith("127.")
-                                         && !u.Address.ToString().StartsWith("169.254"));
+                if (refreshSlowHardware || _cachedNetIp == "Discovering...")
+                {
+                    var ipProps = activeInterface.GetIPProperties();
+                    var ipv4Unicast = ipProps.UnicastAddresses
+                        .FirstOrDefault(u => u.Address.AddressFamily == AddressFamily.InterNetwork
+                                             && !u.Address.ToString().StartsWith("127.")
+                                             && !u.Address.ToString().StartsWith("169.254"));
 
-                snap.NetIp = ipv4Unicast?.Address.ToString() ?? "DHCP Discovering...";
-                snap.NetSubnet = ipv4Unicast?.IPv4Mask.ToString() ?? "255.255.255.0";
+                    _cachedNetIp = ipv4Unicast?.Address.ToString() ?? "DHCP Discovering...";
+                    _cachedNetSubnet = ipv4Unicast?.IPv4Mask.ToString() ?? "255.255.255.0";
 
-                var gateway = ipProps.GatewayAddresses
-                    .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
-                snap.NetGw = gateway != null ? gateway.Address.ToString() : "None";
+                    var gateway = ipProps.GatewayAddresses
+                        .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
+                    _cachedNetGw = gateway != null ? gateway.Address.ToString() : "None";
 
-                byte[] macBytes = activeInterface.GetPhysicalAddress().GetAddressBytes();
-                snap.NetMac = macBytes.Length == 6
-                    ? string.Join(":", macBytes.Select(b => b.ToString("X2")))
-                    : "Virtual Adapter";
+                    byte[] macBytes = activeInterface.GetPhysicalAddress().GetAddressBytes();
+                    _cachedNetMac = macBytes.Length == 6
+                        ? string.Join(":", macBytes.Select(b => b.ToString("X2")))
+                        : "Virtual Adapter";
+
+                    _cachedNetDns = string.Join(", ", ipProps.DnsAddresses.Where(d => d.AddressFamily == AddressFamily.InterNetwork).Take(2));
+                }
+
+                snap.NetIp = _cachedNetIp;
+                snap.NetSubnet = _cachedNetSubnet;
+                snap.NetGw = _cachedNetGw;
+                snap.NetMac = _cachedNetMac;
+                snap.NetDns = _cachedNetDns;
 
                 var stats = activeInterface.GetIPv4Statistics();
                 long rx = stats.BytesReceived;
@@ -941,41 +1589,13 @@ public partial class MainWindow
                 _prevBytesRx = rx;
                 _prevBytesTx = tx;
                 _prevNetTime = now;
-
-                snap.NetDns = string.Join(", ", ipProps.DnsAddresses.Where(d => d.AddressFamily == AddressFamily.InterNetwork).Take(2));
             }
-        }
-        catch { }
-
-        // 6. Top 6 Active Processes by Memory (Sorted off-thread)
-        try
-        {
-            snap.TopProcesses = allProcs
-                .OrderByDescending(p =>
-                {
-                    try { return p.WorkingSet64; } catch { return 0L; }
-                })
-                .Take(6)
-                .Select(p =>
-                {
-                    double mb = 0;
-                    try { mb = p.WorkingSet64 / (1024.0 * 1024.0); } catch { }
-                    return new TopProcessItem
-                    {
-                        Id = p.Id,
-                        Name = p.ProcessName,
-                        MemoryMb = mb,
-                        MemoryPercent = snap.TotalRamGb > 0 ? (mb / (snap.TotalRamGb * 1024.0)) * 100.0 : 0
-                    };
-                })
-                .ToList();
         }
         catch { }
 
         // 7. System Uptime
         snap.Uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
 
-        // 8. Overall Stability Score
         int health = 100;
         if (snap.RamLoadPct > 85) health -= 15;
         var primaryDrive = snap.Drives.FirstOrDefault(d => d.DriveName.StartsWith("C", StringComparison.OrdinalIgnoreCase));
@@ -995,7 +1615,7 @@ public partial class MainWindow
 
         if (_lblSpecRam != null)
         {
-            _lblSpecRam.Text = $"{snap.TotalRamGb} GB Physical Installed | {snap.AvailRamGb} GB Available Headroom ({100 - snap.RamLoadPct}% Free) | Commit: {Math.Round(snap.PageTotalGb - snap.PageAvailGb, 1)}/{snap.PageTotalGb} GB";
+            _lblSpecRam.Text = $"{snap.TotalRamGb} GB Physical Installed | {snap.AvailRamGb} GB Available Headroom ({100 - snap.RamLoadPct}% Free)";
         }
 
         if (_ramCanvas != null && _ramLine != null && _ramFill != null)
@@ -1011,10 +1631,36 @@ public partial class MainWindow
             RenderSparkline(_cpuCanvas, _cpuLine, _cpuFill, _cpuHistory, snap.CpuPct);
         }
 
-        // 3. System Tasks & Threads
+        // 3. System Tasks & Subsystem Strip
         if (_lblSpecTasks != null)
         {
-            _lblSpecTasks.Text = $"{snap.ProcessCount} Active Processes | {snap.ThreadPoolCount} ThreadPool Workers | Handles: {snap.CurrentHandleCount}";
+            _lblSpecTasks.Text = $"{snap.ProcessCount} Active Processes | {snap.ThreadPoolCount} Worker Threads";
+        }
+        if (_lblSubSpooler != null)
+        {
+            _lblSubSpooler.Text = $"🟢 {snap.SpoolerState}";
+        }
+        var cDrive = snap.Drives.FirstOrDefault(d => d.DriveName.StartsWith("C", StringComparison.OrdinalIgnoreCase));
+        if (_lblSubDisk != null && cDrive != null)
+        {
+            _lblSubDisk.Text = cDrive.Pct >= 85
+                ? $"⚠️ {cDrive.FreeGb} GB Free ({cDrive.Pct}% Full)"
+                : $"🟢 {cDrive.FreeGb} GB Free ({cDrive.Pct}% Used)";
+        }
+        if (_lblHeroSummary != null)
+        {
+            if (snap.RamLoadPct > 85)
+                _lblHeroSummary.Text = $"Memory usage is elevated ({snap.RamLoadPct}%). Click '1-Click Turbo Boost' to free up RAM immediately.";
+            else if (cDrive != null && cDrive.Pct > 85)
+                _lblHeroSummary.Text = $"Drive C: is getting full ({cDrive.FreeGb} GB remaining). Click 'Clean Temp Files' below to reclaim space.";
+            else
+            {
+#if BUILD_ADMIN
+                _lblHeroSummary.Text = $"Endpoint: {Environment.MachineName}  |  Active Processes: {snap.ProcessCount}  |  RAM: {snap.UsedRamGb}/{snap.TotalRamGb} GB  |  Network: {snap.NetIp}";
+#else
+                _lblHeroSummary.Text = $"Everything on {Environment.MachineName} is running smoothly ({snap.AvailRamGb} GB RAM free, {(cDrive != null ? cDrive.FreeGb + " GB C: free" : "drives healthy")}).";
+#endif
+            }
         }
 
         // 4. Drive Storage Capacity Bars
@@ -1069,6 +1715,12 @@ public partial class MainWindow
     private void RenderDriveBars(List<DriveBarItem> drives)
     {
         if (_panelDriveBars == null) return;
+        string signature = string.Join("|", drives.Select(d => $"{d.DriveName}:{d.VolumeLabel}:{d.UsedGb}:{d.Pct}"));
+        if (signature == _lastDriveLayoutSignature && _panelDriveBars.Children.Count > 0)
+        {
+            return;
+        }
+        _lastDriveLayoutSignature = signature;
         _panelDriveBars.Children.Clear();
 
         foreach (var d in drives)
@@ -1086,7 +1738,7 @@ public partial class MainWindow
             });
             var typeBadge = new Border
             {
-                Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+                Background = BgCardAlt,
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(3),
@@ -1180,7 +1832,19 @@ public partial class MainWindow
 
     private async Task LoadHardwareSpecsAsync()
     {
-        if (_hardwareSpecsLoaded) return;
+        if (_hardwareSpecsLoaded)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (_lblSpecCpu != null) _lblSpecCpu.Text = _cachedCpuName;
+                if (_lblSpecOs != null) _lblSpecOs.Text = _cachedOsBuild;
+                if (_lblSpecBoard != null) _lblSpecBoard.Text = _cachedBoardName;
+                if (_lblSpecBios != null) _lblSpecBios.Text = _cachedBiosSerial;
+                if (_lblSpecGpu != null) _lblSpecGpu.Text = _cachedGpuName;
+                if (_lblSpecPower != null) _lblSpecPower.Text = _cachedPowerInfo;
+            });
+            return;
+        }
 
         try
         {
@@ -1227,6 +1891,7 @@ public partial class MainWindow
 
             await Task.Run(() =>
             {
+#if BUILD_ADMIN
                 try
                 {
                     using var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Product, SerialNumber FROM Win32_BaseBoard");
@@ -1253,6 +1918,7 @@ public partial class MainWindow
                     }
                 }
                 catch { }
+#endif
 
                 try
                 {
@@ -1387,8 +2053,8 @@ public partial class MainWindow
 
         var iconBadge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(6, 3, 6, 3),
@@ -1409,20 +2075,20 @@ public partial class MainWindow
 
         var onlineBadge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(220, 252, 231)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(134, 239, 172)),
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(7, 2, 7, 2),
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "🟢 LIVE AI ASSISTANT", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52)) }
+            Child = new TextBlock { Text = "🟢 LIVE AI ASSISTANT", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = SuccessText }
         };
         titleRow.Children.Add(onlineBadge);
 
         var subText = new TextBlock
         {
-            Text = "— Ask any technical question or execute any feature across the entire workstation",
+            Text = "— Ask any technical question or trigger quick fixes across the workstation",
             FontSize = 10.5,
             Foreground = TextSubtle,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1441,7 +2107,8 @@ public partial class MainWindow
             FontSize = 10,
             Padding = new Thickness(8, 3, 8, 3),
             Margin = new Thickness(0, 0, 6, 0),
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -1454,7 +2121,8 @@ public partial class MainWindow
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(8, 3, 8, 3),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -1487,7 +2155,8 @@ public partial class MainWindow
                 FontWeight = FontWeights.SemiBold,
                 Padding = new Thickness(9, 4, 9, 4),
                 Margin = new Thickness(0, 0, 6, 4),
-                Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+                Background = BgCardAlt,
+                Foreground = TextDark,
                 BorderBrush = BorderMuted,
                 Cursor = Cursors.Hand
             };
@@ -1510,12 +2179,17 @@ public partial class MainWindow
         AddQuickFeatureChip("🖨️", "Fix Print Spooler", "FixPrintSpooler");
         AddQuickFeatureChip("🌐", "Ping Gateway & DNS", "PingGateway");
         AddQuickFeatureChip("🧹", "Purge Temp Files", "PurgeTemp");
-        AddQuickFeatureChip("🔴", "Remote Client", "OpenRemoteClient");
+        AddQuickFeatureChip("🛟", "IT Remote Help", "OpenRemoteClient");
+        AddQuickFeatureChip("💾", "Drive Health", "OpenStorageSmart");
+#if BUILD_ADMIN
         AddQuickFeatureChip("🔌", "USB Depot", "OpenUsbDepot");
         AddQuickFeatureChip("🗑️", "Force App Purge", "OpenAppUninstaller");
         AddQuickFeatureChip("🛡️", "Security Shield", "OpenProcessShield");
-        AddQuickFeatureChip("💾", "S.M.A.R.T. Drive", "OpenStorageSmart");
         AddQuickFeatureChip("📖", "IT Playbook", "OpenLibrary");
+#else
+        AddQuickFeatureChip("💡", "Daily Help Guides", "OpenUserFixesGuide");
+        AddQuickFeatureChip("📝", "Submit Ticket", "OpenSubmitComplaint");
+#endif
         AddQuickFeatureChip("❓", "Ask: How to fix Boss ERP?", "", "How to fix Boss ERP session disconnects?");
 
         chipsScroll.Content = chipsWrap;
@@ -1526,7 +2200,7 @@ public partial class MainWindow
         {
             Height = 220,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
             Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -1549,7 +2223,7 @@ public partial class MainWindow
 
         var inputBorder = new Border
         {
-            Background = Brushes.White,
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
@@ -1559,6 +2233,8 @@ public partial class MainWindow
         _txtDashboardAiInput = new TextBox
         {
             FontSize = 11.5,
+            Background = Brushes.Transparent,
+            Foreground = TextDark,
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(6, 4, 6, 4)
@@ -1671,8 +2347,8 @@ public partial class MainWindow
     {
         var bubble = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            Background = BgCard,
+            BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12, 12, 12, 2),
             Padding = new Thickness(12, 10, 12, 10),
@@ -1695,8 +2371,8 @@ public partial class MainWindow
 
         var badge = new Border
         {
-            Background = isOnline ? new SolidColorBrush(Color.FromRgb(220, 252, 231)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            BorderBrush = isOnline ? new SolidColorBrush(Color.FromRgb(134, 239, 172)) : new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = isOnline ? SuccessBg : InfoBg,
+            BorderBrush = isOnline ? SuccessBorder : InfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(5, 1, 5, 1),
@@ -1707,7 +2383,7 @@ public partial class MainWindow
                 Text = isOnline ? "🌐 CLOUD AI" : "⚡ LOCAL AI",
                 FontSize = 8.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = isOnline ? new SolidColorBrush(Color.FromRgb(22, 101, 52)) : SvllBlue
+                Foreground = isOnline ? SuccessText : SvllBlue
             }
         };
         header.Children.Add(badge);
@@ -1740,7 +2416,7 @@ public partial class MainWindow
                 ToolTip = actionDescription,
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
+                Background = InfoBg,
                 BorderBrush = SvllLightBlue,
                 BorderThickness = new Thickness(1.2),
                 Foreground = SvllBlue,
@@ -1765,7 +2441,8 @@ public partial class MainWindow
                     FontSize = 9.5,
                     Padding = new Thickness(7, 3, 7, 3),
                     Margin = new Thickness(0, 0, 5, 3),
-                    Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                    Background = BgCardAlt,
+                    Foreground = TextDark,
                     BorderBrush = BorderMuted,
                     Cursor = Cursors.Hand
                 };

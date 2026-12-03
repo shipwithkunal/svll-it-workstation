@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Signs AegisMesh Agent binaries using Authenticode with SHA-256 and RFC 3161 timestamping.
+    Signs SVLL NEON Agent & Workstation binaries using Authenticode with SHA-256 and RFC 3161 timestamping.
 .DESCRIPTION
     Compliant with Microsoft Defender SmartScreen and enterprise code-signing policies.
 #>
@@ -13,15 +13,21 @@ param (
 )
 
 if (-not $BinaryPath) {
-    $BinaryPath = Join-Path $PSScriptRoot "..\agent-windows\bin\Debug\net8.0-windows\AegisMeshAgent.exe"
+    $candidates = @(
+        (Join-Path $PSScriptRoot "..\publish-user\SVLL-IT-Workstation-User.exe"),
+        (Join-Path $PSScriptRoot "..\publish-admin\SVLL-IT-Workstation-Admin.exe"),
+        (Join-Path $PSScriptRoot "..\src\bin\UserRelease\net9.0-windows7.0\SVLL-IT-Workstation-User.exe"),
+        (Join-Path $PSScriptRoot "..\src\bin\AdminRelease\net9.0-windows7.0\SVLL-IT-Workstation-Admin.exe")
+    )
+    $BinaryPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "🛡️  AegisMesh Authenticode Code Signing Pipeline" -ForegroundColor Cyan
+Write-Host "NEON Authenticode SHA-256 Code Signing Pipeline" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-if (-not (Test-Path $BinaryPath)) {
-    Write-Error "Binary not found at: $BinaryPath. Please build the project first."
+if (-not $BinaryPath -or -not (Test-Path $BinaryPath)) {
+    Write-Error "Binary not found. Pass -BinaryPath or build UserRelease/AdminRelease first."
     exit 1
 }
 

@@ -39,6 +39,8 @@ public partial class MainWindow
     private readonly List<DetailedProcessItem> _allProcessesCache = new();
     private TextBox? _txtTaskMgrSearch;
     private string _activeTaskMgrFilter = "ALL";
+    private string _taskMgrSortColumn = "RAM (MB)";
+    private bool _taskMgrSortAscending = false;
     private DispatcherTimer? _taskMgrRefreshTimer;
     private bool _isTaskMgrRefreshPaused = false;
     private Button? _btnTaskMgrPause;
@@ -462,6 +464,8 @@ public partial class MainWindow
             }
         };
 
+        _listTaskMgrProcesses.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(OnTaskMgrColumnHeaderClick));
+
         Grid.SetRow(_listTaskMgrProcesses, 2);
         mainGrid.Children.Add(_listTaskMgrProcesses);
 
@@ -486,21 +490,35 @@ public partial class MainWindow
         Grid.SetRow(bottomStatus, 3);
         mainGrid.Children.Add(bottomStatus);
 
-        // Initialize timer for 2.5-second live refresh
+        // Initialize timer for 3-second live refresh and pause automatically when hidden
         if (_taskMgrRefreshTimer == null)
         {
-            _taskMgrRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+            _taskMgrRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.0) };
             _taskMgrRefreshTimer.Tick += (s, e) =>
             {
-                if (!_isTaskMgrRefreshPaused)
+                if (!_isTaskMgrRefreshPaused && WindowState != WindowState.Minimized)
                 {
                     RefreshTaskManagerProcesses();
                 }
             };
-            _taskMgrRefreshTimer.Start();
         }
 
-        // Initial Load
+        mainGrid.IsVisibleChanged += (_, e) =>
+        {
+            bool visible = e.NewValue is bool b && b;
+            if (visible)
+            {
+                _taskMgrRefreshTimer?.Start();
+                RefreshTaskManagerProcesses();
+            }
+            else
+            {
+                _taskMgrRefreshTimer?.Stop();
+            }
+        };
+
+        // Initial Load (starts timer only while visible)
+        _taskMgrRefreshTimer.Start();
         Dispatcher.BeginInvoke(new Action(RefreshTaskManagerProcesses));
 
         return mainGrid;
@@ -536,63 +554,73 @@ public partial class MainWindow
                 double topMemMb = 0;
                 string topConsumer = "None";
 
-                foreach (var p in rawProcs)
+                try
                 {
-                    try
+                    foreach (var p in rawProcs)
                     {
-                        double mb = 0;
-                        try { mb = p.WorkingSet64 / (1024.0 * 1024.0); } catch { }
-
-                        string title = "";
-                        try { title = p.MainWindowTitle; } catch { }
-
-                        int threads = 0;
-                        try { threads = p.Threads.Count; } catch { }
-                        totalThreads += threads;
-
-                        string priority = "Normal";
-                        try { priority = p.PriorityClass.ToString(); } catch { }
-
-                        bool responding = true;
-                        if (p.MainWindowHandle != IntPtr.Zero)
+                        try
                         {
-                            try { responding = p.Responding; } catch { }
-                        }
+                            double mb = 0;
+                            try { mb = p.WorkingSet64 / (1024.0 * 1024.0); } catch { }
 
-                        string? exePath = null;
-                        if (!_taskMgrExeCache.TryGetValue(p.Id, out exePath))
-                        {
-                            if (p.Id > 4)
+                            string title = "";
+                            try { title = p.MainWindowTitle; } catch { }
+
+                            int threads = 0;
+                            try { threads = p.Threads.Count; } catch { }
+                            totalThreads += threads;
+
+                            string priority = "Normal";
+                            try { priority = p.PriorityClass.ToString(); } catch { }
+
+                            bool responding = true;
+                            if (p.MainWindowHandle != IntPtr.Zero)
                             {
-                                try { exePath = p.MainModule?.FileName; } catch { }
+                                try { responding = p.Responding; } catch { }
                             }
-                            if (exePath != null) _taskMgrExeCache[p.Id] = exePath;
-                        }
 
-                        if (mb > topMemMb)
-                        {
-                            topMemMb = mb;
-                            topConsumer = $"{p.ProcessName} ({mb:F0} MB)";
-                        }
+                            string? exePath = null;
+                            if (!_taskMgrExeCache.TryGetValue(p.Id, out exePath))
+                            {
+                                if (p.Id > 4)
+                                {
+                                    try { exePath = p.MainModule?.FileName; } catch { }
+                                }
+                                if (exePath != null) _taskMgrExeCache[p.Id] = exePath;
+                            }
 
-                        items.Add(new DetailedProcessItem
-                        {
-                            Id = p.Id,
-                            Name = p.ProcessName,
-                            Title = string.IsNullOrWhiteSpace(title) ? (exePath != null ? Path.GetFileName(exePath) : "") : title,
-                            MemoryMb = mb,
-                            MemoryPercent = totalRamGb > 0 ? (mb / (totalRamGb * 1024.0)) * 100.0 : 0,
-                            ThreadCount = threads,
-                            Status = responding ? "🟢 Running" : "⚠️ Not Responding",
-                            Priority = priority,
-                            ExecutablePath = exePath,
-                            HasWindow = !string.IsNullOrWhiteSpace(title)
-                        });
+                            if (mb > topMemMb)
+                            {
+                                topMemMb = mb;
+                                topConsumer = $"{p.ProcessName} ({mb:F0} MB)";
+                            }
+
+                            items.Add(new DetailedProcessItem
+                            {
+                                Id = p.Id,
+                                Name = p.ProcessName,
+                                Title = string.IsNullOrWhiteSpace(title) ? (exePath != null ? Path.GetFileName(exePath) : "") : title,
+                                MemoryMb = mb,
+                                MemoryPercent = totalRamGb > 0 ? (mb / (totalRamGb * 1024.0)) * 100.0 : 0,
+                                ThreadCount = threads,
+                                Status = responding ? "🟢 Running" : "⚠️ Not Responding",
+                                Priority = priority,
+                                ExecutablePath = exePath,
+                                HasWindow = !string.IsNullOrWhiteSpace(title)
+                            });
+                        }
+                        catch { }
                     }
-                    catch { }
+                }
+                finally
+                {
+                    foreach (var p in rawProcs)
+                    {
+                        try { p.Dispose(); } catch { }
+                    }
                 }
 
-                if (_taskMgrExeCache.Count > 1000) _taskMgrExeCache.Clear();
+                if (_taskMgrExeCache.Count > 500) _taskMgrExeCache.Clear();
 
                 return (items, totalThreads, topConsumer, totalRamGb);
             });
@@ -650,12 +678,44 @@ public partial class MainWindow
             return true;
         }).ToList();
 
-        _listTaskMgrProcesses.ItemsSource = filtered;
+        // Sort items according to active sort column
+        IEnumerable<DetailedProcessItem> sorted = filtered;
+        if (_taskMgrSortColumn.StartsWith("RAM", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.MemoryMb) : filtered.OrderByDescending(p => p.MemoryMb);
+        }
+        else if (_taskMgrSortColumn.StartsWith("PID", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.Id) : filtered.OrderByDescending(p => p.Id);
+        }
+        else if (_taskMgrSortColumn.StartsWith("Process", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.Name) : filtered.OrderByDescending(p => p.Name);
+        }
+        else if (_taskMgrSortColumn.StartsWith("Window", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.Title) : filtered.OrderByDescending(p => p.Title);
+        }
+        else if (_taskMgrSortColumn.StartsWith("Threads", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.ThreadCount) : filtered.OrderByDescending(p => p.ThreadCount);
+        }
+        else if (_taskMgrSortColumn.StartsWith("Status", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.Status) : filtered.OrderByDescending(p => p.Status);
+        }
+        else if (_taskMgrSortColumn.StartsWith("Priority", StringComparison.OrdinalIgnoreCase))
+        {
+            sorted = _taskMgrSortAscending ? filtered.OrderBy(p => p.Priority) : filtered.OrderByDescending(p => p.Priority);
+        }
+
+        var finalList = sorted.ToList();
+        _listTaskMgrProcesses.ItemsSource = finalList;
 
         // Restore selected item so auto-refresh NEVER deselects!
         if (selectedPid.HasValue)
         {
-            var match = filtered.FirstOrDefault(x => x.Id == selectedPid.Value);
+            var match = finalList.FirstOrDefault(x => x.Id == selectedPid.Value);
             if (match != null)
             {
                 _listTaskMgrProcesses.SelectedItem = match;
@@ -665,6 +725,26 @@ public partial class MainWindow
         if (_btnTaskMgrKill != null)
         {
             _btnTaskMgrKill.IsEnabled = _listTaskMgrProcesses.SelectedItem != null;
+        }
+    }
+
+    private void OnTaskMgrColumnHeaderClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is GridViewColumnHeader header && header.Column != null)
+        {
+            string colName = header.Column.Header as string ?? "";
+            if (string.IsNullOrEmpty(colName) || colName.Contains("%")) return;
+
+            if (_taskMgrSortColumn == colName)
+            {
+                _taskMgrSortAscending = !_taskMgrSortAscending;
+            }
+            else
+            {
+                _taskMgrSortColumn = colName;
+                _taskMgrSortAscending = (colName == "PID" || colName == "Process Name");
+            }
+            ApplyTaskMgrFilter();
         }
     }
 

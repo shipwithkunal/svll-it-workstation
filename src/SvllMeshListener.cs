@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -34,6 +35,8 @@ public class ConnectedMeshClient
     public double DiskFree { get; set; } = 0.0;
     public string RemoteId { get; set; } = "";
     public string RemotePassword { get; set; } = BuildConstants.DefaultRemotePassword;
+    public string AgentEngine { get; set; } = "";
+    public int MonitorCount { get; set; } = 1;
     public bool SupportRequested { get; set; } = false;
     public string SupportNote { get; set; } = "";
     public DateTime ConnectedAt { get; set; } = DateTime.Now;
@@ -44,6 +47,9 @@ public class ConnectedMeshClient
 
     [System.Text.Json.Serialization.JsonIgnore]
     public StreamWriter? Writer { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SemaphoreSlim WriteLock { get; } = new(1, 1);
 }
 
 public class SvllMeshListener
@@ -66,9 +72,13 @@ public class SvllMeshListener
     public event Action<string, string>? MessageReceived;
     public event Action<string, string>? SupportBeaconTriggered;
     public event Action<string, int, int, string>? ScreenFrameReceived;
+    public event Action<string, int, int, string, bool>? ScreenFrameStatusReceived;
     public event Action<string, string, string, int>? CommandOutputReceived;
     public event Action<string, string>? ProcessListReceived;
     public event Action<string, string, string>? QuickFixReported;
+    public event Action<string, List<NeonMonitorInfo>>? MonitorsListReceived;
+    public event Action<string, string>? ClipboardReceived;
+    public event Action<string, string>? InventoryReceived;
 
     public int ConnectedCount => _clients.Count;
     public ConnectedMeshClient[] GetAllClients() => _clients.Values.ToArray();
@@ -100,7 +110,7 @@ public class SvllMeshListener
         try
         {
             ActivePort = port;
-            EnsureFirewallRuleOpen(port);
+            _ = Task.Run(() => EnsureFirewallRuleOpen(port));
 
             _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start(100);
@@ -163,6 +173,9 @@ public class SvllMeshListener
 
         try
         {
+            socket.NoDelay = true;
+            socket.SendBufferSize = 262144;
+            socket.ReceiveBufferSize = 262144;
             var stream = socket.GetStream();
             var reader = new StreamReader(stream, Encoding.UTF8);
             var writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
@@ -215,6 +228,8 @@ public class SvllMeshListener
                             if (root.TryGetProperty("ram", out var ramElem)) meshClient.RamUsage = ramElem.GetDouble();
                             if (root.TryGetProperty("disk", out var diskElem)) meshClient.DiskFree = diskElem.GetDouble();
                             if (root.TryGetProperty("remoteId", out var rElem)) meshClient.RemoteId = rElem.GetString() ?? meshClient.RemoteId;
+                            if (root.TryGetProperty("agentEngine", out var engElem)) meshClient.AgentEngine = engElem.GetString() ?? meshClient.AgentEngine;
+                            if (root.TryGetProperty("monitors", out var monElem) && monElem.ValueKind == JsonValueKind.Number) meshClient.MonitorCount = monElem.GetInt32();
 
                             bool prevBeacon = meshClient.SupportRequested;
                             if (root.TryGetProperty("supportRequested", out var reqElem)) meshClient.SupportRequested = reqElem.GetBoolean();
@@ -232,12 +247,16 @@ public class SvllMeshListener
                             if (isNew)
                             {
                                 ClientConnected?.Invoke(meshClient);
-                                await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"registered\",\"serverTime\":\"" + DateTime.UtcNow.ToString("O") + "\"}");
+                                await meshClient.WriteLock.WaitAsync(ct);
+                                try { await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"registered\",\"serverTime\":\"" + DateTime.UtcNow.ToString("O") + "\"}"); }
+                                finally { meshClient.WriteLock.Release(); }
                             }
                             else
                             {
                                 ClientTelemetryUpdated?.Invoke(meshClient);
-                                await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"pong\"}");
+                                await meshClient.WriteLock.WaitAsync(ct);
+                                try { await writer.WriteLineAsync("{\"status\":\"ok\",\"action\":\"pong\"}"); }
+                                finally { meshClient.WriteLock.Release(); }
                             }
                         }
                     }
@@ -248,6 +267,14 @@ public class SvllMeshListener
                         int h = root.TryGetProperty("height", out var hgElem) ? hgElem.GetInt32() : 1080;
                         string b64 = root.TryGetProperty("data", out var dElem) ? dElem.GetString() ?? "" : "";
                         ScreenFrameReceived?.Invoke(host, w, h, b64);
+                        ScreenFrameStatusReceived?.Invoke(host, w, h, b64, false);
+                    }
+                    else if (type == "screen_frame_unchanged")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        int w = root.TryGetProperty("width", out var wElem) ? wElem.GetInt32() : 1920;
+                        int h = root.TryGetProperty("height", out var hgElem) ? hgElem.GetInt32() : 1080;
+                        ScreenFrameStatusReceived?.Invoke(host, w, h, "", true);
                     }
                     else if (type == "exec_reply")
                     {
@@ -268,6 +295,23 @@ public class SvllMeshListener
                         string fix = root.TryGetProperty("fixType", out var fElem) ? fElem.GetString() ?? "" : "";
                         string status = root.TryGetProperty("status", out var sElem) ? sElem.GetString() ?? "" : "";
                         QuickFixReported?.Invoke(registeredHostname, fix, status);
+                    }
+                    else if (type == "monitors_list_reply")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        var list = ParseMonitorList(root);
+                        MonitorsListReceived?.Invoke(host, list);
+                    }
+                    else if (type == "clipboard_reply")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        string text = root.TryGetProperty("text", out var cElem) ? cElem.GetString() ?? "" : "";
+                        ClipboardReceived?.Invoke(host, text);
+                    }
+                    else if (type == "neon_inventory_reply")
+                    {
+                        string host = root.TryGetProperty("hostname", out var hElem) ? hElem.GetString() ?? registeredHostname : registeredHostname;
+                        InventoryReceived?.Invoke(host, root.GetRawText());
                     }
                     else if (type == "msg_reply")
                     {
@@ -352,6 +396,7 @@ public class SvllMeshListener
         if (client?.Writer == null || client.Socket == null || !client.Socket.Connected)
             return false;
 
+        await client.WriteLock.WaitAsync();
         try
         {
             string json = JsonSerializer.Serialize(packet);
@@ -359,19 +404,25 @@ public class SvllMeshListener
             return true;
         }
         catch { return false; }
+        finally
+        {
+            client.WriteLock.Release();
+        }
     }
 
-    public async Task<bool> RequestScreenFrameAsync(string hostnameOrIp, long quality = 55, int maxTargetWidth = 1600)
+    public async Task<bool> RequestScreenFrameAsync(string hostnameOrIp, long quality = 50, int maxTargetWidth = 1366, bool force = false, int monitorIndex = 0)
     {
         return await SendRawCommandAsync(hostnameOrIp, new
         {
             action = "screen_frame",
             quality = quality,
-            maxTargetWidth = maxTargetWidth
+            maxTargetWidth = maxTargetWidth,
+            force = force,
+            monitorIndex = monitorIndex
         });
     }
 
-    public async Task<bool> SendMouseEventAsync(string hostnameOrIp, string evType, double normX, double normY, int button = 0, int delta = 0)
+    public async Task<bool> SendMouseEventAsync(string hostnameOrIp, string evType, double normX, double normY, int button = 0, int delta = 0, int monitorIndex = 0)
     {
         return await SendRawCommandAsync(hostnameOrIp, new
         {
@@ -380,8 +431,49 @@ public class SvllMeshListener
             normX = normX,
             normY = normY,
             button = button,
-            delta = delta
+            delta = delta,
+            monitorIndex = monitorIndex
         });
+    }
+
+    public async Task<bool> RequestMonitorsAsync(string hostnameOrIp)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new { action = "monitors_list" });
+    }
+
+    public async Task<bool> RequestClipboardAsync(string hostnameOrIp)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new { action = "clipboard_get", reqId = Guid.NewGuid().ToString("N") });
+    }
+
+    public async Task<bool> SetRemoteClipboardAsync(string hostnameOrIp, string text)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new { action = "clipboard_set", text = text ?? "" });
+    }
+
+    public async Task<bool> RequestInventoryAsync(string hostnameOrIp)
+    {
+        return await SendRawCommandAsync(hostnameOrIp, new { action = "neon_inventory" });
+    }
+
+    internal static List<NeonMonitorInfo> ParseMonitorList(JsonElement root)
+    {
+        var list = new List<NeonMonitorInfo>();
+        if (root.TryGetProperty("monitors", out var arr) && arr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in arr.EnumerateArray())
+            {
+                int idx = item.TryGetProperty("Index", out var iEl) ? iEl.GetInt32() : (item.TryGetProperty("index", out var ilEl) ? ilEl.GetInt32() : list.Count);
+                string dev = item.TryGetProperty("DeviceName", out var dEl) ? dEl.GetString() ?? $"Display {idx + 1}" : $"Display {idx + 1}";
+                int left = item.TryGetProperty("Left", out var lEl) ? lEl.GetInt32() : 0;
+                int top = item.TryGetProperty("Top", out var tEl) ? tEl.GetInt32() : 0;
+                int width = item.TryGetProperty("Width", out var wEl) ? wEl.GetInt32() : 1920;
+                int height = item.TryGetProperty("Height", out var hEl) ? hEl.GetInt32() : 1080;
+                bool primary = item.TryGetProperty("IsPrimary", out var pEl) && pEl.GetBoolean();
+                list.Add(new NeonMonitorInfo(idx, dev, left, top, width, height, primary));
+            }
+        }
+        return list;
     }
 
     public async Task<bool> SendKeyEventAsync(string hostnameOrIp, string evType, ushort keyCode)
