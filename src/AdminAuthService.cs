@@ -372,7 +372,7 @@ public class AdminAuthService
             !_config.RelayServerUrl.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase))
             return _config.RelayServerUrl;
 
-        return "http://192.168.10.222:5000";
+        return BuildConstants.DefaultRelayUrl;
     }
     public string GetMeshCentralUrl() => !string.IsNullOrEmpty(_config.MeshCentralUrl) ? _config.MeshCentralUrl : BuildConstants.DefaultMeshCentralUrl;
 }

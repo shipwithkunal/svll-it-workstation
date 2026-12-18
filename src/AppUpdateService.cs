@@ -369,6 +369,7 @@ public static class AppUpdateService
             AddIfValid(configuredRelayUrl);
         }
         AddIfValid(CanonicalRelayUrl);
+        AddIfValid(BuildConstants.DefaultRelayUrl);
         if (!string.IsNullOrWhiteSpace(configuredRelayUrl))
         {
             AddIfValid(configuredRelayUrl);

@@ -24,9 +24,11 @@ public static class BuildConstants
 #endif
     public const string RelayApiKey = "SVLL-RELAY-KEY-2026-KUNAL";  // shared secret, same in both builds
 
-    /// <summary>Default corporate server IP for Shree Vasu Logistics</summary>
-    public const string DefaultRelayUrl = "https://authority-encourage-def-prints.trycloudflare.com";
-    public const string DefaultMeshCentralUrl = "https://192.168.10.222:8086";
+    /// <summary>Default pan-India Tailscale Funnel Relay &amp; MeshCentral URLs (with LAN fallback)</summary>
+    public const string DefaultRelayUrl = "https://dt-asta.tail1b7972.ts.net:8443";
+    public const string LanFallbackRelayUrl = "http://192.168.10.222:5000";
+    public const string DefaultMeshCentralUrl = "https://dt-asta.tail1b7972.ts.net";
+    public const string MeshAgentWanServerUrl = "wss://dt-asta.tail1b7972.ts.net:443/agent.ashx";
 
     /// <summary>Corporate unattended access password for 1-click zero-password remote control via AnyDesk</summary>
     public const string DefaultRemotePassword = "SVLL@Remote2026";

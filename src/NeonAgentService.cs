@@ -1163,6 +1163,9 @@ public class NeonAgentService
 
             try
             {
+                // Bind Mesh Agent to the pan-India WAN endpoint and harden/start NeonAgent Windows service
+                MeshAgentService.TryInstallLocalAgent();
+                MeshAgentService.EnsureWanServerBinding();
                 SvllWindowsService.InstallAndStartWindowsService(exe, lockDownPermissions: !BuildConstants.IsAdminBuild);
 
                 // Always remove Task Scheduler logon/boot tasks so GUI auto-start cannot bypass Windows Startup Apps.

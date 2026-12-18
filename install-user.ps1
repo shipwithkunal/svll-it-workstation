@@ -89,7 +89,9 @@ $downloadCandidates += @(
     "$ServerUrl/user.exe",
     "$ServerUrl/d/u",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe"
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe",
+    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
+    "https://dt-asta.tail1b7972.ts.net:8443/download/user"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-Latest-Setup.exe"
 Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue

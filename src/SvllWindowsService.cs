@@ -115,6 +115,7 @@ public sealed class SvllWindowsService : ServiceBase
             return;
         }
 
+        MeshAgentService.EnsureWanServerBinding();
         var (isRunning, _) = MeshAgentService.GetStatus();
         if (!isRunning)
         {

@@ -418,26 +418,42 @@ public class CloudSyncService
     // -------------------------------------------------------------------------
     private async Task CheckRelayReachabilityAsync()
     {
-        if (string.IsNullOrEmpty(_relayBaseUrl))
+        var candidates = new List<string>();
+        void AddCandidate(string? url)
         {
-            IsRelayReachable = false;
-            return;
+            if (string.IsNullOrWhiteSpace(url)) return;
+            string clean = url.Trim().TrimEnd('/');
+            if (!candidates.Contains(clean, StringComparer.OrdinalIgnoreCase))
+                candidates.Add(clean);
         }
-        try
+
+        // Prefer LAN Relay first when inside office network, then configured/WAN Tailscale Funnel URL
+        AddCandidate(BuildConstants.LanFallbackRelayUrl);
+        AddCandidate(_relayBaseUrl);
+        AddCandidate(BuildConstants.DefaultRelayUrl);
+
+        bool wasReachable = IsRelayReachable;
+        foreach (string candidate in candidates)
         {
-            var response = await _http.GetAsync($"{_relayBaseUrl}/api/health");
-            bool wasReachable = IsRelayReachable;
-            IsRelayReachable = response.IsSuccessStatusCode;
-            if (wasReachable != IsRelayReachable)
-                RelayConnected?.Invoke(IsRelayReachable);
+            try
+            {
+                using var probeCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                var response = await _http.GetAsync($"{candidate}/api/health", probeCts.Token);
+                if (response.IsSuccessStatusCode)
+                {
+                    _relayBaseUrl = candidate;
+                    IsRelayReachable = true;
+                    if (!wasReachable)
+                        RelayConnected?.Invoke(true);
+                    return;
+                }
+            }
+            catch { }
         }
-        catch
-        {
-            bool wasReachable = IsRelayReachable;
-            IsRelayReachable = false;
-            if (wasReachable)
-                RelayConnected?.Invoke(false);
-        }
+
+        IsRelayReachable = false;
+        if (wasReachable)
+            RelayConnected?.Invoke(false);
     }
 
     // -------------------------------------------------------------------------

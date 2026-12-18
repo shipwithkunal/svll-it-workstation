@@ -164,6 +164,9 @@ namespace SVLL_IT_Workstation.Tests
         {
             Assert.Equal("1.6.1", BuildConstants.AppVersion);
             Assert.Equal("1.6.1", BuildConstants.BuildVersion);
+            Assert.Equal("https://dt-asta.tail1b7972.ts.net:8443", BuildConstants.DefaultRelayUrl);
+            Assert.Equal("https://dt-asta.tail1b7972.ts.net", BuildConstants.DefaultMeshCentralUrl);
+            Assert.Equal("wss://dt-asta.tail1b7972.ts.net:443/agent.ashx", BuildConstants.MeshAgentWanServerUrl);
         }
 
         [Fact]

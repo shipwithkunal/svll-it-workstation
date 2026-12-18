@@ -264,15 +264,24 @@ public static class MeshAgentService
                 try
                 {
                     string relayBase = AdminAuthService.Instance.GetRelayServerUrl();
-                    if (string.IsNullOrWhiteSpace(relayBase)) relayBase = "http://192.168.10.222:5000";
+                    if (string.IsNullOrWhiteSpace(relayBase)) relayBase = BuildConstants.DefaultRelayUrl;
                     string tempAgent = Path.Combine(Path.GetTempPath(), "MeshService64.exe");
 
                     using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                    byte[] bytes = client.GetByteArrayAsync($"{relayBase.TrimEnd('/')}/download/meshagent").GetAwaiter().GetResult();
-                    if (bytes.Length > 500_000)
+                    foreach (string baseUrl in new[] { relayBase, BuildConstants.LanFallbackRelayUrl, BuildConstants.DefaultRelayUrl })
                     {
-                        File.WriteAllBytes(tempAgent, bytes);
-                        installerPath = tempAgent;
+                        if (string.IsNullOrWhiteSpace(baseUrl)) continue;
+                        try
+                        {
+                            byte[] bytes = client.GetByteArrayAsync($"{baseUrl.TrimEnd('/')}/download/meshagent").GetAwaiter().GetResult();
+                            if (bytes.Length > 500_000)
+                            {
+                                File.WriteAllBytes(tempAgent, bytes);
+                                installerPath = tempAgent;
+                                break;
+                            }
+                        }
+                        catch { }
                     }
                 }
                 catch { }
@@ -315,6 +324,7 @@ public static class MeshAgentService
             }
             catch { }
 
+            EnsureWanServerBinding();
             StartService();
 
             // Immediately push updated MeshNodeId/MeshAgentRunning status to the Fleet Relay Panel
@@ -331,6 +341,57 @@ public static class MeshAgentService
             return IsInstalled();
         }
         catch { }
+        return false;
+#endif
+    }
+
+    /// <summary>
+    /// Ensures newly installed/upgraded MeshAgent endpoints bind to the pan-India Tailscale Funnel
+    /// server URL (wss://dt-asta.tail1b7972.ts.net:443/agent.ashx) so remote control works across any network.
+    /// Safe no-op when running unprivileged on locked endpoints.
+    /// </summary>
+    public static bool EnsureWanServerBinding()
+    {
+#if BUILD_ADMIN
+        return false;
+#else
+        string targetServer = BuildConstants.MeshAgentWanServerUrl;
+        if (string.IsNullOrWhiteSpace(targetServer)) return false;
+
+        foreach (string path in MshConfigPaths)
+        {
+            try
+            {
+                if (!File.Exists(path)) continue;
+                string content = File.ReadAllText(path);
+                if (content.Contains(targetServer, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                string updated = Regex.IsMatch(content, @"(?m)^MeshServer=.*$")
+                    ? Regex.Replace(content, @"(?m)^MeshServer=.*$", $"MeshServer={targetServer}")
+                    : content.TrimEnd('\r', '\n') + Environment.NewLine + $"MeshServer={targetServer}" + Environment.NewLine;
+
+                File.WriteAllText(path, updated);
+
+                // Restart Mesh Agent service so it connects immediately to the WAN endpoint
+                try
+                {
+                    using var svc = new ServiceController(ServiceName);
+                    if (svc.Status == ServiceControllerStatus.Running)
+                    {
+                        svc.Stop();
+                        svc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(8));
+                    }
+                    svc.Start();
+                    svc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
+                }
+                catch { }
+                return true;
+            }
+            catch { }
+        }
         return false;
 #endif
     }
