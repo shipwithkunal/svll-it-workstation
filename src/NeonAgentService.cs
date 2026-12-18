@@ -1157,9 +1157,11 @@ public class NeonAgentService
     /// Provisions NEON unattended remote support (RDP 3389, NEON TCP 5055, Turbo 5056, NeonAgent service).
     /// Removes forced logon/boot scheduled tasks so Windows Startup Apps preferences are strictly honored.
     /// </summary>
-    public static bool ConfigureUnattendedAccess() => ConfigureUnattendedAccess(enableGuiAutoStart: null);
+    public static bool ConfigureUnattendedAccess() => ConfigureUnattendedAccess(enableGuiAutoStart: null, waitForHeartbeat: false);
 
-    public static bool ConfigureUnattendedAccess(bool? enableGuiAutoStart)
+    public static bool ConfigureUnattendedAccess(bool? enableGuiAutoStart) => ConfigureUnattendedAccess(enableGuiAutoStart, waitForHeartbeat: false);
+
+    public static bool ConfigureUnattendedAccess(bool? enableGuiAutoStart, bool waitForHeartbeat)
     {
 #if BUILD_ADMIN
         CleanupLegacyStartupArtifacts();
@@ -1219,11 +1221,15 @@ public class NeonAgentService
             }
             catch { }
 
-            _ = Task.Run(async () =>
+            var hbTask = Task.Run(async () =>
             {
                 try { await CloudSyncService.Instance.SendHeartbeatAsync(); }
                 catch { }
             });
+            if (waitForHeartbeat)
+            {
+                try { hbTask.Wait(4500); } catch { }
+            }
         }
         catch { }
 

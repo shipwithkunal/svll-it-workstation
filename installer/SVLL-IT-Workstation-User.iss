@@ -5,7 +5,7 @@
 ; =========================================================================
 
 #define MyAppName "SVLL IT Support Workstation"
-#define MyAppVersion "1.6.1"
+#define MyAppVersion "1.6.2"
 #define MyAppPublisher "Shree Vasu Logistics Limited"
 #define MyAppURL "https://svll.in"
 #define MyAppExeName "SVLL-IT-Workstation-User.exe"
@@ -25,7 +25,7 @@ DefaultDirName={autopf}\ShreeVasuLogistics\ITWorkstation
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=SVLL-IT-Workstation-User-v1.6.1-Setup
+OutputBaseFilename=SVLL-IT-Workstation-User-v1.6.2-Setup
 SetupIconFile=app_logo.ico
 Compression=lzma2/normal
 SolidCompression=yes
@@ -248,6 +248,9 @@ begin
     Exec('schtasks.exe', '/Delete /TN "SVLL-MeshAgent-Boot" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('schtasks.exe', '/End /TN "SVLL-MeshAgent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('schtasks.exe', '/Delete /TN "SVLL-MeshAgent" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('sc.exe', 'sdset "NeonAgent" "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('sc.exe', 'sdset "SvllAgent" "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('sc.exe', 'sdset "Mesh Agent" "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('net.exe', 'stop "NeonAgent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('net.exe', 'stop "SvllAgent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('net.exe', 'stop "Mesh Agent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -272,6 +275,7 @@ begin
     // 1. Auto-install and start MeshCentral Agent Windows Service silently under SYSTEM
     if FileExists(ExpandConstant('{app}\tools\MeshService64.exe')) then
     begin
+      Exec('icacls.exe', '"C:\Program Files\Mesh Agent" /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-5-18:(OI)(CI)F /T /C /Q', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       Exec(ExpandConstant('{app}\tools\MeshService64.exe'), '-fullinstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       Exec('sc.exe', 'config "Mesh Agent" start= auto', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       Exec('sc.exe', 'failure "Mesh Agent" reset= 0 actions= restart/5000/restart/5000/restart/5000', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);

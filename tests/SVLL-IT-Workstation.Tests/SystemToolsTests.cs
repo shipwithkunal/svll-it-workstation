@@ -728,7 +728,7 @@ namespace SVLL_IT_Workstation.Tests
                 var win = new SniffnetLiveMonitorWindow();
                 try
                 {
-                    Assert.Equal("1.6.1", BuildConstants.AppVersion);
+                    Assert.Equal("1.6.2", BuildConstants.AppVersion);
                     Assert.Contains("Sniffnet", win.Title);
                     Assert.NotNull(win.Content);
                 }

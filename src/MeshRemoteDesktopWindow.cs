@@ -72,6 +72,7 @@ public class MeshRemoteDesktopWindow : Window
     private (int w, int h, string b64)? _latestEncodedFrame;
     private (BitmapImage? bmp, byte[]? bgra, int bgraW, int bgraH, int w, int h, long msLatency)? _latestDecodedFrame;
     private byte[]? _bgraScratch;
+    private byte[]? _bgraSpare;
     private WriteableBitmap? _reusableScreenBitmap;
     private bool _isDecodingFrame = false;
     private int _uiRenderQueued = 0;
@@ -1179,13 +1180,26 @@ public class MeshRemoteDesktopWindow : Window
 
                 if (SvllNativeCore.TryDecodeJpegToBgra(bytes, ref _bgraScratch, out int decW, out int decH, out int reqBytes))
                 {
-                    // Pass a clean slice copy if needed or swap scratch buffer so UI WritePixels is race-free
-                    byte[]? uiCopy = new byte[reqBytes];
-                    Buffer.BlockCopy(_bgraScratch!, 0, uiCopy, 0, reqBytes);
+                    // Swap pre-allocated spare buffer so UI WritePixels runs zero-allocation & race-free
+                    byte[]? spare = Interlocked.Exchange(ref _bgraSpare, null);
+                    if (spare == null || spare.Length < reqBytes)
+                    {
+                        spare = new byte[reqBytes];
+                    }
+                    Buffer.BlockCopy(_bgraScratch!, 0, spare, 0, reqBytes);
 
+                    byte[]? displaced = null;
                     lock (_frameSlotLock)
                     {
-                        _latestDecodedFrame = (null, uiCopy, decW, decH, next.w, next.h, currentLatencyMs);
+                        if (_latestDecodedFrame.HasValue && _latestDecodedFrame.Value.bgra != null)
+                        {
+                            displaced = _latestDecodedFrame.Value.bgra;
+                        }
+                        _latestDecodedFrame = (null, spare, decW, decH, next.w, next.h, currentLatencyMs);
+                    }
+                    if (displaced != null)
+                    {
+                        Interlocked.Exchange(ref _bgraSpare, displaced);
                     }
                 }
                 else
@@ -1230,6 +1244,7 @@ public class MeshRemoteDesktopWindow : Window
                                 _reusableScreenBitmap = new WriteableBitmap(f.bgraW, f.bgraH, 96, 96, PixelFormats.Bgra32, null);
                             }
                             _reusableScreenBitmap.WritePixels(new Int32Rect(0, 0, f.bgraW, f.bgraH), f.bgra, f.bgraW * 4, 0);
+                            Interlocked.Exchange(ref _bgraSpare, f.bgra);
                             if (!ReferenceEquals(_screenImage.Source, _reusableScreenBitmap))
                             {
                                 _screenImage.Source = _reusableScreenBitmap;

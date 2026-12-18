@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
-# Target: SVLL IT Support Workstation (Admin Edition v1.6.1)
+# Target: SVLL IT Support Workstation (Admin Edition v1.6.2)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -24,7 +24,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - ADMIN CONSOLE DEPLOYMENT" -ForegroundColor Cyan
-Write-Host "   Version: Admin Edition v1.6.1 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: Admin Edition v1.6.2 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -61,9 +61,9 @@ Write-Host "[+] Configured Admin Security and Relay settings." -ForegroundColor 
 Write-Host "`n[+] Preparing SVLL Workstation Admin Edition upgrade..." -ForegroundColor Cyan
 $verMeta = $null
 try { $verMeta = Invoke-RestMethod -Uri "$ServerUrl/api/version" -TimeoutSec 4 -ErrorAction SilentlyContinue } catch { }
-$targetVer = "1.6.1"
+$targetVer = "1.6.2"
 try {
-    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.1" }
+    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.2" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }
@@ -73,15 +73,15 @@ if ($verMeta -and $verMeta.adminFileName) {
     $downloadCandidates += "$ServerUrl/downloads/$($verMeta.adminFileName)"
 }
 $downloadCandidates += @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.1-FullOffline-Admin-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.2-FullOffline-Admin-Setup.exe",
     "$ServerUrl/download/admin",
     "$ServerUrl/admin.exe",
     "$ServerUrl/d/a",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-Setup.exe",
-    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe",
+    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe",
     "https://dt-asta.tail1b7972.ts.net:8443/download/admin"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-Latest-Setup.exe"

@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
-# Target: SVLL IT Support Workstation (User Edition v1.6.1)
+# Target: SVLL IT Support Workstation (User Edition v1.6.2)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -24,7 +24,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -ForegroundColor Cyan
-Write-Host "   Version: User Edition v1.6.1 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: User Edition v1.6.2 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -70,9 +70,9 @@ catch { }
 Write-Host "`n[+] Preparing SVLL Workstation User Edition upgrade..." -ForegroundColor Cyan
 $verMeta = $null
 try { $verMeta = Invoke-RestMethod -Uri "$ServerUrl/api/version" -TimeoutSec 4 -ErrorAction SilentlyContinue } catch { }
-$targetVer = "1.6.1"
+$targetVer = "1.6.2"
 try {
-    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.1" }
+    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.2" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }
@@ -82,15 +82,15 @@ if ($verMeta -and $verMeta.userFileName) {
     $downloadCandidates += "$ServerUrl/downloads/$($verMeta.userFileName)"
 }
 $downloadCandidates += @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.1-FullOffline-User-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.2-FullOffline-User-Setup.exe",
     "$ServerUrl/download/user",
     "$ServerUrl/user.exe",
     "$ServerUrl/d/u",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe",
-    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
+    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
     "https://dt-asta.tail1b7972.ts.net:8443/download/user"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-Latest-Setup.exe"
@@ -166,8 +166,17 @@ if (-not (Test-Path $installedExe)) {
     Write-Error "[!] FATAL: Installation binary was not found at $installedExe after setup execution."
 }
 
-# 6. Verify MeshCentral Agent & Deduplicate Desktop Shortcuts
-Write-Host "`n[3/3] Verifying MeshCentral Remote Access & Single Desktop Shortcut..." -ForegroundColor Cyan
+# 6. Ensure Unattended NEON Service, MeshCentral WAN Binding & Single Desktop Shortcut
+Write-Host "`n[3/3] Verifying NEON Service, MeshCentral Remote Access & Shortcuts..." -ForegroundColor Cyan
+
+if (Test-Path $installedExe) {
+    try {
+        $uproc = Start-Process -FilePath $installedExe -ArgumentList "--install-unattended" -PassThru -WindowStyle Hidden
+        $uproc | Wait-Process -Timeout 45 -ErrorAction SilentlyContinue
+        Write-Host "[+] NEON Service & unattended remote policy synchronized." -ForegroundColor Green
+    }
+    catch { }
+}
 
 $meshSvcInstalled = $false
 try {
@@ -240,8 +249,17 @@ $meshNodeId = ""
 try {
     $mSvc = Get-Service -Name "Mesh Agent" -ErrorAction SilentlyContinue
     if ($mSvc -and $mSvc.Status -eq "Running") { $meshSvcRunning = $true }
-    $mKey = Get-ItemProperty "HKLM:\SOFTWARE\Open Source\MeshAgent" -ErrorAction SilentlyContinue
-    if ($mKey -and $mKey.NodeID) { $meshNodeId = [string]$mKey.NodeID }
+    $meshExe = "C:\Program Files\Mesh Agent\MeshAgent.exe"
+    if (Test-Path $meshExe) {
+        $cliOut = (& $meshExe -nodeid 2>$null | Out-String).Trim()
+        if ($cliOut -match "([a-fA-F0-9]{48,128})") {
+            $meshNodeId = $matches[1]
+        }
+    }
+    if (-not $meshNodeId) {
+        $mKey = Get-ItemProperty "HKLM:\SOFTWARE\Open Source\MeshAgent" -ErrorAction SilentlyContinue
+        if ($mKey -and $mKey.NodeID) { $meshNodeId = [string]$mKey.NodeID }
+    }
 }
 catch { }
 
@@ -263,20 +281,30 @@ $heartbeatPayload = @{
     DiskFreePercent       = 50.0
     OsVersion             = [Environment]::OSVersion.VersionString
     OsBuild               = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -ErrorAction SilentlyContinue).CurrentBuildNumber
+    AppVersion            = "1.6.2"
+    AgentEngine           = "NEON/2.0"
+    MonitorCount          = 1
     LastSeen              = (Get-Date).ToUniversalTime().ToString("o")
     RemoteId              = "SVLL-$($env:COMPUTERNAME)"
-    RemoteEngine          = "InbuiltMesh"
+    RemoteEngine          = "AegisMesh"
     MeshAgentRunning      = $meshSvcRunning
     MeshNodeId            = $meshNodeId
 } | ConvertTo-Json
 
 try {
-    $headers = @{
+    $hbHeaders = @{
         "X-SVLL-Key"   = "SVLL-RELAY-KEY-2026-KUNAL"
         "Content-Type" = "application/json"
     }
-    $res = Invoke-RestMethod -Uri "$ServerUrl/api/heartbeat" -Method Post -Body $heartbeatPayload -Headers $headers -TimeoutSec 6 -ErrorAction SilentlyContinue
-    Write-Host "[+] Workstation telemetry successfully reflected to Server Panel!" -ForegroundColor Green
+    foreach ($hbBase in @($ServerUrl, "https://dt-asta.tail1b7972.ts.net:8443", "http://192.168.10.222:5000") | Select-Object -Unique) {
+        if (-not $hbBase) { continue }
+        try {
+            $null = Invoke-RestMethod -Uri "$($hbBase.TrimEnd('/'))/api/heartbeat" -Method Post -Body $heartbeatPayload -Headers $hbHeaders -TimeoutSec 6 -ErrorAction Stop
+            Write-Host "[+] Workstation telemetry successfully reflected to $hbBase!" -ForegroundColor Green
+            break
+        }
+        catch { }
+    }
 }
 catch { }
 

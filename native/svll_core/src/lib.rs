@@ -23,7 +23,7 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
-const SVLL_CORE_VERSION: u32 = 0x0001_0601;
+const SVLL_CORE_VERSION: u32 = 0x0001_0602;
 
 struct DxgiSession {
     monitor_index: i32,

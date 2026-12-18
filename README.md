@@ -1,9 +1,9 @@
-# SVLL IT Support Workstation (v1.6.1)
+# SVLL IT Support Workstation (v1.6.2)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue.svg)](https://microsoft.com)
 [![Framework](https://img.shields.io/badge/Framework-.NET%209.0%20WPF%20%2B%20Rust-purple.svg)](https://dotnet.microsoft.com)
 [![License](https://img.shields.io/badge/License-Proprietary%20SVLL-darkred.svg)](#)
-[![Release](https://img.shields.io/badge/Release-v1.6.1-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.1)
+[![Release](https://img.shields.io/badge/Release-v1.6.2-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.2)
 [![Editions](https://img.shields.io/badge/Editions-User%20%7C%20Admin-blueviolet.svg)](#)
 
 > **Enterprise IT Operations, Fleet Telemetry, NEON Agent Remote Desktop (Rust DXGI/SIMD Accelerated) & Zero-Touch Self-Healing Platform**  
@@ -11,7 +11,16 @@
 
 ---
 
-## What's New in v1.6.1
+## What's New in v1.6.2
+
+- **Zero Unwanted CCTV Popups (`CanStartEmbeddedVlcPlayback`)**:
+  - Fixed race conditions in `LibVLCSharp.WPF` where `MediaPlayer.Play()` could execute before `VideoView` created its embedded child Win32 `Hwnd` (or while switching tabs), preventing detached `VLC (Direct3D11 output)` popup windows from flashing open and closed.
+- **Reliable Agent Reflection & In-Place Upgrade Binding**:
+  - Fixed `SvllWindowsService` (`NeonAgent`) to start `NeonAgentService` (TCP `5055`) + `TurboTransfer` (`5056`) + immediate telemetry sync, unlock previously tamper-protected `SvllAgent` / `Mesh Agent` ACLs on upgrade, extract each host's real unique `MeshNodeId` via `MeshAgent -nodeid`, and flush `--install-unattended` heartbeats synchronously before installer exit.
+- **Zero-Allocation Remote Frame Pipeline**:
+  - Eliminated per-frame ~8.3 MB LOH allocations in `MeshRemoteDesktopWindow` using a pre-allocated spare buffer swap (`_bgraSpare`) for silky-smooth high-FPS remote control.
+
+## Highlights from v1.6.1
 
 - **Native Rust Performance Core (`svll_core.dll`)**:
   - **DXGI Desktop Duplication + SIMD JPEG Encoding**: Hardware-composited screen capture with dirty-frame skipping and fast downscaling (`1–3 ms` capture vs. GDI).
@@ -36,7 +45,7 @@
 
 ## Overview
 
-**SVLL IT Support Workstation v1.6.1** combines a **.NET 9 WPF (`net9.0-windows7.0`)** desktop suite with a **native Rust (`svll_core.dll`)** acceleration library, delivering zero-touch remote support (**NEON Agent**), multi-campus **CCTV/NVR surveillance**, network telemetry, security hardening, and IT helpdesk operations.
+**SVLL IT Support Workstation v1.6.2** combines a **.NET 9 WPF (`net9.0-windows7.0`)** desktop suite with a **native Rust (`svll_core.dll`)** acceleration library, delivering zero-touch remote support (**NEON Agent**), multi-campus **CCTV/NVR surveillance**, network telemetry, security hardening, and IT helpdesk operations.
 
 Dual-edition architecture:
 - **User Workstation Edition (`SVLL-IT-Workstation-User`)**: Live system monitoring, network triage, disk/RAM optimization, OS repairs, endpoint security, IT ticketing, and background **NEON Agent** (`NeonAgent` Windows Service + port `5055` direct stream).
@@ -83,13 +92,13 @@ irm http://192.168.10.222:5000/a | iex
 ```mermaid
 flowchart TD
     subgraph UserFleet["User Workstations (Warehouses & Offices)"]
-        UW["SVLL Workstation App (User v1.6.1)\n- Workstation Tools (Hubs 1-6)\n- Helpdesk Tickets & AI Copilot\n- Logistics Barcode Tools"]
+        UW["SVLL Workstation App (User v1.6.2)\n- Workstation Tools (Hubs 1-6)\n- Helpdesk Tickets & AI Copilot\n- Logistics Barcode Tools"]
         UD["Inbuilt NEON Agent Service (NeonAgent)\n- Rust svll_core.dll DXGI Capture + SIMD JPEG\n- Port 5055 Direct Stream + GDI Fallback\n- Mouse & Keyboard Input Injector\n- Remote Shell, Files & Process Manager"]
         UW <--> UD
     end
 
     subgraph AdminNOC["IT Admin Operations Center"]
-        AC["SVLL Admin Command Center (Admin v1.6.1)\n- Rust svll_core.dll JPEG->BGRA WriteableBitmap\n- Inbuilt NEON Agent TCP Listener (Port 5055)\n- Interactive Remote Shell, Files & Task Manager\n- Multi-Campus CCTV/NVR Wall (Async LibVLC)\n- Helpdesk Resolution Desk"]
+        AC["SVLL Admin Command Center (Admin v1.6.2)\n- Rust svll_core.dll JPEG->BGRA WriteableBitmap\n- Inbuilt NEON Agent TCP Listener (Port 5055)\n- Interactive Remote Shell, Files & Task Manager\n- Multi-Campus CCTV/NVR Wall (Async LibVLC)\n- Helpdesk Resolution Desk"]
     end
 
     subgraph CloudRelay["Corporate Gateway & Cloud Layer"]
@@ -132,8 +141,8 @@ powershell -ExecutionPolicy Bypass -File ".\scripts\make_project.ps1"
 ```
 
 Outputs in `release\`:
-- `SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe`
-- `SVLL-IT-Workstation-User-v1.6.1-Setup.exe`
+- `SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe`
+- `SVLL-IT-Workstation-User-v1.6.2-Setup.exe`
 - `CHECKSUMS.txt`
 
 ---

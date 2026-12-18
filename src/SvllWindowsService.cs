@@ -48,6 +48,17 @@ public sealed class SvllWindowsService : ServiceBase
             NeonAgentService.EnsureNeonNetworkAndFirewallPolicy(AppDomain.CurrentDomain.BaseDirectory);
             string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
             CloudSyncService.Instance.Start(relayUrl);
+            try { NeonAgentService.Instance.Start(); } catch { }
+            try { MainWindow.StartTurboTransferServer(); } catch { }
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(1200);
+                    await CloudSyncService.Instance.SendHeartbeatAsync();
+                }
+                catch { }
+            });
         }
         catch { }
 
@@ -68,6 +79,7 @@ public sealed class SvllWindowsService : ServiceBase
     private void ShutdownServiceWorkers()
     {
         try { _cts?.Cancel(); } catch { }
+        try { NeonAgentService.Instance.Stop(); } catch { }
         try { CloudSyncService.Instance.Stop(); } catch { }
         try { _watchdogTask?.Wait(TimeSpan.FromSeconds(5)); } catch { }
         try { _cts?.Dispose(); } catch { }
@@ -115,13 +127,22 @@ public sealed class SvllWindowsService : ServiceBase
             return;
         }
 
-        MeshAgentService.EnsureWanServerBinding();
+        bool rebound = MeshAgentService.EnsureWanServerBinding();
         var (isRunning, _) = MeshAgentService.GetStatus();
         if (!isRunning)
         {
+            RunProcessSilent("sc.exe", $"sdset \"{MeshAgentService.ServiceName}\" \"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)\"", 2000);
             RunProcessSilent("sc.exe", $"config \"{MeshAgentService.ServiceName}\" start= auto", 3000);
             RunProcessSilent("sc.exe", $"failure \"{MeshAgentService.ServiceName}\" reset= 0 actions= restart/5000/restart/5000/restart/5000", 3000);
             MeshAgentService.StartService();
+        }
+        if (rebound || !isRunning)
+        {
+            _ = Task.Run(async () =>
+            {
+                try { await CloudSyncService.Instance.SendHeartbeatAsync(); }
+                catch { }
+            });
         }
 #endif
     }
@@ -143,12 +164,14 @@ public sealed class SvllWindowsService : ServiceBase
             if (!WindowsServiceName.Equals(LegacyWindowsServiceName, StringComparison.OrdinalIgnoreCase) &&
                 ServiceExists(LegacyWindowsServiceName))
             {
+                RunProcessSilent("sc.exe", $"sdset \"{LegacyWindowsServiceName}\" \"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)\"", 2000);
                 RunProcessSilent("net.exe", $"stop \"{LegacyWindowsServiceName}\"", 4000);
                 RunProcessSilent("sc.exe", $"delete \"{LegacyWindowsServiceName}\"", 4000);
             }
 
             if (exists)
             {
+                RunProcessSilent("sc.exe", $"sdset \"{WindowsServiceName}\" \"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)\"", 2000);
                 RunProcessSilent("sc.exe", $"stop \"{WindowsServiceName}\"", 5000);
                 WaitForServiceState(WindowsServiceName, ServiceControllerStatus.Stopped, 6000);
                 RunProcessSilent("sc.exe", $"config \"{WindowsServiceName}\" binPath= \"{binPathValue}\" start= auto DisplayName= \"{WindowsServiceDisplayName}\" obj= LocalSystem", 5000);

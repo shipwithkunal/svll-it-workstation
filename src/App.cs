@@ -27,7 +27,7 @@ public class App : Application
             a.Equals("--install-daemon", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--install-unattended", StringComparison.OrdinalIgnoreCase)))
         {
-            NeonAgentService.ConfigureUnattendedAccess();
+            NeonAgentService.ConfigureUnattendedAccess(enableGuiAutoStart: null, waitForHeartbeat: true);
             return;
         }
 

@@ -51,7 +51,7 @@ internal static unsafe class SvllNativeCore
             if (_nativeUnavailable) return false;
             try
             {
-                return svll_core_version() >= 0x0001_0601;
+                return svll_core_version() >= 0x0001_0602;
             }
             catch (DllNotFoundException)
             {

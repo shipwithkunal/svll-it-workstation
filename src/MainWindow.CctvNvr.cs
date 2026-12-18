@@ -255,11 +255,13 @@ public partial class MainWindow
                     if (_cctvLiveContent is FrameworkElement liveEl) liveEl.Visibility = _cctvCurrentMode == "LIVE" ? Visibility.Visible : Visibility.Collapsed;
                     rootGrid.InvalidateMeasure();
                     rootGrid.UpdateLayout();
+                    if (_cctvCurrentMode == "LIVE" && IsCctvLiveWallHosted)
+                    {
+                        StartCctvMonitoring();
+                    }
                 }
                 catch { }
             }));
-
-            StartCctvMonitoring();
         }
 
         if (!AdminAuthService.Instance.IsAdminMode)
@@ -3620,6 +3622,34 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>
+    /// Guards LibVLC playback against starting before VideoView's Win32 child HWND exists or while hidden/cancelled,
+    /// which otherwise spawns detached "VLC (Direct3D11 output)" popup windows that open and close automatically.
+    /// </summary>
+    internal static bool CanStartEmbeddedVlcPlayback(
+        bool isCancelled,
+        bool isLiveWallHosted,
+        string currentMode,
+        bool slotHasView,
+        bool slotHasUi,
+        bool isViewLoaded,
+        bool isViewVisible,
+        bool hasPresentationSource,
+        IntPtr? playerHwnd = null)
+    {
+        if (isCancelled || !isLiveWallHosted)
+            return false;
+        if (!string.Equals(currentMode, "LIVE", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (!slotHasView || !slotHasUi)
+            return false;
+        if (!isViewLoaded || !isViewVisible || !hasPresentationSource)
+            return false;
+        if (playerHwnd.HasValue && playerHwnd.Value == IntPtr.Zero)
+            return false;
+        return true;
+    }
+
     private (MediaPlayer? Player, VideoView? View) EnsureSlotVideoViewAndPlayer(int slotIndex)
     {
         if (_globalLibVLC == null || !_cellUiCache.TryGetValue(slotIndex, out var ui))
@@ -3844,21 +3874,59 @@ public partial class MainWindow
                 {
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        if (token.IsCancellationRequested) return;
+                        if (token.IsCancellationRequested || !IsCctvLiveWallHosted || _cctvCurrentMode != "LIVE") return;
                         var (mp, vv) = EnsureSlotVideoViewAndPlayer(slotIndex);
                         if (mp == null || vv == null) return;
 
-                        Action startPlay = () =>
+                        int attachAttempts = 0;
+                        void TryStartEmbeddedPlay()
                         {
-                            if (token.IsCancellationRequested) return;
+                            if (!CanStartEmbeddedVlcPlayback(
+                                isCancelled: token.IsCancellationRequested,
+                                isLiveWallHosted: IsCctvLiveWallHosted,
+                                currentMode: _cctvCurrentMode,
+                                slotHasView: _slotVideoViews.TryGetValue(slotIndex, out var currentVv) && ReferenceEquals(currentVv, vv),
+                                slotHasUi: _cellUiCache.TryGetValue(slotIndex, out var liveUi) && liveUi.FeedHost.IsVisible && liveUi.FeedHost.Children.Contains(vv),
+                                isViewLoaded: vv.IsLoaded,
+                                isViewVisible: vv.IsVisible,
+                                hasPresentationSource: PresentationSource.FromVisual(vv) != null))
+                            {
+                                return;
+                            }
+
                             try
                             {
-                                vv.MediaPlayer = mp;
+                                vv.ApplyTemplate();
+                                vv.UpdateLayout();
+                                if (!ReferenceEquals(vv.MediaPlayer, mp))
+                                {
+                                    vv.MediaPlayer = mp;
+                                }
+
+                                // CRITICAL: Never call mp.Play() until VideoView's embedded Win32 child HWND exists;
+                                // calling Play() with mp.Hwnd == IntPtr.Zero spawns a detached "VLC (Direct3D11 output)" popup window.
+                                if (mp.Hwnd == IntPtr.Zero)
+                                {
+                                    if (attachAttempts++ < 25)
+                                    {
+                                        _ = Task.Delay(60, token).ContinueWith(_ =>
+                                        {
+                                            if (!token.IsCancellationRequested)
+                                            {
+                                                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryStartEmbeddedPlay));
+                                            }
+                                        }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+                                    }
+                                    return;
+                                }
+
                                 var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
                                 string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
                                 int cachingMs = NvrStreamHelper.GetAdaptiveRtspCachingMs(device.CleanHost);
 
-                                using var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
+                                var libVlc = _globalLibVLC;
+                                if (libVlc == null) return;
+                                using var media = new Media(libVlc, rtspUrl, FromType.FromLocation);
                                 media.AddOption(":rtsp-tcp");
                                 media.AddOption($":network-caching={cachingMs}");
                                 media.AddOption($":live-caching={cachingMs}");
@@ -3954,23 +4022,23 @@ public partial class MainWindow
                             {
                                 Debug.WriteLine($"Error playing RTSP stream for slot {slotIndex}: {ex.Message}");
                             }
-                        };
+                        }
 
-                        if (!vv.IsLoaded)
+                        if (!vv.IsLoaded || PresentationSource.FromVisual(vv) == null)
                         {
                             RoutedEventHandler? onLoaded = null;
                             onLoaded = (s, e) =>
                             {
                                 vv.Loaded -= onLoaded;
-                                startPlay();
+                                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryStartEmbeddedPlay));
                             };
                             vv.Loaded += onLoaded;
                         }
                         else
                         {
-                            startPlay();
+                            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryStartEmbeddedPlay));
                         }
-                    }, DispatcherPriority.Render);
+                    }, DispatcherPriority.Loaded);
                 }
                 else
                 {
@@ -5586,7 +5654,23 @@ public partial class MainWindow
 
             if (_playbackVideoView != null)
             {
-                try { _playbackVideoView.MediaPlayer = _playbackMediaPlayer; } catch { }
+                try
+                {
+                    _playbackVideoView.ApplyTemplate();
+                    _playbackVideoView.UpdateLayout();
+                    _playbackVideoView.MediaPlayer = _playbackMediaPlayer;
+                }
+                catch { }
+            }
+
+            if (_playbackVideoView == null ||
+                !_playbackVideoView.IsLoaded ||
+                !_playbackVideoView.IsVisible ||
+                PresentationSource.FromVisual(_playbackVideoView) == null ||
+                _playbackMediaPlayer.Hwnd == IntPtr.Zero)
+            {
+                _lblPlaybackStatus.Text = "Playback surface not ready — open Playback view first.";
+                return;
             }
 
             _lblPlaybackStatus.Text = $"Connecting to playback stream: {descriptor}...";

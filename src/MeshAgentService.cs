@@ -42,6 +42,49 @@ public static class MeshAgentService
     /// <summary>
     /// Returns (isRunning, nodeId). nodeId is empty string if agent not configured.
     /// </summary>
+    private static string _cachedUniqueNodeId = "";
+    private static DateTime _lastNodeIdProbeUtc = DateTime.MinValue;
+
+    public static string TryGetUniqueNodeIdFromAgentCli()
+    {
+        if (!string.IsNullOrEmpty(_cachedUniqueNodeId))
+            return _cachedUniqueNodeId;
+
+        if ((DateTime.UtcNow - _lastNodeIdProbeUtc).TotalSeconds < 30)
+            return "";
+
+        _lastNodeIdProbeUtc = DateTime.UtcNow;
+        try
+        {
+            string? agentExe = FindAgentExe();
+            if (string.IsNullOrEmpty(agentExe) || !File.Exists(agentExe))
+                return "";
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = agentExe,
+                Arguments = "-nodeid",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            using var proc = Process.Start(psi);
+            if (proc == null) return "";
+            string output = proc.StandardOutput.ReadToEnd().Trim();
+            proc.WaitForExit(1500);
+            var match = Regex.Match(output, @"\b([a-fA-F0-9]{48,128})\b");
+            if (match.Success)
+            {
+                _cachedUniqueNodeId = match.Groups[1].Value;
+                return _cachedUniqueNodeId;
+            }
+        }
+        catch { }
+        return "";
+    }
+
     public static (bool IsRunning, string NodeId) GetStatus()
     {
         bool isRunning = false;
@@ -62,6 +105,12 @@ public static class MeshAgentService
             nodeId = key?.GetValue("NodeID")?.ToString() ?? "";
         }
         catch { }
+
+        // Prefer actual unique machine NodeID via MeshAgent CLI (cached) or Registry before falling back to group MeshID
+        if (string.IsNullOrEmpty(nodeId) || nodeId == "0")
+        {
+            nodeId = TryGetUniqueNodeIdFromAgentCli();
+        }
 
         // Fallback: parse meshagent.msh config file if registry NodeID is empty or placeholder "0"
         if (string.IsNullOrEmpty(nodeId) || nodeId == "0")
@@ -234,6 +283,7 @@ public static class MeshAgentService
         {
             if (IsInstalled())
             {
+                EnsureWanServerBinding();
                 StartService();
                 return true;
             }
@@ -373,9 +423,34 @@ public static class MeshAgentService
                     ? Regex.Replace(content, @"(?m)^MeshServer=.*$", $"MeshServer={targetServer}")
                     : content.TrimEnd('\r', '\n') + Environment.NewLine + $"MeshServer={targetServer}" + Environment.NewLine;
 
+                // Restore write access if a previous version hardened the folder/service before rewriting MeshServer
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "icacls.exe",
+                        Arguments = $"\"{Path.GetDirectoryName(path)}\" /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-5-18:(OI)(CI)F /T /C /Q",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    })?.WaitForExit(3000);
+                }
+                catch { }
+
                 File.WriteAllText(path, updated);
 
                 // Restart Mesh Agent service so it connects immediately to the WAN endpoint
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "sc.exe",
+                        Arguments = $"sdset \"{ServiceName}\" \"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    })?.WaitForExit(2000);
+                }
+                catch { }
+
                 try
                 {
                     using var svc = new ServiceController(ServiceName);
