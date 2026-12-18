@@ -336,14 +336,14 @@ public partial class MainWindow
 
         var splitBox = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
         splitBox.Children.Add(new TextBlock { Text = "Split Range (e.g. 1-3, 5):", FontSize = 10, Foreground = TextSubtle });
-        _txtPdfSplitRange = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), FontSize = 11, BorderBrush = BorderMuted, Text = "1" };
+        _txtPdfSplitRange = new TextBox { Height = 36, Padding = new Thickness(10, 4, 10, 4), FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center, BorderBrush = BorderMuted, Text = "1" };
         splitBox.Children.Add(_txtPdfSplitRange);
         Grid.SetColumn(splitBox, 0);
         optGrid.Children.Add(splitBox);
 
         var passBox = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
         passBox.Children.Add(new TextBlock { Text = "Encryption Password:", FontSize = 10, Foreground = TextSubtle });
-        _txtPdfPassword = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), FontSize = 11, BorderBrush = BorderMuted };
+        _txtPdfPassword = new TextBox { Height = 36, Padding = new Thickness(10, 4, 10, 4), FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center, BorderBrush = BorderMuted };
         passBox.Children.Add(_txtPdfPassword);
         Grid.SetColumn(passBox, 1);
         optGrid.Children.Add(passBox);

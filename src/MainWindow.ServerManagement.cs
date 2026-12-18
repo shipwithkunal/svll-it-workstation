@@ -207,12 +207,12 @@ public partial class MainWindow
 
         right.Children.Add(Hub7HeaderButton("⚡ Restart ALL Servers", new SolidColorBrush(Color.FromRgb(254, 243, 199)), new SolidColorBrush(Color.FromRgb(146, 64, 14)), async () =>
         {
-            if (MessageBox.Show("Restart SvllRelay (:5000), MeshCentral (:8086), and AegisMesh Listener (:5055)?",
+            if (MessageBox.Show("Restart SvllRelay (:5000), MeshCentral (:8086), and NEON Agent Listener (:5055)?",
                 "Restart All Servers", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
             await RestartAllServersAsync();
-        }, "Gracefully restart SvllRelay, MeshCentral, and AegisMesh Listener"));
+        }, "Gracefully restart SvllRelay, MeshCentral, and NEON Agent Listener"));
 
         right.Children.Add(Hub7HeaderButton("🔒 Lock Hub", new SolidColorBrush(Color.FromRgb(254, 242, 242)), SvllRed, () =>
         {
@@ -272,14 +272,14 @@ public partial class MainWindow
                 SvllMeshListener.Instance.Stop();
                 await Task.Delay(300);
                 SvllMeshListener.Instance.Start(SvllMeshListener.DefaultPort);
-                AppendHub10Log("Restarted AegisMesh Listener on TCP port 5055.");
+                AppendHub10Log("Restarted NEON Agent Listener on TCP port 5055.");
             }
-            catch (Exception ex) { AppendHub10Log($"Failed to restart AegisMesh Listener: {ex.Message}"); }
+            catch (Exception ex) { AppendHub10Log($"Failed to restart NEON Agent Listener: {ex.Message}"); }
             await RefreshHub10StatusAsync();
         }));
         aegisActions.Children.Add(BuildHub10ActionBtn("🛡️ Repair Firewall Ports", false, async () => await RepairAllServerFirewallPortsAsync()));
         aegisActions.Children.Add(BuildHub10ActionBtn("⚙️ Boot Auto-Start Script", false, async () => await RunServerAutoStartScriptAsync()));
-        var aegisCard = BuildHub10ServerCard("⚡ AegisMesh & File Server (:5055 / :5056)", _h10AegisBadge, _h10AegisDetails, aegisActions);
+        var aegisCard = BuildHub10ServerCard("⚡ NEON Agent & File Server (:5055 / :5056)", _h10AegisBadge, _h10AegisDetails, aegisActions);
         Grid.SetColumn(aegisCard, 4);
         grid.Children.Add(aegisCard);
 
@@ -315,11 +315,11 @@ public partial class MainWindow
         });
 
         pStack.Children.Add(new TextBlock { Text = "New Master Password (min 4 chars):", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _h10NewPassBox = new PasswordBox { Height = 32, Padding = new Thickness(8, 4, 8, 4), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 8), BorderBrush = BorderMuted };
+        _h10NewPassBox = new PasswordBox { Height = 36, Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 8), BorderBrush = BorderMuted };
         pStack.Children.Add(_h10NewPassBox);
 
         pStack.Children.Add(new TextBlock { Text = "Confirm New Password:", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _h10ConfirmPassBox = new PasswordBox { Height = 32, Padding = new Thickness(8, 4, 8, 4), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 10), BorderBrush = BorderMuted };
+        _h10ConfirmPassBox = new PasswordBox { Height = 36, Padding = new Thickness(10, 4, 10, 4), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 10), BorderBrush = BorderMuted };
         pStack.Children.Add(_h10ConfirmPassBox);
 
         _h10ChkDesktopPass = new CheckBox { Content = "Desktop App (Admin Panels, CCTV Panels & Terminal)", IsChecked = true, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) };
@@ -359,8 +359,8 @@ public partial class MainWindow
         _h10IdleMinutesBox = new TextBox
         {
             Text = ((int)Math.Max(1, Math.Round(AdminAuthService.Instance.InactivityAutoLockTimeout.TotalMinutes))).ToString(),
-            Height = 32,
-            Padding = new Thickness(8, 4, 8, 4),
+            Height = 36,
+            Padding = new Thickness(10, 4, 10, 4),
             FontSize = 12.5,
             Margin = new Thickness(0, 0, 0, 6),
             BorderBrush = BorderMuted
@@ -386,14 +386,14 @@ public partial class MainWindow
 
         var leftBf = new StackPanel();
         leftBf.Children.Add(new TextBlock { Text = "Max Failed Logins (3–20):", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _h10MaxAttemptsBox = new TextBox { Text = "5", Height = 30, Padding = new Thickness(8, 4, 8, 4), BorderBrush = BorderMuted };
+        _h10MaxAttemptsBox = new TextBox { Text = "5", Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), BorderBrush = BorderMuted };
         leftBf.Children.Add(_h10MaxAttemptsBox);
         Grid.SetColumn(leftBf, 0);
         bfGrid.Children.Add(leftBf);
 
         var rightBf = new StackPanel();
         rightBf.Children.Add(new TextBlock { Text = "Lockout Cooldown (sec, 15–3600):", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _h10LockoutSecBox = new TextBox { Text = "60", Height = 30, Padding = new Thickness(8, 4, 8, 4), BorderBrush = BorderMuted };
+        _h10LockoutSecBox = new TextBox { Text = "60", Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), BorderBrush = BorderMuted };
         rightBf.Children.Add(_h10LockoutSecBox);
         Grid.SetColumn(rightBf, 2);
         bfGrid.Children.Add(rightBf);

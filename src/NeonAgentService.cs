@@ -100,7 +100,8 @@ public class NeonAgentService
                 try
                 {
                     EnsureFirewallRule();
-                    EnsureAutoStartInstalled();
+                    CleanupLegacyStartupArtifacts();
+                    RespectStartupApprovalState();
                     MainWindow.EnsureTurboFirewallConfigured();
                 }
                 catch { }
@@ -1111,12 +1112,24 @@ public class NeonAgentService
         catch { }
     }
 
+    public const string AutoStartRunValueName = "SVLL-NEON-Workstation-Agent";
+    public const string LegacyAutoStartRunValueName = "SVLL-IT-Workstation-Agent";
+    private const string RunSubKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupApprovedRunSubKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string StartupApprovedRun32SubKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32";
+    private const string StartupApprovedFolderSubKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+    private const string UserPrefsSubKeyPath = @"Software\ShreeVasuLogistics\ITWorkstation";
+
     /// <summary>
     /// Provisions NEON unattended remote support (RDP 3389, NEON TCP 5055, Turbo 5056, NeonAgent service).
+    /// Removes forced logon/boot scheduled tasks so Windows Startup Apps preferences are strictly honored.
     /// </summary>
-    public static bool ConfigureUnattendedAccess()
+    public static bool ConfigureUnattendedAccess() => ConfigureUnattendedAccess(enableGuiAutoStart: null);
+
+    public static bool ConfigureUnattendedAccess(bool? enableGuiAutoStart)
     {
 #if BUILD_ADMIN
+        CleanupLegacyStartupArtifacts();
         return false;
 #else
         bool success = false;
@@ -1152,22 +1165,19 @@ public class NeonAgentService
             {
                 SvllWindowsService.InstallAndStartWindowsService(exe, lockDownPermissions: !BuildConstants.IsAdminBuild);
 
-                RunProcessSilent("schtasks.exe", "/Delete /TN \"SVLL-MeshAgent-Boot\" /F", 2000);
-                RunProcessSilent("schtasks.exe", $"/Delete /TN \"{LegacyTrayTaskName}\" /F", 2000);
+                // Always remove Task Scheduler logon/boot tasks so GUI auto-start cannot bypass Windows Startup Apps.
+                CleanupLegacyStartupArtifacts();
 
-                string xmlPath = Path.Combine(Path.GetTempPath(), $"svll_neon_onlogon_{Guid.NewGuid():N}.xml");
-                try
+                if (enableGuiAutoStart.HasValue)
                 {
-                    File.WriteAllText(xmlPath, BuildOnLogonTaskXml(exe), Encoding.Unicode);
-                    RunProcessSilent("schtasks.exe", $"/Create /TN \"{TrayTaskName}\" /XML \"{xmlPath}\" /F", 4000);
+                    SetGuiAutoStartEnabled(enableGuiAutoStart.Value, exe);
                 }
-                finally
+                else
                 {
-                    try { if (File.Exists(xmlPath)) File.Delete(xmlPath); } catch { }
+                    // Remove legacy forced Run entries unless the user explicitly opted into GUI auto-start
+                    // and has not disabled it in Windows Startup Apps.
+                    SyncGuiAutoStartState(exe);
                 }
-
-                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
-                key?.SetValue("SVLL-NEON-Workstation-Agent", $"\"{exe}\" --minimized");
 
                 success = true;
             }
@@ -1185,15 +1195,199 @@ public class NeonAgentService
 #endif
     }
 
-    public static bool EnsureAutoStartInstalled() => ConfigureUnattendedAccess();
+    /// <summary>
+    /// Interprets Windows StartupApproved binary state bytes.
+    /// Odd leading byte (0x01, 0x03, 0x05, 0x07...) indicates the user disabled the item in Windows Startup Apps.
+    /// </summary>
+    public static bool IsStartupApprovedValueDisabled(byte[]? approvalBytes)
+    {
+        if (approvalBytes == null || approvalBytes.Length == 0)
+        {
+            return false;
+        }
+
+        return (approvalBytes[0] & 0x01) == 1;
+    }
+
+    public static bool IsStartupDisabledByUser()
+    {
+        try
+        {
+            string[] entryNames = [AutoStartRunValueName, LegacyAutoStartRunValueName];
+            string[] runApprovalSubKeys = [StartupApprovedRunSubKeyPath, StartupApprovedRun32SubKeyPath];
+
+            foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+            {
+                foreach (var subKeyPath in runApprovalSubKeys)
+                {
+                    using var key = root.OpenSubKey(subKeyPath, false);
+                    if (key == null) continue;
+                    foreach (var entryName in entryNames)
+                    {
+                        if (key.GetValue(entryName) is byte[] bytes && IsStartupApprovedValueDisabled(bytes))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                using var folderKey = root.OpenSubKey(StartupApprovedFolderSubKeyPath, false);
+                if (folderKey != null)
+                {
+                    foreach (var shortcutName in new[] { "SVLL IT Support Workstation.lnk", "SVLL IT Workstation.lnk" })
+                    {
+                        if (folderKey.GetValue(shortcutName) is byte[] bytes && IsStartupApprovedValueDisabled(bytes))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
+    public static bool IsGuiAutoStartOptedIn()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(UserPrefsSubKeyPath, false);
+            return key?.GetValue("GuiAutoStartEnabled") is int val && val == 1;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void SetGuiAutoStartEnabled(bool enabled, string? exePath = null)
+    {
+        try
+        {
+            using var prefKey = Registry.CurrentUser.CreateSubKey(UserPrefsSubKeyPath, true);
+            prefKey?.SetValue("GuiAutoStartEnabled", enabled ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch { }
+
+        CleanupLegacyStartupArtifacts();
+
+        try
+        {
+            using var runKey = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, true);
+            if (!enabled || IsStartupDisabledByUser())
+            {
+                runKey?.DeleteValue(AutoStartRunValueName, false);
+                runKey?.DeleteValue(LegacyAutoStartRunValueName, false);
+                return;
+            }
+
+            string targetExe = !string.IsNullOrWhiteSpace(exePath)
+                ? exePath
+                : (Process.GetCurrentProcess().MainModule?.FileName ?? "");
+            if (!string.IsNullOrWhiteSpace(targetExe) && File.Exists(targetExe))
+            {
+                runKey?.SetValue(AutoStartRunValueName, $"\"{targetExe}\" --minimized");
+            }
+        }
+        catch { }
+    }
+
+    private static void SyncGuiAutoStartState(string exePath)
+    {
+        try
+        {
+            using var runKey = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, true);
+            if (IsStartupDisabledByUser() || !IsGuiAutoStartOptedIn())
+            {
+                runKey?.DeleteValue(AutoStartRunValueName, false);
+                runKey?.DeleteValue(LegacyAutoStartRunValueName, false);
+                return;
+            }
+
+            runKey?.DeleteValue(LegacyAutoStartRunValueName, false);
+            if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+            {
+                runKey?.SetValue(AutoStartRunValueName, $"\"{exePath}\" --minimized");
+            }
+        }
+        catch { }
+    }
+
+    private static void RespectStartupApprovalState()
+    {
+        try
+        {
+            if (IsStartupDisabledByUser() || !IsGuiAutoStartOptedIn())
+            {
+                using var runKey = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, true);
+                runKey?.DeleteValue(AutoStartRunValueName, false);
+                runKey?.DeleteValue(LegacyAutoStartRunValueName, false);
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// Removes Task Scheduler logon/boot tasks and duplicate/legacy startup Run keys or Startup folder shortcuts
+    /// so Windows Startup Apps settings cleanly govern interactive startup.
+    /// </summary>
+    public static void CleanupLegacyStartupArtifacts()
+    {
+        foreach (string taskName in new[] { TrayTaskName, LegacyTrayTaskName, "SVLL-MeshAgent-Boot" })
+        {
+            RunProcessSilent("schtasks.exe", $"/End /TN \"{taskName}\"", 1500);
+            RunProcessSilent("schtasks.exe", $"/Delete /TN \"{taskName}\" /F", 2000);
+        }
+
+        try
+        {
+            using var hkcuRun = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, true);
+            hkcuRun?.DeleteValue(LegacyAutoStartRunValueName, false);
+        }
+        catch { }
+
+        try
+        {
+            using var hklmRun = Registry.LocalMachine.OpenSubKey(RunSubKeyPath, true);
+            hklmRun?.DeleteValue(AutoStartRunValueName, false);
+            hklmRun?.DeleteValue(LegacyAutoStartRunValueName, false);
+        }
+        catch { }
+
+        try
+        {
+            foreach (var folder in new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)
+            })
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) continue;
+                foreach (var lnk in Directory.GetFiles(folder, "*SVLL*.lnk"))
+                {
+                    try { File.Delete(lnk); } catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
+    public static bool EnsureAutoStartInstalled()
+    {
+        CleanupLegacyStartupArtifacts();
+        RespectStartupApprovalState();
+        return IsAutoStartConfigured();
+    }
 
     public static bool IsAutoStartConfigured()
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false);
-            return key?.GetValue("SVLL-NEON-Workstation-Agent") != null ||
-                   key?.GetValue("SVLL-IT-Workstation-Agent") != null;
+            if (IsStartupDisabledByUser()) return false;
+            using var key = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, false);
+            return key?.GetValue(AutoStartRunValueName) != null;
         }
         catch { return false; }
     }

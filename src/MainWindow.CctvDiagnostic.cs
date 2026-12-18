@@ -295,9 +295,10 @@ public partial class MainWindow
 
         _cmbDiagTargetNvr = new ComboBox
         {
-            Height = 28,
-            Width = 230,
-            FontSize = 11,
+            Height = 36,
+            Width = 240,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
             Margin = new Thickness(0, 0, 6, 0),
             VerticalContentAlignment = VerticalAlignment.Center,
             ToolTip = "Select a specific NVR or campus to diagnose, or choose All NVRs"
@@ -397,9 +398,11 @@ public partial class MainWindow
 
         _cmbReportType = new ComboBox
         {
-            Height = 28,
-            Width = 210,
-            FontSize = 11,
+            Height = 36,
+            Width = 225,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };
         _cmbReportType.Items.Add("Executive Surveillance Audit (HTML/PDF)");

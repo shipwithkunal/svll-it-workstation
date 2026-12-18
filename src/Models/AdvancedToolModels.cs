@@ -47,5 +47,8 @@ public class PaletteCommandItem
     public string Category { get; set; } = "";
     public string Icon { get; set; } = "⚡";
     public string TargetTag { get; set; } = "";
+    public string ProblemKeywords { get; set; } = "";
+    public string SolutionGuidance { get; set; } = "";
+    public string RecommendedToolLabel { get; set; } = "";
     public Action? CustomAction { get; set; }
 }

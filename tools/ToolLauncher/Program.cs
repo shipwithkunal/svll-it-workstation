@@ -40,7 +40,16 @@ public static class Program
         {
             try
             {
-                Process.Start(new ProcessStartInfo(directTarget) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(directTarget) });
+                var psiDirect = new ProcessStartInfo(directTarget)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(directTarget)
+                };
+                if (args != null && args.Length > 0)
+                {
+                    psiDirect.Arguments = string.Join(" ", Array.ConvertAll(args, a => a.Contains(' ') ? $"\"{a}\"" : a));
+                }
+                Process.Start(psiDirect);
                 return;
             }
             catch { }
@@ -75,6 +84,8 @@ public static class Program
             Path.Combine(baseDir, "SVLL-IT-Workstation-Admin.exe"),
             Path.Combine(baseDir, "SVLL-IT-Workstation-User.exe"),
             Path.Combine(baseDir, "SVLL-IT-Workstation.exe"),
+            @"C:\Program Files\ShreeVasuLogistics\ITWorkstationAdmin\SVLL-IT-Workstation-Admin.exe",
+            @"C:\Program Files\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-User.exe",
             @"C:\Program Files\SVLL Workstation\SVLL-IT-Workstation-Admin.exe",
             @"C:\Program Files\SVLL Workstation\SVLL-IT-Workstation-User.exe",
             @"C:\Program Files (x86)\SVLL Workstation\SVLL-IT-Workstation-Admin.exe",

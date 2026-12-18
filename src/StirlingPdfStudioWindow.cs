@@ -643,7 +643,7 @@ public class StirlingPdfStudioWindow : Window
         wTextRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         wTextRow.Children.Add(new TextBlock { Text = "Watermark Text:", FontSize = 11.5, Foreground = TextSubtle, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-        _txtPdfWatermark = new TextBox { Text = "CONFIDENTIAL - SVLL NOC", Height = 28, FontSize = 11.5, Padding = new Thickness(6, 2, 6, 2), Background = BgInput, Foreground = TextDark, BorderBrush = BorderMuted };
+        _txtPdfWatermark = new TextBox { Text = "CONFIDENTIAL - SVLL NOC", Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Background = BgInput, Foreground = TextDark, BorderBrush = BorderMuted };
         Grid.SetColumn(_txtPdfWatermark, 1);
         wTextRow.Children.Add(_txtPdfWatermark);
         panel.Children.Add(wTextRow);
@@ -651,7 +651,7 @@ public class StirlingPdfStudioWindow : Window
         var optRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
 
         optRow.Children.Add(new TextBlock { Text = "Color: ", FontSize = 11, Foreground = TextSubtle, VerticalAlignment = VerticalAlignment.Center });
-        _cmbWatermarkColor = new ComboBox { Width = 110, Height = 26, Margin = new Thickness(0, 0, 16, 0) };
+        _cmbWatermarkColor = new ComboBox { Width = 120, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
         _cmbWatermarkColor.Items.Add("Red");
         _cmbWatermarkColor.Items.Add("Gray");
         _cmbWatermarkColor.Items.Add("Blue");
@@ -706,7 +706,7 @@ public class StirlingPdfStudioWindow : Window
 
         var rotRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         rotRow.Children.Add(new TextBlock { Text = "Rotation Angle: ", FontSize = 11.5, Foreground = TextSubtle, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-        _cmbRotateAngle = new ComboBox { Width = 150, Height = 28 };
+        _cmbRotateAngle = new ComboBox { Width = 165, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbRotateAngle.Items.Add("90\u00B0 Clockwise");
         _cmbRotateAngle.Items.Add("180\u00B0 (Upside Down)");
         _cmbRotateAngle.Items.Add("270\u00B0 (90\u00B0 Counter-CW)");

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -187,7 +187,7 @@ public partial class MainWindow
 
         var filterLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         filterLeft.Children.Add(new TextBlock { Text = "Filter Process:", FontSize = 11, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        _txtProcessFilter = new TextBox { Width = 220, Height = 28, FontSize = 11, VerticalContentAlignment = VerticalAlignment.Center };
+        _txtProcessFilter = new TextBox { Width = 220, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _txtProcessFilter.TextChanged += (s, e) => FilterProcessList();
         filterLeft.Children.Add(_txtProcessFilter);
 
@@ -1337,7 +1337,7 @@ public partial class MainWindow
 
         var filterLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         filterLeft.Children.Add(new TextBlock { Text = "Filter Sockets (IP, Port, Process):", FontSize = 11, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        _txtPortHunterFilter = new TextBox { Width = 260, Height = 28, FontSize = 11, VerticalContentAlignment = VerticalAlignment.Center };
+        _txtPortHunterFilter = new TextBox { Width = 260, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _txtPortHunterFilter.TextChanged += (s, e) => FilterSocketList();
         filterLeft.Children.Add(_txtPortHunterFilter);
 

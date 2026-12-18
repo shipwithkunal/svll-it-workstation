@@ -384,10 +384,7 @@ public partial class MainWindow
         root.Children.Add(kpiGrid);
 #endif
 
-        // ------------------ 1.9 Executive 1-Click Operations Deck ------------------
-        root.Children.Add(BuildExecutiveQuickOperationsDeck());
-
-        // ------------------ 2. Performance Metrics & Visual Waveforms (CPU, RAM, Net I/O) ------------------
+        // ------------------ 1.9 Performance Metrics & Visual Waveforms (CPU, RAM, Net I/O) ------------------
         var vitalsCard = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
@@ -412,7 +409,7 @@ public partial class MainWindow
         cpuNumRow.Children.Add(_lblCpuSub);
         cpuStack.Children.Add(cpuNumRow);
 
-        _cpuCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _cpuCanvas = new Canvas { Height = 56, Background = BgCardAlt, ClipToBounds = true };
         AddCanvasGridLines(_cpuCanvas);
         _cpuFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(90, 37, 99, 235), Color.FromArgb(10, 37, 99, 235), 90) };
         _cpuLine = new Polyline { Stroke = SvllLightBlue, StrokeThickness = 2 };
@@ -432,7 +429,7 @@ public partial class MainWindow
         ramNumRow.Children.Add(_lblRamSub);
         ramStack.Children.Add(ramNumRow);
 
-        _ramCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _ramCanvas = new Canvas { Height = 56, Background = BgCardAlt, ClipToBounds = true };
         AddCanvasGridLines(_ramCanvas);
         _ramFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(90, 26, 75, 178), Color.FromArgb(10, 26, 75, 178), 90) };
         _ramLine = new Polyline { Stroke = SvllBlue, StrokeThickness = 2 };
@@ -452,7 +449,7 @@ public partial class MainWindow
         netNumRow.Children.Add(_lblNetIoVal);
         netStack.Children.Add(netNumRow);
 
-        _netCanvas = new Canvas { Height = 56, Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)), ClipToBounds = true };
+        _netCanvas = new Canvas { Height = 56, Background = BgCardAlt, ClipToBounds = true };
         AddCanvasGridLines(_netCanvas);
         _netRxFill = new Polygon { Fill = new LinearGradientBrush(Color.FromArgb(70, 16, 185, 129), Color.FromArgb(10, 16, 185, 129), 90) };
         _netRxLine = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(16, 185, 129)), StrokeThickness = 2 }; // Green Download
@@ -466,6 +463,9 @@ public partial class MainWindow
 
         vitalsCard.Content = vitalsGrid;
         root.Children.Add(vitalsCard);
+
+        // ------------------ 2. Executive 1-Click Operations Deck ("WHAT DO YOU NEED TO FIX OR OPEN?") ------------------
+        root.Children.Add(BuildExecutiveQuickOperationsDeck());
 
         // ------------------ 3. Multi-Drive Storage Visualizer & Top Active Processes ------------------
         var middleGrid = new Grid { Margin = new Thickness(0, 0, 0, 14) };
@@ -868,16 +868,16 @@ public partial class MainWindow
         titleStack.Children.Add(new TextBlock
         {
             Text = "⚡ WHAT DO YOU NEED TO FIX OR OPEN?",
-            FontSize = 12,
+            FontSize = 13.5,
             FontWeight = FontWeights.Bold,
             Foreground = SvllBlue
         });
         titleStack.Children.Add(new TextBlock
         {
             Text = "1-click guided actions written in plain language for fast problem solving.",
-            FontSize = 10.5,
+            FontSize = 11.5,
             Foreground = TextSubtle,
-            Margin = new Thickness(0, 2, 0, 0)
+            Margin = new Thickness(0, 3, 0, 0)
         });
         headerRow.Children.Add(titleStack);
         root.Children.Add(headerRow);
@@ -889,12 +889,12 @@ public partial class MainWindow
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Action 1: Turbo RAM & CPU Boost
+        // Action 1: Turbo RAM & CPU Boost (Material 3 Filled Primary Hero CTA)
         var act1 = CreateActionTile(
             "⚡ PC Feels Slow or Laggy",
             "Free up memory & stop background slowdowns",
             "Boost Speed Now",
-            Wpf.Ui.Controls.ControlAppearance.Primary,
+            ButtonTone.M3Filled,
             async (btn) =>
             {
                 btn.IsEnabled = false;
@@ -914,112 +914,112 @@ public partial class MainWindow
         Grid.SetRow(act1, 0);
         grid.Children.Add(act1);
 
-        // Action 2: Clean Safe Temp Files
+        // Action 2: Clean Safe Temp Files (Material 3 Filled Tonal)
         var act2 = CreateActionTile(
             "🧹 Low Disk Space / Temp",
             "Safely clear Windows & user temp junk",
             "Clean Temp Files",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             async (btn) => await ExecuteQuickTempCleanAsync(btn));
         Grid.SetColumn(act2, 1);
         Grid.SetRow(act2, 0);
         grid.Children.Add(act2);
 
-        // Action 3: Flush DNS Resolver
+        // Action 3: Flush DNS Resolver (Material 3 Filled Tonal)
         var act3 = CreateActionTile(
             "🌐 Internet / ERP Not Opening",
             "Refresh DNS cache & clear stale lookups",
             "Flush DNS Cache",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             async (btn) => await ExecuteQuickFlushDnsAsync(btn));
         Grid.SetColumn(act3, 2);
         Grid.SetRow(act3, 0);
         grid.Children.Add(act3);
 
-        // Action 4: Reset Print Spooler
+        // Action 4: Reset Print Spooler (Material 3 Filled Tonal)
         var act4 = CreateActionTile(
             "🖨️ Printer Stuck or Offline",
             "Clear hung print jobs & restart spooler",
             "Reset Print Spooler",
-            Wpf.Ui.Controls.ControlAppearance.Caution,
+            ButtonTone.M3Tonal,
             async (btn) => await ExecuteQuickSpoolerRestartAsync(btn));
         Grid.SetColumn(act4, 3);
         Grid.SetRow(act4, 0);
         grid.Children.Add(act4);
 
-        // Action 5: Submit Helpdesk Ticket
+        // Action 5: Submit Helpdesk Ticket (Material 3 Filled Tonal)
         var act5 = CreateActionTile(
             "🎫 Need IT Engineer Help",
             "Report a problem with auto-diagnostics",
             "File Support Ticket ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("SubmitComplaint"));
         Grid.SetColumn(act5, 0);
         Grid.SetRow(act5, 1);
         grid.Children.Add(act5);
 
 #if BUILD_ADMIN
-        // Action 6: CCTV Video Wall (Admin Only)
+        // Action 6: CCTV Video Wall (Admin Only — Material 3 Filled Tonal)
         var act6 = CreateActionTile(
             "📹 CCTV Video Wall",
             "Open live branch camera matrix (46 NVRs)",
             "Launch CCTV Wall ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("CctvNvrMonitor"));
         Grid.SetColumn(act6, 1);
         Grid.SetRow(act6, 1);
         grid.Children.Add(act6);
 
-        // Action 7: USB Staging Depot (Admin Only)
+        // Action 7: USB Staging Depot (Admin Only — Material 3 Filled Tonal)
         var act7 = CreateActionTile(
             "📦 USB Staging Depot",
             "Deploy drivers & software packages",
             "Open USB Depot ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("UsbDepot"));
         Grid.SetColumn(act7, 2);
         Grid.SetRow(act7, 1);
         grid.Children.Add(act7);
 
-        // Action 8: Fleet Remote Control (Admin Only)
+        // Action 8: Fleet Remote Control (Admin Only — Material 3 Filled Tonal)
         var act8 = CreateActionTile(
             "👑 Fleet Command NOC",
             "60 FPS remote control & fleet status",
             "Open Fleet NOC ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("AdminCommandCenter"));
         Grid.SetColumn(act8, 3);
         Grid.SetRow(act8, 1);
         grid.Children.Add(act8);
 #else
-        // Action 6: Daily Problem Guides (User Friendly)
+        // Action 6: Daily Problem Guides (User Friendly — Material 3 Filled Tonal)
         var act6 = CreateActionTile(
             "💡 Self-Help Solutions",
             "Step-by-step fixes for common issues",
             "Open Help Guides ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("UserFixesGuide"));
         Grid.SetColumn(act6, 1);
         Grid.SetRow(act6, 1);
         grid.Children.Add(act6);
 
-        // Action 7: Speed & Wi-Fi Check (User Friendly)
+        // Action 7: Speed & Wi-Fi Check (User Friendly — Material 3 Filled Tonal)
         var act7 = CreateActionTile(
             "🚀 Slow Wi-Fi or Internet",
             "Test internet speed & Wi-Fi signal quality",
             "Run Speed Test ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("SpeedTest"));
         Grid.SetColumn(act7, 2);
         Grid.SetRow(act7, 1);
         grid.Children.Add(act7);
 
-        // Action 8: Request Live IT Remote Assistance (User Friendly)
+        // Action 8: Request Live IT Remote Assistance (User Friendly — Material 3 Filled Tonal)
         var act8 = CreateActionTile(
             "🛟 Live IT Remote Help",
             "Let IT Support view & assist your screen",
             "Request Assistance ➔",
-            Wpf.Ui.Controls.ControlAppearance.Secondary,
+            ButtonTone.M3Tonal,
             (btn) => NavigateTo("RemoteClient"));
         Grid.SetColumn(act8, 3);
         Grid.SetRow(act8, 1);
@@ -1031,45 +1031,46 @@ public partial class MainWindow
         return card;
     }
 
-    private FrameworkElement CreateActionTile(string title, string desc, string btnText, Wpf.Ui.Controls.ControlAppearance appearance, Action<Wpf.Ui.Controls.Button> onClick)
+    private FrameworkElement CreateActionTile(string title, string desc, string btnText, ButtonTone tone, Action<Wpf.Ui.Controls.Button> onClick)
     {
         var border = new Border
         {
             Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 8, 10, 8),
-            Margin = new Thickness(3)
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(12, 11, 12, 11),
+            Margin = new Thickness(4)
         };
 
         var sp = new StackPanel();
         sp.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 10.5,
+            FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark
         });
         sp.Children.Add(new TextBlock
         {
             Text = desc,
-            FontSize = 9.5,
+            FontSize = 11,
             Foreground = TextSubtle,
-            Margin = new Thickness(0, 2, 0, 6),
+            Margin = new Thickness(0, 3, 0, 10),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
 
         var btn = new Wpf.Ui.Controls.Button
         {
             Content = btnText,
-            FontSize = 10,
+            FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(8, 4, 8, 4),
-            Appearance = appearance,
+            Height = 34,
+            Padding = new Thickness(16, 4, 16, 4),
             HorizontalAlignment = HorizontalAlignment.Left,
             Cursor = Cursors.Hand
         };
+        SvllThemeEngine.ApplySemanticButtonTint(btn, tone, IsDarkMode);
         btn.Click += (s, e) => onClick(btn);
         sp.Children.Add(btn);
 
@@ -1125,7 +1126,7 @@ public partial class MainWindow
         finally
         {
             btn.IsEnabled = true;
-            btn.Content = "🧹 Clean";
+            btn.Content = "Clean Temp Files";
         }
     }
 
@@ -1146,7 +1147,7 @@ public partial class MainWindow
         finally
         {
             btn.IsEnabled = true;
-            btn.Content = "🌐 Flush";
+            btn.Content = "Flush DNS Cache";
         }
     }
 
@@ -1170,7 +1171,7 @@ public partial class MainWindow
         finally
         {
             btn.IsEnabled = true;
-            btn.Content = "🖨️ Spooler";
+            btn.Content = "Reset Print Spooler";
         }
     }
 
@@ -2182,6 +2183,7 @@ public partial class MainWindow
         AddQuickFeatureChip("🛟", "IT Remote Help", "OpenRemoteClient");
         AddQuickFeatureChip("💾", "Drive Health", "OpenStorageSmart");
 #if BUILD_ADMIN
+        AddQuickFeatureChip("📡", "24/7 Network Monitor", "OpenPingMonitor");
         AddQuickFeatureChip("🔌", "USB Depot", "OpenUsbDepot");
         AddQuickFeatureChip("🗑️", "Force App Purge", "OpenAppUninstaller");
         AddQuickFeatureChip("🛡️", "Security Shield", "OpenProcessShield");
@@ -2639,6 +2641,12 @@ public partial class MainWindow
                     _lblDashboardAiStatus.Text = "";
                 }
                 break;
+
+#if BUILD_ADMIN
+            case "OpenPingMonitor":
+                NavigateTo("PingMonitor");
+                break;
+#endif
 
             case "OpenTaskManager":
                 NavigateTo("TaskManager");

@@ -18,9 +18,9 @@
     <CodePage>65001</CodePage>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.5.6</Version>
-    <AssemblyVersion>1.5.6.0</AssemblyVersion>
-    <FileVersion>1.5.6.0</FileVersion>
+    <Version>1.6.1</Version>
+    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <FileVersion>1.6.1.0</FileVersion>
     <Authors>Kunal Turkar</Authors>
     <Company>Shree Vasu Logistics Limited</Company>
     <Product>SVLL IT Support Workstation</Product>
@@ -31,14 +31,20 @@
   <!-- Debug Configuration: Enables BUILD_ADMIN for development & unit testing -->
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <DefineConstants>BUILD_ADMIN;DEBUG</DefineConstants>
+    <Version>1.6.1</Version>
+    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <FileVersion>1.6.1.0</FileVersion>
   </PropertyGroup>
 
-  <!-- Admin Edition: Full feature set including Fleet Console, Admin Desk, Remote Control -->
+  <!-- Admin Edition: Full feature set including Fleet Console, Admin Desk, Remote Control & Hub 11 Sniffnet -->
   <PropertyGroup Condition="'$(Configuration)'=='AdminRelease'">
     <DefineConstants>BUILD_ADMIN;RELEASE</DefineConstants>
     <Optimize>true</Optimize>
     <AssemblyName>SVLL-IT-Workstation-Admin</AssemblyName>
     <Product>SVLL IT Workstation - Admin Edition</Product>
+    <Version>1.6.1</Version>
+    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <FileVersion>1.6.1.0</FileVersion>
   </PropertyGroup>
 
   <!-- User Edition: End-user tools only. No admin consoles, no fleet management. -->
@@ -47,6 +53,9 @@
     <Optimize>true</Optimize>
     <AssemblyName>SVLL-IT-Workstation-User</AssemblyName>
     <Product>SVLL IT Workstation - User Edition</Product>
+    <Version>1.6.1</Version>
+    <AssemblyVersion>1.6.1.0</AssemblyVersion>
+    <FileVersion>1.6.1.0</FileVersion>
   </PropertyGroup>
 
   <!-- Standard Release (legacy single-build, retains admin features) -->
@@ -81,6 +90,7 @@
 
   <ItemGroup>
     <None Include="tools\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="svll_core.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('svll_core.dll')" />
   </ItemGroup>
 
 </Project>

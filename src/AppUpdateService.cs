@@ -43,7 +43,8 @@ public sealed class AppUpdateCheckResult
 public static class AppUpdateService
 {
     public const string CanonicalRelayUrl = "http://192.168.10.222:5000";
-    public const string PrimaryGitHubRepo = "kunal-dev-stack/svll-it-workstation";
+    public const string PrimaryGitHubRepo = "shipwithkunal/svll-it-workstation";
+    public const string SecondaryGitHubRepo = "kunal-dev-stack/svll-it-workstation";
     public const string LegacyGitHubRepo = "kunal-dev-stack/svll-workstation";
 
     private static readonly Regex VersionTokenRegex = new(@"\bv?(\d+(?:\.\d+){1,3})\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -211,6 +212,7 @@ public static class AppUpdateService
         }
 
         string targetPath = Path.Combine(tempDir, safeName);
+        CleanupStaleTempInstallers(tempDir, targetPath);
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"SVLL-Workstation/{BuildConstants.AppVersion}");
@@ -298,24 +300,47 @@ public static class AppUpdateService
         });
     }
 
+    public static int CleanupStaleTempInstallers(string? tempDir = null, string? excludeFilePath = null)
+    {
+        int removed = 0;
+        try
+        {
+            string dir = string.IsNullOrWhiteSpace(tempDir) ? Path.GetTempPath() : tempDir;
+            if (!Directory.Exists(dir)) return 0;
+
+            string? normalizedExclude = null;
+            if (!string.IsNullOrWhiteSpace(excludeFilePath))
+            {
+                try { normalizedExclude = Path.GetFullPath(excludeFilePath); } catch { }
+            }
+
+            foreach (string pattern in new[] { "SVLL-IT-Workstation*Setup*.exe", "SVLL-Workstation*Setup*.exe" })
+            {
+                foreach (string file in Directory.GetFiles(dir, pattern))
+                {
+                    try
+                    {
+                        if (normalizedExclude != null &&
+                            string.Equals(Path.GetFullPath(file), normalizedExclude, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        File.Delete(file);
+                        removed++;
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+        return removed;
+    }
+
     private static void StopBackgroundScheduledTasksQuietly()
     {
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "schtasks.exe",
-                Arguments = "/End /TN \"SVLL-MeshAgent-Boot\"",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            })?.WaitForExit(1500);
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "schtasks.exe",
-                Arguments = "/End /TN \"SVLL-MeshAgent\"",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            })?.WaitForExit(1500);
+            NeonAgentService.CleanupLegacyStartupArtifacts();
         }
         catch
         {
@@ -403,10 +428,7 @@ public static class AppUpdateService
             using var doc = JsonDocument.Parse(verJson);
             var root = doc.RootElement;
 
-            string genericVer = root.TryGetProperty("version", out var vEl) ? NormalizeVersion(vEl.GetString()) : "";
-            string editionVerProp = isUser ? "userVersion" : "adminVersion";
-            string editionVer = root.TryGetProperty(editionVerProp, out var evEl) ? NormalizeVersion(evEl.GetString()) : "";
-            apiVersion = IsVersionGreater(editionVer, genericVer) ? editionVer : genericVer;
+            apiVersion = ResolveEditionVersionFromApiJson(root, isUser);
 
             string urlProp = isUser ? "userUrl" : "adminUrl";
             if (root.TryGetProperty(urlProp, out var uEl) && !string.IsNullOrWhiteSpace(uEl.GetString()))
@@ -459,7 +481,9 @@ public static class AppUpdateService
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(apiFileName))
+        // Prevent cross-edition file mismatches: only use apiFileName if it belongs to this edition
+        if (string.IsNullOrWhiteSpace(apiFileName) ||
+            !apiFileName.Contains(editionKey, StringComparison.OrdinalIgnoreCase))
         {
             apiFileName = $"SVLL-IT-Workstation-{editionKey}-v{resolvedVersion}-Setup.exe";
         }
@@ -475,6 +499,8 @@ public static class AppUpdateService
                 : $"{baseUrl}/{apiDownloadPath.TrimStart('/')}"
         };
 
+        bool sawExplicit404OrOlder = false;
+        bool sawMethodNotAllowed = false;
         foreach (string candidateUrl in relayDownloadCandidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             try
@@ -483,6 +509,10 @@ public static class AppUpdateService
                 using var headResp = await client.SendAsync(headReq, ct).ConfigureAwait(false);
                 if (!headResp.IsSuccessStatusCode)
                 {
+                    if (headResp.StatusCode == HttpStatusCode.MethodNotAllowed)
+                        sawMethodNotAllowed = true;
+                    else if (headResp.StatusCode == HttpStatusCode.NotFound || headResp.StatusCode == HttpStatusCode.Gone)
+                        sawExplicit404OrOlder = true;
                     continue;
                 }
 
@@ -490,10 +520,18 @@ public static class AppUpdateService
                     ?? headResp.Content.Headers.ContentDisposition?.FileName?.Trim('"');
                 if (!string.IsNullOrWhiteSpace(dispFileName))
                 {
+                    if ((isUser && dispFileName.Contains("Admin", StringComparison.OrdinalIgnoreCase)) ||
+                        (!isUser && dispFileName.Contains("User", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        sawExplicit404OrOlder = true;
+                        continue;
+                    }
+
                     string dispVer = ExtractVersionFromRelayScript(dispFileName);
                     if (!string.IsNullOrEmpty(dispVer) && CompareVersions(dispVer, resolvedVersion) < 0)
                     {
                         // Skip legacy /download/user or /download/admin route if it serves an older build than advertised
+                        sawExplicit404OrOlder = true;
                         continue;
                     }
                 }
@@ -508,6 +546,10 @@ public static class AppUpdateService
 
         if (string.IsNullOrWhiteSpace(fullDownloadUrl))
         {
+            if (sawExplicit404OrOlder && !sawMethodNotAllowed)
+            {
+                return null;
+            }
             fullDownloadUrl = $"{baseUrl}/downloads/{apiFileName}";
         }
 
@@ -523,6 +565,37 @@ public static class AppUpdateService
                 ? $"Official SVLL {editionKey} Edition v{resolvedVersion} ready on local relay server ({baseUrl}) — supports 1-click setup or `irm {scriptUrl} | iex`."
                 : apiNotes
         };
+    }
+
+    public static string ResolveEditionVersionFromApiJson(JsonElement root, bool isUser)
+    {
+        string editionVerProp = isUser ? "userVersion" : "adminVersion";
+        if (root.TryGetProperty(editionVerProp, out var evEl))
+        {
+            string editionVer = NormalizeVersion(evEl.GetString());
+            if (!string.IsNullOrEmpty(editionVer))
+            {
+                return editionVer;
+            }
+        }
+
+        string genericVer = root.TryGetProperty("version", out var vEl) ? NormalizeVersion(vEl.GetString()) : "";
+        if (string.IsNullOrEmpty(genericVer))
+        {
+            return "";
+        }
+
+        // Prevent User edition from falsely treating an Admin-only generic 'version' field as a User update
+        if (isUser && root.TryGetProperty("adminVersion", out var avEl))
+        {
+            string adminVer = NormalizeVersion(avEl.GetString());
+            if (!string.IsNullOrEmpty(adminVer) && string.Equals(genericVer, adminVer, StringComparison.OrdinalIgnoreCase))
+            {
+                return "";
+            }
+        }
+
+        return genericVer;
     }
 
     public static string ExtractVersionFromRelayScript(string scriptText)
@@ -573,7 +646,7 @@ public static class AppUpdateService
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"SVLL-Workstation/{NormalizeVersion(installedVersion)}");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
-        foreach (string repo in new[] { PrimaryGitHubRepo, LegacyGitHubRepo })
+        foreach (string repo in new[] { PrimaryGitHubRepo, SecondaryGitHubRepo, LegacyGitHubRepo })
         {
             try
             {
@@ -631,6 +704,11 @@ public static class AppUpdateService
                             }
                         }
                     }
+                }
+
+                if (string.IsNullOrWhiteSpace(downloadUrl))
+                {
+                    continue;
                 }
 
                 return new AppUpdateInfo

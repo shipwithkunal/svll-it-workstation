@@ -315,8 +315,9 @@ public partial class MainWindow
 
         _cmbUsbDrives = new ComboBox
         {
-            FontSize = 11,
-            Height = 28,
+            FontSize = 12,
+            Height = 36,
+            Padding = new Thickness(10, 4, 26, 4),
             VerticalContentAlignment = VerticalAlignment.Center
         };
         _cmbUsbDrives.SelectionChanged += (s, e) => OnUsbDriveSelectionChanged();

@@ -7,6 +7,7 @@ using SVLL_IT_Workstation.Models;
 
 namespace SVLL_IT_Workstation.Tests
 {
+    [Collection("WpfSta")]
     public class CctvNvrTests
     {
         [Fact]
@@ -268,51 +269,41 @@ namespace SVLL_IT_Workstation.Tests
         [Fact]
         public void BuildCctvNvrMonitorView_OpensWithZeroAutoLoadedChannels_AndAllowsLiveUnlockRecovery()
         {
-            Exception? threadEx = null;
-            var t = new System.Threading.Thread(() =>
+            WpfStaFixture.RunOnStaThread(() =>
             {
-                try
-                {
-                    if (System.Windows.Application.Current == null)
-                    {
-                        new System.Windows.Application();
-                    }
+                AdminAuthService.Instance.LockAdmin();
+                var win = new MainWindow(Array.Empty<string>());
+                var view = win.BuildCctvNvrMonitorView() as System.Windows.Controls.Grid;
+                Assert.NotNull(view);
+                Assert.Single(view.Children); // Lock screen hosted initially
 
-                    AdminAuthService.Instance.LockAdmin();
-                    var win = new MainWindow(Array.Empty<string>());
-                    var view = win.BuildCctvNvrMonitorView() as System.Windows.Controls.Grid;
-                    Assert.NotNull(view);
-                    Assert.Single(view.Children); // Lock screen hosted initially
+                // First unlock -> Live Video Wall is built, hosted, and opens 0 cameras automatically
+                AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
+                Assert.True(win.IsCctvLiveWallHosted);
+                Assert.Equal(0, win.CctvAssignedSlotCount);
 
-                    // First unlock -> Live Video Wall is built, hosted, and opens 0 cameras automatically
-                    AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
-                    Assert.True(win.IsCctvLiveWallHosted);
-                    Assert.Equal(0, win.CctvAssignedSlotCount);
+                // Lock again, then re-unlock -> Live Video Wall MUST re-host and show cleanly (regression check)
+                AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
+                AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
+                Assert.True(win.IsCctvLiveWallHosted);
+                Assert.Equal(0, win.CctvAssignedSlotCount);
 
-                    // Lock again, then re-unlock -> Live Video Wall MUST re-host and show cleanly (regression check)
-                    AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
-                    AdminAuthService.Instance.SetAdminUnlockedForTesting(true);
-                    Assert.True(win.IsCctvLiveWallHosted);
-                    Assert.Equal(0, win.CctvAssignedSlotCount);
-
-                    // Cleanly dispose any resources created by MainWindow test instance
-                    AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
-                    win.Close();
-                    win.DisposeCctvResources();
-                }
-                catch (Exception ex)
-                {
-                    threadEx = ex;
-                }
+                // Cleanly dispose any resources created by MainWindow test instance
+                AdminAuthService.Instance.SetAdminUnlockedForTesting(false);
+                win.Close();
+                win.DisposeCctvResources();
             });
-            t.SetApartmentState(System.Threading.ApartmentState.STA);
-            t.Start();
-            t.Join();
+        }
 
-            if (threadEx != null)
-            {
-                throw new Xunit.Sdk.XunitException($"STA WPF test threw exception: {threadEx}");
-            }
+        [Theory]
+        [InlineData("192.168.10.200", 220)]
+        [InlineData("10.0.5.12", 220)]
+        [InlineData("172.16.4.9", 220)]
+        [InlineData("203.0.113.50", 550)]
+        [InlineData("nvr.branch.example.com", 550)]
+        public void GetAdaptiveRtspCachingMs_ReturnsLowerDelayForLanAndSafeBufferForWan(string host, int expectedMs)
+        {
+            Assert.Equal(expectedMs, NvrStreamHelper.GetAdaptiveRtspCachingMs(host));
         }
     }
 }

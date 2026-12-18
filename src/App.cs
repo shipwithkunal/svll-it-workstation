@@ -88,6 +88,7 @@ public class App : Application
                     try
                     {
                         var toolApp = new App();
+                        SvllThemeEngine.InitializeFluentResources(toolApp, isDark: false);
                         if (targetTool.Contains("stirling"))
                         {
                             string[] stirlingCandidates = new[]
@@ -182,6 +183,18 @@ public class App : Application
             }
         }
 
+        try
+        {
+            string profileDir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SVLL_IT_Workstation",
+                "JitProfile");
+            System.IO.Directory.CreateDirectory(profileDir);
+            System.Runtime.ProfileOptimization.SetProfileRoot(profileDir);
+            System.Runtime.ProfileOptimization.StartProfile("svll_workstation.jitprofile");
+        }
+        catch { }
+
         AppDomain.CurrentDomain.UnhandledException += (object sender, UnhandledExceptionEventArgs e) =>
         {
             MessageBox.Show($"Fatal System Exception:\n{e.ExceptionObject}", "SVLL Fatal Error", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -190,6 +203,7 @@ public class App : Application
         try
         {
             var app = new App();
+            SvllThemeEngine.InitializeFluentResources(app, isDark: false);
             app.DispatcherUnhandledException += (object sender, DispatcherUnhandledExceptionEventArgs e) =>
             {
                 MessageBox.Show($"UI Thread Exception:\n{e.Exception.Message}\n\nStack:\n{e.Exception.StackTrace}", "SVLL UI Exception", MessageBoxButton.OK, MessageBoxImage.Warning);

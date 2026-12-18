@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -135,7 +135,10 @@ public class ProfileEditorDialog : Window
 		};
 		_cmbSubnet = new ComboBox
 		{
-			Height = 28.0,
+			Height = 36.0,
+			FontSize = 12.5,
+			Padding = new Thickness(10.0, 4.0, 28.0, 4.0),
+			VerticalContentAlignment = VerticalAlignment.Center,
 			IsEditable = true,
 			Margin = new Thickness(0.0, 0.0, 0.0, 6.0)
 		};

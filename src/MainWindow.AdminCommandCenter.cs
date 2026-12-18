@@ -155,7 +155,7 @@ public partial class MainWindow
         _hub7RefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _hub7RefreshTimer.Tick += async (s, e) =>
         {
-            if (WindowState == WindowState.Minimized) return;
+            if (WindowState == WindowState.Minimized || _hub7DeviceListPanel?.IsVisible != true) return;
             await CloudSyncService.Instance.PollFleetAsync();
             Hub7RenderDeviceCards();
             Hub7UpdateCounters();
@@ -249,14 +249,14 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center
         });
         titleRow.Children.Add(Hub7Badge("HUB 7", Color.FromRgb(30, 64, 175), Color.FromRgb(219, 234, 254)));
-        titleRow.Children.Add(Hub7Badge("MESH ACTIVE", Color.FromRgb(5, 150, 105), Color.FromRgb(209, 250, 229)));
-        titleRow.Children.Add(Hub7Badge("AEGISMESH 60FPS", Color.FromRgb(124, 58, 237), Color.FromRgb(237, 233, 254)));
+        titleRow.Children.Add(Hub7Badge("NEON AGENT ACTIVE", Color.FromRgb(5, 150, 105), Color.FromRgb(209, 250, 229)));
+        titleRow.Children.Add(Hub7Badge("NEON 60FPS", Color.FromRgb(124, 58, 237), Color.FromRgb(237, 233, 254)));
         titleRow.Children.Add(Hub7Badge("CLOUDFLARE WAN", Color.FromRgb(234, 88, 12), Color.FromRgb(255, 237, 213)));
         left.Children.Add(titleRow);
 
         left.Children.Add(new TextBlock
         {
-            Text = "Enterprise Zero-Touch Remote Desktop • Inbuilt Mesh Listener • Live Fleet Telemetry",
+            Text = "Enterprise Zero-Touch Remote Desktop • Inbuilt NEON Agent Listener • Live Fleet Telemetry",
             FontSize = 11,
             Foreground = TextSubtle
         });
@@ -265,11 +265,11 @@ public partial class MainWindow
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        // Mesh Listener Dialog Button
-        var btnMeshInfo = Hub7HeaderButton("🛰️ Mesh Listener: :5055", new SolidColorBrush(Color.FromRgb(245, 243, 255)), new SolidColorBrush(Color.FromRgb(124, 58, 237)), () =>
+        // NEON Agent Listener Dialog Button
+        var btnMeshInfo = Hub7HeaderButton("🛰️ NEON Listener: :5055", new SolidColorBrush(Color.FromRgb(245, 243, 255)), new SolidColorBrush(Color.FromRgb(124, 58, 237)), () =>
         {
             ShowInbuiltMeshListenerDialog();
-        }, "View Inbuilt Mesh Listener details & live connected sockets");
+        }, "View Inbuilt NEON Agent Listener details & live connected sockets");
         right.Children.Add(btnMeshInfo);
 
         // Sync Fleet Button
@@ -440,14 +440,14 @@ public partial class MainWindow
         var subRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
         subRow.Children.Add(new TextBlock
         {
-            Text = $"🛰️ Inbuilt Mesh Listener: {(meshOk ? $"ONLINE (Port {SvllMeshListener.Instance.ActivePort}) • {meshCount} Agent(s) Active" : "OFFLINE")}",
+            Text = $"🛰️ Inbuilt NEON Agent Listener: {(meshOk ? $"ONLINE (Port {SvllMeshListener.Instance.ActivePort}) • {meshCount} Agent(s) Active" : "OFFLINE")}",
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = meshOk ? new SolidColorBrush(Color.FromRgb(109, 40, 217)) : TextSubtle
         });
         subRow.Children.Add(new TextBlock
         {
-            Text = "  •  Fleet auto-syncs every 15s  •  AegisMesh Cloudflare Gateway active",
+            Text = "  •  Fleet auto-syncs every 15s  •  NEON Agent Cloudflare Gateway active",
             FontSize = 10,
             Foreground = TextSubtle
         });
@@ -514,7 +514,7 @@ public partial class MainWindow
         {
             ("🖥️", "TOTAL FLEET", _hub7TotalCounter, "Registered workstations", Color.FromRgb(239, 246, 255), Color.FromRgb(191, 219, 254)),
             ("🟢", "ONLINE NOW", _hub7OnlineCounter, "Ready for 1-click remote", Color.FromRgb(240, 253, 244), Color.FromRgb(187, 247, 208)),
-            ("🛰️", "MESH CONNECTED", _hub7MeshCounter, "Live sockets on port 5055", Color.FromRgb(245, 243, 255), Color.FromRgb(221, 214, 254)),
+            ("🛰️", "NEON AGENT LIVE", _hub7MeshCounter, "Live sockets on port 5055", Color.FromRgb(245, 243, 255), Color.FromRgb(221, 214, 254)),
             ("🚨", "NEED ASSISTANCE", _hub7AlertCounter, "Active user support beacons", Color.FromRgb(254, 242, 242), Color.FromRgb(254, 202, 202))
         };
 
@@ -696,14 +696,15 @@ public partial class MainWindow
 
         _trModeCombo = new ComboBox
         {
-            Height = 32,
-            FontSize = 11.5,
+            Height = 36,
+            FontSize = 12.5,
+            Padding = new Thickness(10, 4, 28, 4),
             Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
             Foreground = TextDark,
             VerticalContentAlignment = VerticalAlignment.Center
         };
         _trModeCombo.Items.Add("🌐 MeshCentral HTML5 Remote Portal (Browser)");
-        _trModeCombo.Items.Add("⚡ AegisMesh Remote Desktop (Direct 60 FPS)");
+        _trModeCombo.Items.Add("⚡ NEON Agent Remote Desktop (Direct 60 FPS)");
         _trModeCombo.Items.Add("🪟 Windows RDP (MSTSC Port 3389)");
         _trModeCombo.Items.Add("🔴 AnyDesk Fallback");
         _trModeCombo.SelectedIndex = 0; // Default to MeshCentral Portal
@@ -1049,9 +1050,9 @@ public partial class MainWindow
             string relayUrl = AdminAuthService.Instance.GetRelayServerUrl();
             if (string.IsNullOrEmpty(relayUrl)) relayUrl = BuildConstants.DefaultRelayUrl;
 
-            sStack.Children.Add(CreateTelemStatusLine("🛰️ Inbuilt Mesh Listener:", $"Port {SvllMeshListener.Instance.ActivePort} (Direct LAN Sockets)", Color.FromRgb(56, 189, 248)));
+            sStack.Children.Add(CreateTelemStatusLine("🛰️ Inbuilt NEON Listener:", $"Port {SvllMeshListener.Instance.ActivePort} (Direct LAN Sockets)", Color.FromRgb(56, 189, 248)));
             sStack.Children.Add(CreateTelemStatusLine("🌐 Cloudflare WAN Gateway:", relayUrl.Replace("https://", ""), Color.FromRgb(34, 197, 94)));
-            sStack.Children.Add(CreateTelemStatusLine("⚡ Zero-Touch Protocol:", "AegisMesh 60 FPS Direct LAN & WAN", Color.FromRgb(168, 85, 247)));
+            sStack.Children.Add(CreateTelemStatusLine("⚡ Zero-Touch Protocol:", "NEON Agent 60 FPS Direct LAN & WAN", Color.FromRgb(168, 85, 247)));
 
             summaryCard.Child = sStack;
             p.Children.Add(summaryCard);
@@ -1158,7 +1159,7 @@ public partial class MainWindow
         // Readiness pills
         var pillRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 6) };
         bool meshLive = SvllMeshListener.Instance.GetClient(dev.Hostname) != null;
-        pillRow.Children.Add(Hub7Badge(meshLive ? "🛰️ MESH READY" : "🛰️ MESH AGENT IDLE", meshLive ? Color.FromRgb(16, 185, 129) : Color.FromRgb(148, 163, 184), Color.FromArgb(30, 148, 163, 184)));
+        pillRow.Children.Add(Hub7Badge(meshLive ? "🛰️ NEON AGENT READY" : "🛰️ NEON AGENT IDLE", meshLive ? Color.FromRgb(16, 185, 129) : Color.FromRgb(148, 163, 184), Color.FromArgb(30, 148, 163, 184)));
 
         if (!string.IsNullOrEmpty(dev.RemoteId))
             pillRow.Children.Add(Hub7Badge($"⚡ ID: {dev.RemoteId}", Color.FromRgb(56, 189, 248), Color.FromArgb(30, 56, 189, 248)));
@@ -1169,7 +1170,7 @@ public partial class MainWindow
         var telemActionRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
         var btnTelemConnect = new Button
         {
-            Content = "⚡ Connect AegisMesh",
+            Content = "⚡ Connect NEON Agent",
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
@@ -1358,9 +1359,10 @@ public partial class MainWindow
         // Branch Filter Dropdown
         _hub7BranchFilter = new ComboBox
         {
-            Width = 130,
-            Height = 28,
-            FontSize = 11,
+            Width = 148,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };
@@ -1378,7 +1380,7 @@ public partial class MainWindow
         toolRight.Children.Add(Hub7FilterPill("ALL", "All", true));
         toolRight.Children.Add(Hub7FilterPill("ONLINE", "🟢 Online", false));
         toolRight.Children.Add(Hub7FilterPill("ALERTS", "🚨 Alerts", false));
-        toolRight.Children.Add(Hub7FilterPill("MESH", "🛰️ Mesh", false));
+        toolRight.Children.Add(Hub7FilterPill("MESH", "🛰️ NEON Agent", false));
 
         Grid.SetColumn(toolRight, 1);
         toolGrid.Children.Add(toolRight);
@@ -1623,7 +1625,7 @@ public partial class MainWindow
             idRow.Children.Add(btnCopyId);
         }
 
-        idRow.Children.Add(Hub7Badge(hasMesh ? "🛰️ MESH ACTIVE" : "🛰️ MESH IDLE",
+        idRow.Children.Add(Hub7Badge(hasMesh ? "🛰️ NEON AGENT ACTIVE" : "🛰️ NEON AGENT IDLE",
             hasMesh ? Color.FromRgb(16, 185, 129) : Color.FromRgb(148, 163, 184),
             hasMesh ? Color.FromRgb(209, 250, 229) : Color.FromRgb(241, 245, 249)));
 
@@ -1631,7 +1633,7 @@ public partial class MainWindow
 
         idStack.Children.Add(new TextBlock
         {
-            Text = $"Last seen: {dev.LastSeen:HH:mm:ss}  •  AegisMesh Active",
+            Text = $"Last seen: {dev.LastSeen:HH:mm:ss}  •  NEON Agent Active",
             FontSize = 9.5,
             Foreground = TextSubtle,
             Margin = new Thickness(0, 2, 0, 0)
@@ -1993,7 +1995,7 @@ public partial class MainWindow
 
             bool sent = await SvllMeshListener.Instance.SendMessageToUserAsync(target, "SVLL IT Workstation Alert", msg);
             if (sent) MessageBox.Show($"Message successfully sent to {target}!", "Sent", MessageBoxButton.OK, MessageBoxImage.Information);
-            else MessageBox.Show($"Could not deliver directly via Inbuilt Mesh Socket.\nEnsure target is connected on Port 5055.", "Notice", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else MessageBox.Show($"Could not deliver directly via Inbuilt NEON Agent Socket.\nEnsure target is connected on Port 5055.", "Notice", MessageBoxButton.OK, MessageBoxImage.Warning);
         };
         p.Children.Add(btnSend);
 
@@ -2005,7 +2007,7 @@ public partial class MainWindow
     {
         var win = new Window
         {
-            Title = "SVLL Inbuilt Mesh Listener — Live Sockets Monitor",
+            Title = "SVLL Inbuilt NEON Agent Listener — Live Sockets Monitor",
             Width = 560,
             Height = 440,
             WindowStartupLocation = WindowStartupLocation.CenterScreen
@@ -2014,7 +2016,7 @@ public partial class MainWindow
         var p = new StackPanel { Margin = new Thickness(16) };
         p.Children.Add(new TextBlock
         {
-            Text = "🛰️ Inbuilt SVLL Mesh Agent Listener",
+            Text = "🛰️ Inbuilt SVLL NEON Agent Listener",
             FontSize = 16,
             FontWeight = FontWeights.ExtraBold,
             Foreground = TextDark

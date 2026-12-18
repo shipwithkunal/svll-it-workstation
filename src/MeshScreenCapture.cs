@@ -201,6 +201,25 @@ public static class MeshScreenCapture
 
         long clampedQuality = Math.Clamp(quality, 15, 95);
 
+        // Fast Path: Native Rust DXGI Desktop Duplication + SIMD JPEG encoder (1-3ms vs 15-40ms GDI)
+        if (monitorIndex >= 0)
+        {
+            bool keepAliveDue = (DateTime.UtcNow - _lastEncodedUtc).TotalMilliseconds >= 1500;
+            if (SvllNativeCore.TryCaptureDxgiJpeg(
+                monitorIndex,
+                maxTargetWidth,
+                clampedQuality,
+                forceEncode || keepAliveDue,
+                out var dxgiResult))
+            {
+                if (!dxgiResult.Unchanged)
+                {
+                    _lastEncodedUtc = DateTime.UtcNow;
+                }
+                return dxgiResult;
+            }
+        }
+
         lock (_captureLock)
         {
             try

@@ -291,8 +291,10 @@ public partial class MainWindow
         catStack.Children.Add(new TextBlock { Text = "FILTER BY DOMAIN / CATEGORY:", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = TextSubtle, Margin = new Thickness(0, 0, 0, 4) });
         _cmbSecretCategory = new ComboBox
         {
-            Height = 32,
-            FontSize = 12,
+            Height = 36,
+            FontSize = 12.5,
+            Padding = new Thickness(10, 4, 28, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             BorderBrush = BorderMuted
         };
         _cmbSecretCategory.Items.Add("All Categories");

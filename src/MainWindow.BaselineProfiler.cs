@@ -108,12 +108,14 @@ public partial class MainWindow
 
         _profileSelectorCombo = new ComboBox
         {
-            Width = 280,
-            Height = 32,
+            Width = 290,
+            Height = 36,
+            Padding = new Thickness(10, 4, 26, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Background = BgCardAlt,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
-            FontSize = 12
+            FontSize = 12.5
         };
         _profileSelectorCombo.Items.Add("🏢 SVLL Enterprise Standard (General Office)");
         _profileSelectorCombo.Items.Add("🚀 SVLL High-Performance (CAD, Heavy Compute)");

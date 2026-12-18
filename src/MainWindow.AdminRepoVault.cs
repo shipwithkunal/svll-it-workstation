@@ -433,8 +433,10 @@ public partial class MainWindow
 
         _cmbRepoCategoryFilter = new ComboBox
         {
-            Height = 28,
-            FontSize = 11.5,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 10, 0)
         };
         _cmbRepoCategoryFilter.Items.Add("All Categories");
@@ -1234,15 +1236,15 @@ public partial class MainWindow
         var stack = new StackPanel { Margin = new Thickness(18) };
 
         stack.Children.Add(new TextBlock { Text = "GitHub Repository URL:", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        var txtUrl = new TextBox { Height = 28, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 10), Text = "https://github.com/" };
+        var txtUrl = new TextBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 10), Text = "https://github.com/" };
         stack.Children.Add(txtUrl);
 
         stack.Children.Add(new TextBlock { Text = "Tool / Repository Name:", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        var txtName = new TextBox { Height = 28, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 10) };
+        var txtName = new TextBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
         stack.Children.Add(txtName);
 
         stack.Children.Add(new TextBlock { Text = "Category:", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        var cmbCat = new ComboBox { Height = 28, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 10) };
+        var cmbCat = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
         cmbCat.Items.Add("Document & PDF Utility");
         cmbCat.Items.Add("Networking & Accelerators");
         cmbCat.Items.Add("Sysadmin & Security Knowledge");
@@ -1257,7 +1259,7 @@ public partial class MainWindow
         stack.Children.Add(txtDesc);
 
         stack.Children.Add(new TextBlock { Text = "Tags (comma separated):", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        var txtTags = new TextBox { Height = 28, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 12) };
+        var txtTags = new TextBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
         stack.Children.Add(txtTags);
 
         var chkCloneNow = new CheckBox { Content = "Clone repository locally immediately (git clone --depth 1)", IsChecked = true, Margin = new Thickness(0, 0, 0, 14) };

@@ -40,7 +40,50 @@ public partial class MainWindow
     // LibVLC Global Engine (lazy-loaded on first CCTV unlock/use)
     private static bool _libVlcCoreInitialized = false;
     private static LibVLC? _globalLibVLC;
-    private static readonly SemaphoreSlim _streamStartGate = new(4, 4);
+    private static readonly SemaphoreSlim _streamStartGate = new(6, 6);
+
+    private static void StopPlayerOffThread(MediaPlayer? mp, bool disposeAfter = false)
+    {
+        if (mp == null) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                {
+                    mp.Stop();
+                }
+                if (disposeAfter)
+                {
+                    mp.Dispose();
+                }
+            }
+            catch { }
+        });
+    }
+
+    private static void StopPlayersOffThread(List<MediaPlayer> players, bool disposeAfter = false)
+    {
+        if (players == null || players.Count == 0) return;
+        _ = Task.Run(() =>
+        {
+            foreach (var mp in players)
+            {
+                try
+                {
+                    if (mp != null && mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
+                    {
+                        mp.Stop();
+                    }
+                    if (disposeAfter)
+                    {
+                        mp?.Dispose();
+                    }
+                }
+                catch { }
+            }
+        });
+    }
 
     // Live Grid & Monitoring State (Default: lightweight 2x2 empty grid with ZERO auto-opened cameras)
     private int _cctvGridSize = 4; // Dynamically supports 1x1, 2x2, 3x3, 4x4, 5x5, 6x6 (36), 7x7 (49), 8x8 (64)
@@ -289,8 +332,9 @@ public partial class MainWindow
         }
         if (_playbackMediaPlayer != null)
         {
-            try { if (_playbackMediaPlayer.NativeReference != IntPtr.Zero) _playbackMediaPlayer.Stop(); _playbackMediaPlayer.Dispose(); } catch { }
+            var oldPb = _playbackMediaPlayer;
             _playbackMediaPlayer = null;
+            StopPlayerOffThread(oldPb, disposeAfter: true);
         }
         if (_fallbackPlaybackMediaElement != null)
         {
@@ -1161,7 +1205,7 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 4, 0)
         });
 
-        _cctvEngineCombo = new ComboBox { Height = 28, FontSize = 11, VerticalContentAlignment = VerticalAlignment.Center };
+        _cctvEngineCombo = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cctvEngineCombo.Items.Add("⚡ Smooth Hardware Stream (RTSP 30 FPS)");
         _cctvEngineCombo.Items.Add("📷 Low-Bandwidth Snapshot Mode");
         _cctvEngineCombo.SelectedIndex = 0;
@@ -3011,14 +3055,12 @@ public partial class MainWindow
 
         if (_cctvGridSize == 1)
         {
-            // In 1x1 Focus mode, only keep the selected slot's stream active
-            foreach (var kvp in _slotMediaPlayers)
-            {
-                if (kvp.Key != _cctvSelectedSlot)
-                {
-                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
-                }
-            }
+            // In 1x1 Focus mode, only keep the selected slot's stream active (stop others off UI thread)
+            var toStop = _slotMediaPlayers
+                .Where(kvp => kvp.Key != _cctvSelectedSlot && kvp.Value != null)
+                .Select(kvp => kvp.Value)
+                .ToList();
+            StopPlayersOffThread(toStop, disposeAfter: false);
 
             int slotIdx = _cctvSelectedSlot;
             var cellUi = BuildCameraCellUi(slotIdx);
@@ -3028,16 +3070,18 @@ public partial class MainWindow
         }
         else
         {
-            // Stop and dispose excess media players outside current multi-grid cell count to save RAM
+            // Stop and dispose excess media players outside current multi-grid cell count off UI thread
             var excessKeys = _slotMediaPlayers.Keys.Where(k => k >= totalCells).ToList();
+            var toDispose = new List<MediaPlayer>();
             foreach (int k in excessKeys)
             {
                 if (_slotMediaPlayers.TryGetValue(k, out var mp))
                 {
-                    try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); mp.Dispose(); } catch { }
+                    toDispose.Add(mp);
                     _slotMediaPlayers.Remove(k);
                 }
             }
+            StopPlayersOffThread(toDispose, disposeAfter: true);
 
             for (int i = 0; i < totalCells; i++)
             {
@@ -3772,7 +3816,26 @@ public partial class MainWindow
                 gateAcquired = true;
                 if (slotIndex > 0)
                 {
-                    await Task.Delay(35, token);
+                    await Task.Delay(15, token);
+                }
+                if (token.IsCancellationRequested) return;
+
+                // Stop any previously active player for this slot OFF the UI thread before dispatching Play
+                MediaPlayer? existingMp = null;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    _slotMediaPlayers.TryGetValue(slotIndex, out existingMp);
+                });
+                if (existingMp != null)
+                {
+                    try
+                    {
+                        if (existingMp.NativeReference != IntPtr.Zero && existingMp.IsPlaying)
+                        {
+                            existingMp.Stop();
+                        }
+                    }
+                    catch { }
                 }
                 if (token.IsCancellationRequested) return;
 
@@ -3785,15 +3848,6 @@ public partial class MainWindow
                         var (mp, vv) = EnsureSlotVideoViewAndPlayer(slotIndex);
                         if (mp == null || vv == null) return;
 
-                        try
-                        {
-                            if (mp.NativeReference != IntPtr.Zero && mp.IsPlaying)
-                            {
-                                mp.Stop();
-                            }
-                        }
-                        catch { }
-
                         Action startPlay = () =>
                         {
                             if (token.IsCancellationRequested) return;
@@ -3802,11 +3856,12 @@ public partial class MainWindow
                                 vv.MediaPlayer = mp;
                                 var streamQuality = (_cctvGridSize == 1) ? StreamQuality.MainStream : StreamQuality.SubStream;
                                 string rtspUrl = NvrStreamHelper.BuildRtspUrl(device, channel, streamQuality);
+                                int cachingMs = NvrStreamHelper.GetAdaptiveRtspCachingMs(device.CleanHost);
 
                                 using var media = new Media(_globalLibVLC, rtspUrl, FromType.FromLocation);
                                 media.AddOption(":rtsp-tcp");
-                                media.AddOption(":network-caching=250");
-                                media.AddOption(":live-caching=250");
+                                media.AddOption($":network-caching={cachingMs}");
+                                media.AddOption($":live-caching={cachingMs}");
                                 media.AddOption(":clock-jitter=0");
                                 media.AddOption(":clock-synchro=0");
                                 media.AddOption(":drop-late-frames");
@@ -3944,14 +3999,12 @@ public partial class MainWindow
             // In 1x1 Focus mode, ONLY stream the selected slot inside the embedded host!
             int targetSlot = _cctvSelectedSlot;
 
-            // Stop all other slots to prevent LibVLC from opening detached Direct3D11 popup windows
-            foreach (var kvp in _slotMediaPlayers)
-            {
-                if (kvp.Key != targetSlot)
-                {
-                    try { if (kvp.Value.NativeReference != IntPtr.Zero) kvp.Value.Stop(); } catch { }
-                }
-            }
+            // Stop all other slots off UI thread to prevent LibVLC from opening detached Direct3D11 popup windows
+            var otherPlayers = _slotMediaPlayers
+                .Where(kvp => kvp.Key != targetSlot && kvp.Value != null)
+                .Select(kvp => kvp.Value)
+                .ToList();
+            StopPlayersOffThread(otherPlayers, disposeAfter: false);
 
             if (_cctvSlots.TryGetValue(targetSlot, out var selSlot))
             {
@@ -3965,6 +4018,7 @@ public partial class MainWindow
             return;
         }
 
+        var extraPlayersToStop = new List<MediaPlayer>();
         foreach (var kvp in _cctvSlots)
         {
             if (kvp.Key < _cctvGridSize)
@@ -3973,9 +4027,10 @@ public partial class MainWindow
             }
             else if (_slotMediaPlayers.TryGetValue(kvp.Key, out var mp))
             {
-                try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); } catch { }
+                extraPlayersToStop.Add(mp);
             }
         }
+        StopPlayersOffThread(extraPlayersToStop, disposeAfter: false);
     }
 
     private void UpdateSlotMetadataUi(int slotIndex, NvrDevice device, int channel)
@@ -4015,8 +4070,8 @@ public partial class MainWindow
 
         if (_slotMediaPlayers.TryGetValue(slotIndex, out var mp))
         {
-            try { if (mp.NativeReference != IntPtr.Zero) mp.Stop(); mp.Dispose(); } catch { }
             _slotMediaPlayers.Remove(slotIndex);
+            StopPlayerOffThread(mp, disposeAfter: true);
         }
 
         if (_cellUiCache.TryGetValue(slotIndex, out var ui))
@@ -4151,8 +4206,9 @@ public partial class MainWindow
         StopCctvMonitoring(disposePlayers: true);
 
         try { if (_playbackVideoView != null) _playbackVideoView.MediaPlayer = null; } catch { }
-        try { _playbackMediaPlayer?.Dispose(); } catch { }
+        var oldPb = _playbackMediaPlayer;
         _playbackMediaPlayer = null;
+        StopPlayerOffThread(oldPb, disposeAfter: true);
         _playbackTimelineTimer?.Stop();
         _playbackTimelineTimer = null;
     }
@@ -4259,7 +4315,7 @@ public partial class MainWindow
         // NVR Combo
         var spNvr = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
         spNvr.Children.Add(CreateFieldHeader("Surveillance NVR / DVR:"));
-        _cmbPlaybackNvr = new ComboBox { Height = 28, FontSize = 11.5 };
+        _cmbPlaybackNvr = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbPlaybackNvr.SelectionChanged += (s, e) =>
         {
             PopulatePlaybackCameraDropdown();
@@ -4289,7 +4345,7 @@ public partial class MainWindow
         btnPrevCamField.Click += (s, e) => SelectPreviousCameraPlayback();
         camRow.Children.Add(btnPrevCamField);
 
-        _cmbPlaybackCamera = new ComboBox { Height = 28, FontSize = 11.5, Width = 150, Margin = new Thickness(2, 0, 2, 0) };
+        _cmbPlaybackCamera = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), VerticalContentAlignment = VerticalAlignment.Center, Width = 165, Margin = new Thickness(2, 0, 2, 0) };
         _cmbPlaybackCamera.SelectionChanged += (s, e) =>
         {
             UpdatePlaybackCamOverlayTitle();
@@ -4338,9 +4394,9 @@ public partial class MainWindow
         var spTime = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
         spTime.Children.Add(CreateFieldHeader("Exact Time Range (Start - End):"));
         var timeRow = new StackPanel { Orientation = Orientation.Horizontal };
-        _txtPlaybackStartTime = new TextBox { Text = "09:00:00", Width = 64, Height = 28, FontSize = 11.5, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+        _txtPlaybackStartTime = new TextBox { Text = "09:00:00", Width = 78, Height = 36, FontSize = 12, Padding = new Thickness(6, 4, 6, 4), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
         var lblDash = new TextBlock { Text = " - ", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
-        _txtPlaybackEndTime = new TextBox { Text = "18:00:00", Width = 64, Height = 28, FontSize = 11.5, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
+        _txtPlaybackEndTime = new TextBox { Text = "18:00:00", Width = 78, Height = 36, FontSize = 12, Padding = new Thickness(6, 4, 6, 4), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
         timeRow.Children.Add(_txtPlaybackStartTime);
         timeRow.Children.Add(lblDash);
         timeRow.Children.Add(_txtPlaybackEndTime);
@@ -4348,7 +4404,7 @@ public partial class MainWindow
         var btnJumpExact = new Button
         {
             Content = "🎯 Jump",
-            Height = 28,
+            Height = 36,
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,

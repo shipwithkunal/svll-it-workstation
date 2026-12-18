@@ -109,11 +109,12 @@ public partial class MainWindow
 
         _cmbRepairTarget = new ComboBox
         {
-            Width = 220,
-            Height = 28,
-            FontSize = 11,
+            Width = 235,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
             Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalContentAlignment = VerticalAlignment.Center
         };
         PopulateRepairTargetDropdown();
         targetBox.Children.Add(_cmbRepairTarget);

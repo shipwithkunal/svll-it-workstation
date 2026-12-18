@@ -15,10 +15,10 @@
 
     // Fast JPEG + 87.5% LAN scaling profiles to minimize MeshAgent CPU/RAM & remote lag
     var DESKTOP_PROFILES = {
-        turbo:    { agentencoding: 1, quality: 40, scaling: 896,  framerate: 20,  label: 'Turbo Low-CPU (JPEG 87.5%)' },
-        balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 50,  label: 'Balanced Sharp (JPEG 100%)' },
-        ultralow: { agentencoding: 1, quality: 30, scaling: 768,  framerate: 50,  label: 'Ultra Light (JPEG 75%)' },
-        webp:     { agentencoding: 4, quality: 40, scaling: 1024, framerate: 50,  label: 'WebP Legacy' }
+        turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 20, label: 'Turbo Low-CPU (JPEG 87.5%)' },
+        balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 50, label: 'Balanced Sharp (JPEG 100%)' },
+        ultralow: { agentencoding: 1, quality: 30, scaling: 768, framerate: 50, label: 'Ultra Light (JPEG 75%)' },
+        webp: { agentencoding: 4, quality: 40, scaling: 1024, framerate: 50, label: 'WebP Legacy' }
     };
 
     (function seedLowLatencyDesktopDefaults() {
@@ -83,15 +83,15 @@
         lbBtn.title = 'Advanced Features & Appearance';
         lbBtn.innerHTML =
             '<div class="lbtg svll-lb7">' +
-                '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
-                    '<line x1="4" y1="6" x2="20" y2="6"></line>' +
-                    '<circle cx="9" cy="6" r="2.2" fill="#38bdf8" stroke="#38bdf8"></circle>' +
-                    '<line x1="4" y1="12" x2="20" y2="12"></line>' +
-                    '<circle cx="15" cy="12" r="2.2" fill="#10b981" stroke="#10b981"></circle>' +
-                    '<line x1="4" y1="18" x2="20" y2="18"></line>' +
-                    '<circle cx="10" cy="18" r="2.2" fill="#8b5cf6" stroke="#8b5cf6"></circle>' +
-                '</svg>' +
-                '<span class="svll-lb7-lbl">Advanced</span>' +
+            '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="4" y1="6" x2="20" y2="6"></line>' +
+            '<circle cx="9" cy="6" r="2.2" fill="#38bdf8" stroke="#38bdf8"></circle>' +
+            '<line x1="4" y1="12" x2="20" y2="12"></line>' +
+            '<circle cx="15" cy="12" r="2.2" fill="#10b981" stroke="#10b981"></circle>' +
+            '<line x1="4" y1="18" x2="20" y2="18"></line>' +
+            '<circle cx="10" cy="18" r="2.2" fill="#8b5cf6" stroke="#8b5cf6"></circle>' +
+            '</svg>' +
+            '<span class="svll-lb7-lbl">Advanced</span>' +
             '</div>';
         lbBtn.onmouseup = function (e) { window.go(70, e); };
         lbBtn.onkeypress = function (e) { if (e.key === 'Enter') window.go(70); };
@@ -189,130 +189,130 @@
     function buildPanelHtml() {
         return (
             '<div class="svll-adv-wrap">' +
-                '<div class="svll-adv-header">' +
-                    '<div>' +
-                        '<h1>Advanced Features &amp; Workspace Controls</h1>' +
-                        '<p>Theme switching, layout toggles, fleet shortcuts &amp; SVLL Command Center bridge</p>' +
-                    '</div>' +
-                    '<span id="svllAdvStatusPill" class="svll-adv-pill">Obsidian Dark Active</span>' +
-                '</div>' +
+            '<div class="svll-adv-header">' +
+            '<div>' +
+            '<h1>Advanced Features &amp; Workspace Controls</h1>' +
+            '<p>Theme switching, layout toggles, fleet shortcuts &amp; SVLL Command Center bridge</p>' +
+            '</div>' +
+            '<span id="svllAdvStatusPill" class="svll-adv-pill">Obsidian Dark Active</span>' +
+            '</div>' +
 
-                '<div class="svll-adv-grid">' +
+            '<div class="svll-adv-grid">' +
 
-                    /* Card 1: Theme & Appearance */
-                    '<div class="svll-adv-card">' +
-                        '<div class="svll-adv-card-head">' +
-                            '<h3>Theme &amp; Appearance</h3>' +
-                            '<span class="svll-adv-sub">Switches instantly across all panels</span>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Color Theme Mode</strong><div class="svll-adv-hint">Choose Obsidian Dark, Clean Daylight, or OS Browser Auto</div></div>' +
-                            '<div class="svll-seg" id="svllThemeSeg">' +
-                                '<button type="button" data-theme="1" onclick="window.svllAdv.setTheme(\'1\')">Dark Mode</button>' +
-                                '<button type="button" data-theme="2" onclick="window.svllAdv.setTheme(\'2\')">Light Mode</button>' +
-                                '<button type="button" data-theme="0" onclick="window.svllAdv.setTheme(\'0\')">Auto</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Navigation Layout</strong><div class="svll-adv-hint">Left icon rail, top bar tabs, or centered fixed layout</div></div>' +
-                            '<div class="svll-seg" id="svllLayoutSeg">' +
-                                '<button type="button" data-ui="1" onclick="window.svllAdv.setLayout(1)">Left Bar</button>' +
-                                '<button type="button" data-ui="2" onclick="window.svllAdv.setLayout(2)">Top Bar</button>' +
-                                '<button type="button" data-ui="3" onclick="window.svllAdv.setLayout(3)">Centered</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Bottom Footer Bar</strong><div class="svll-adv-hint">Show or hide the bottom organization status bar</div></div>' +
-                            '<button type="button" id="svllToggleFooter" class="svll-switch" onclick="window.svllAdv.toggleFooter()">ON</button>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Show OS Name on Device Tiles</strong><div class="svll-adv-hint">Display OS label below hostnames in My Devices</div></div>' +
-                            '<button type="button" id="svllToggleOsName" class="svll-switch" onclick="window.svllAdv.toggleOsNames()">OFF</button>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Browser Full Screen &amp; Engine</strong><div class="svll-adv-hint">Toggle fullscreen canvas or alternate Bootstrap 5 mode</div></div>' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" onclick="window.svllAdv.toggleFullscreen()">Full Screen</button>' +
-                                '<button type="button" onclick="window.svllAdv.toggleBootstrap()">Switch UI Mode</button>' +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
+            /* Card 1: Theme & Appearance */
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head">' +
+            '<h3>Theme &amp; Appearance</h3>' +
+            '<span class="svll-adv-sub">Switches instantly across all panels</span>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Color Theme Mode</strong><div class="svll-adv-hint">Choose Obsidian Dark, Clean Daylight, or OS Browser Auto</div></div>' +
+            '<div class="svll-seg" id="svllThemeSeg">' +
+            '<button type="button" data-theme="1" onclick="window.svllAdv.setTheme(\'1\')">Dark Mode</button>' +
+            '<button type="button" data-theme="2" onclick="window.svllAdv.setTheme(\'2\')">Light Mode</button>' +
+            '<button type="button" data-theme="0" onclick="window.svllAdv.setTheme(\'0\')">Auto</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Navigation Layout</strong><div class="svll-adv-hint">Left icon rail, top bar tabs, or centered fixed layout</div></div>' +
+            '<div class="svll-seg" id="svllLayoutSeg">' +
+            '<button type="button" data-ui="1" onclick="window.svllAdv.setLayout(1)">Left Bar</button>' +
+            '<button type="button" data-ui="2" onclick="window.svllAdv.setLayout(2)">Top Bar</button>' +
+            '<button type="button" data-ui="3" onclick="window.svllAdv.setLayout(3)">Centered</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Bottom Footer Bar</strong><div class="svll-adv-hint">Show or hide the bottom organization status bar</div></div>' +
+            '<button type="button" id="svllToggleFooter" class="svll-switch" onclick="window.svllAdv.toggleFooter()">ON</button>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Show OS Name on Device Tiles</strong><div class="svll-adv-hint">Display OS label below hostnames in My Devices</div></div>' +
+            '<button type="button" id="svllToggleOsName" class="svll-switch" onclick="window.svllAdv.toggleOsNames()">OFF</button>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Browser Full Screen &amp; Engine</strong><div class="svll-adv-hint">Toggle fullscreen canvas or alternate Bootstrap 5 mode</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" onclick="window.svllAdv.toggleFullscreen()">Full Screen</button>' +
+            '<button type="button" onclick="window.svllAdv.toggleBootstrap()">Switch UI Mode</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
 
-                    /* Card 2: Fleet & View Productivity Toggles */
-                    '<div class="svll-adv-card">' +
-                        '<div class="svll-adv-card-head">' +
-                            '<h3>Fleet &amp; Power Tools</h3>' +
-                            '<span class="svll-adv-sub">Quick group actions, live views &amp; tools</span>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Device List View Mode</strong><div class="svll-adv-hint">Switch how My Devices renders workstations</div></div>' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" onclick="window.svllAdv.openDevicesView(1)">Grid Cards</button>' +
-                                '<button type="button" onclick="window.svllAdv.openDevicesView(2)">Table List</button>' +
-                                '<button type="button" onclick="window.svllAdv.openDevicesView(3)">Multi-Desktop</button>' +
-                                '<button type="button" onclick="window.svllAdv.openDevicesView(4)">Map</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Device Groups</strong><div class="svll-adv-hint">Expand or collapse all workstation groups at once</div></div>' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" onclick="window.svllAdv.expandAll(1)">Expand All</button>' +
-                                '<button type="button" onclick="window.svllAdv.expandAll(2)">Collapse All</button>' +
-                                '<button type="button" onclick="window.svllAdv.createGroup()">+ New Group</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Mesh Tools &amp; Utilities</strong><div class="svll-adv-hint">Launch CLI, TCP port router, or encrypted operator notes</div></div>' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" onclick="window.svllAdv.openNotes()">Personal Notes</button>' +
-                                '<button type="button" onclick="window.svllAdv.openMeshCmd()">MeshCmd CLI</button>' +
-                                '<button type="button" onclick="window.svllAdv.openRouter()">Mesh Router</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row">' +
-                            '<div><strong>Remote Desktop Speed Profile</strong><div class="svll-adv-hint">Use fast JPEG encoding &amp; scaling instead of heavy WebP to eliminate remote lag</div></div>' +
-                            '<div class="svll-seg" id="svllDeskProfileSeg">' +
-                                '<button type="button" data-prof="turbo" onclick="window.svllAdv.setDesktopProfile(\'turbo\')">Turbo Low-CPU</button>' +
-                                '<button type="button" data-prof="balanced" onclick="window.svllAdv.setDesktopProfile(\'balanced\')">Balanced 100%</button>' +
-                                '<button type="button" data-prof="ultralow" onclick="window.svllAdv.setDesktopProfile(\'ultralow\')">Ultra Light</button>' +
-                                '<button type="button" data-prof="webp" onclick="window.svllAdv.setDesktopProfile(\'webp\')">WebP Legacy</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="svll-adv-row" id="svllAdminServerRow">' +
-                            '<div><strong>Server Diagnostics (Admin)</strong><div class="svll-adv-hint">Jump to live telemetry charts, server console, or session archive</div></div>' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" onclick="window.go(40)">Server Stats</button>' +
-                                '<button type="button" onclick="window.go(115)">Server Console</button>' +
-                                '<button type="button" onclick="window.go(41)">Live Trace</button>' +
-                                '<button type="button" onclick="window.go(52)">Recordings</button>' +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
+            /* Card 2: Fleet & View Productivity Toggles */
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head">' +
+            '<h3>Fleet &amp; Power Tools</h3>' +
+            '<span class="svll-adv-sub">Quick group actions, live views &amp; tools</span>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Device List View Mode</strong><div class="svll-adv-hint">Switch how My Devices renders workstations</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(1)">Grid Cards</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(2)">Table List</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(3)">Multi-Desktop</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(4)">Map</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Device Groups</strong><div class="svll-adv-hint">Expand or collapse all workstation groups at once</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" onclick="window.svllAdv.expandAll(1)">Expand All</button>' +
+            '<button type="button" onclick="window.svllAdv.expandAll(2)">Collapse All</button>' +
+            '<button type="button" onclick="window.svllAdv.createGroup()">+ New Group</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Mesh Tools &amp; Utilities</strong><div class="svll-adv-hint">Launch CLI, TCP port router, or encrypted operator notes</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" onclick="window.svllAdv.openNotes()">Personal Notes</button>' +
+            '<button type="button" onclick="window.svllAdv.openMeshCmd()">MeshCmd CLI</button>' +
+            '<button type="button" onclick="window.svllAdv.openRouter()">Mesh Router</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Remote Desktop Speed Profile</strong><div class="svll-adv-hint">Use fast JPEG encoding &amp; scaling instead of heavy WebP to eliminate remote lag</div></div>' +
+            '<div class="svll-seg" id="svllDeskProfileSeg">' +
+            '<button type="button" data-prof="turbo" onclick="window.svllAdv.setDesktopProfile(\'turbo\')">Turbo Low-CPU</button>' +
+            '<button type="button" data-prof="balanced" onclick="window.svllAdv.setDesktopProfile(\'balanced\')">Balanced 100%</button>' +
+            '<button type="button" data-prof="ultralow" onclick="window.svllAdv.setDesktopProfile(\'ultralow\')">Ultra Light</button>' +
+            '<button type="button" data-prof="webp" onclick="window.svllAdv.setDesktopProfile(\'webp\')">WebP Legacy</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row" id="svllAdminServerRow">' +
+            '<div><strong>Server Diagnostics (Admin)</strong><div class="svll-adv-hint">Jump to live telemetry charts, server console, or session archive</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" onclick="window.go(40)">Server Stats</button>' +
+            '<button type="button" onclick="window.go(115)">Server Console</button>' +
+            '<button type="button" onclick="window.go(41)">Live Trace</button>' +
+            '<button type="button" onclick="window.go(52)">Recordings</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
 
-                    /* Card 3: SVLL Integration & NEON Agent v2.0 Bridge */
-                    '<div class="svll-adv-card svll-adv-wide">' +
-                        '<div class="svll-adv-card-head">' +
-                            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.5.6)</h3>' +
-                            '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected · Low-CPU Mode</span>' +
-                        '</div>' +
-                        '<div class="svll-adv-stats">' +
-                            '<div class="svll-stat"><span class="svll-stat-k">Signed-In Admin</span><strong id="svllStatUser">-</strong></div>' +
-                            '<div class="svll-stat"><span class="svll-stat-k">Total Nodes</span><strong id="svllStatNodes">0</strong></div>' +
-                            '<div class="svll-stat"><span class="svll-stat-k">Online Agents</span><strong id="svllStatOnline" style="color:#34d399">0</strong></div>' +
-                            '<div class="svll-stat"><span class="svll-stat-k">Device Groups</span><strong id="svllStatGroups">0</strong></div>' +
-                            '<div class="svll-stat"><span class="svll-stat-k">NEON / Theme</span><strong id="svllStatTheme">Dark</strong></div>' +
-                        '</div>' +
-                        '<div class="svll-adv-footer-actions">' +
-                            '<div class="svll-btn-row">' +
-                                '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open NEON Fleet Relay (:5000)</button>' +
-                                '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.5.6</button>' +
-                                '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset UI to SVLL Defaults</button>' +
-                            '</div>' +
-                            '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
-                        '</div>' +
-                    '</div>' +
+            /* Card 3: SVLL Integration & NEON Agent v2.0 Bridge */
+            '<div class="svll-adv-card svll-adv-wide">' +
+            '<div class="svll-adv-card-head">' +
+            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.5.9)</h3>' +
+            '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected · Low-CPU Mode</span>' +
+            '</div>' +
+            '<div class="svll-adv-stats">' +
+            '<div class="svll-stat"><span class="svll-stat-k">Signed-In Admin</span><strong id="svllStatUser">-</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Total Nodes</span><strong id="svllStatNodes">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Online Agents</span><strong id="svllStatOnline" style="color:#34d399">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Device Groups</span><strong id="svllStatGroups">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">NEON / Theme</span><strong id="svllStatTheme">Dark</strong></div>' +
+            '</div>' +
+            '<div class="svll-adv-footer-actions">' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open NEON Fleet Relay (:5000)</button>' +
+            '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.5.9</button>' +
+            '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset UI to SVLL Defaults</button>' +
+            '</div>' +
+            '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
+            '</div>' +
+            '</div>' +
 
-                '</div>' +
+            '</div>' +
             '</div>'
         );
     }

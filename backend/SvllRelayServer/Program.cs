@@ -475,11 +475,8 @@ app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () =>
 {
     var (userVer, userPath) = ResolveLatestInstaller("User");
     var (adminVer, adminPath) = ResolveLatestInstaller("Admin");
+    // Keep generic 'version' aligned to baseline User edition so Admin-only updates do not trigger false User updates.
     string overallVer = userVer;
-    if (Version.TryParse(adminVer, out var va) && Version.TryParse(userVer, out var vu) && va > vu)
-    {
-        overallVer = adminVer;
-    }
 
     return Results.Ok(new
     {
@@ -493,6 +490,48 @@ app.MapMethods("/api/version", new[] { "GET", "HEAD" }, () =>
         adminScriptUrl = "/a",
         userScriptUrl = "/u",
         publishedAt = File.Exists(userPath) ? File.GetLastWriteTimeUtc(userPath) : DateTime.UtcNow
+    });
+});
+
+// ── LibreSpeed LAN Benchmark Endpoints (Intranet Speedtest) ──────────────────
+app.MapMethods("/speedtest/empty", new[] { "GET", "HEAD", "POST" }, async (HttpContext ctx) =>
+{
+    ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+    if (string.Equals(ctx.Request.Method, "POST", StringComparison.OrdinalIgnoreCase))
+    {
+        // Drain uploaded payload efficiently without buffering in memory
+        byte[] scratch = new byte[65536];
+        while (await ctx.Request.Body.ReadAsync(scratch, 0, scratch.Length, ctx.RequestAborted) > 0) { }
+    }
+    return Results.Ok();
+});
+
+app.MapGet("/speedtest/garbage", async (HttpContext ctx) =>
+{
+    int ckSize = 25;
+    if (int.TryParse(ctx.Request.Query["ckSize"], out int requested))
+        ckSize = Math.Clamp(requested, 1, 100);
+
+    ctx.Response.ContentType = "application/octet-stream";
+    ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=random.dat";
+
+    byte[] block = new byte[1024 * 1024];
+    Random.Shared.NextBytes(block);
+    for (int i = 0; i < ckSize; i++)
+    {
+        if (ctx.RequestAborted.IsCancellationRequested) break;
+        await ctx.Response.Body.WriteAsync(block, 0, block.Length, ctx.RequestAborted);
+    }
+});
+
+app.MapGet("/speedtest/getIP", (HttpContext ctx) =>
+{
+    string ip = ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "127.0.0.1";
+    return Results.Ok(new
+    {
+        processedString = $"{ip} - SVLL Intranet Backbone (192.168.10.222)",
+        rawIspInfo = new { ip, org = "Shree Vasu Logistics LAN", city = "Head Office" }
     });
 });
 

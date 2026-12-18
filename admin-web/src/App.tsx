@@ -63,7 +63,7 @@ export const App: React.FC = () => {
       localStorage.setItem('aegis_token', data.token);
       localStorage.setItem('aegis_user', data.user.username);
     } catch (err: any) {
-      setLoginError('Could not connect to Mesh Server gateway');
+      setLoginError('Could not connect to NEON Agent Server gateway');
     }
   };
 
@@ -187,7 +187,7 @@ export const App: React.FC = () => {
               <Shield size={32} color="#ffffff" />
             </div>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '4px' }}>
-              AegisMesh Admin Console
+              NEON Agent Admin Console
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
               Cross-Platform Enterprise Remote Device Management
@@ -241,7 +241,7 @@ export const App: React.FC = () => {
             </div>
 
             <button type="submit" className="btn btn-primary" style={{ padding: '12px', width: '100%', fontSize: '0.95rem' }}>
-              Sign In to Mesh Gateway
+              Sign In to NEON Agent Gateway
             </button>
           </form>
         </div>

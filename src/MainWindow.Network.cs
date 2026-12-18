@@ -81,7 +81,7 @@ public partial class MainWindow
         gridAdapter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         gridAdapter.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _cmbAdapters = new ComboBox { Height = 32, FontSize = 12, Margin = new Thickness(0, 0, 10, 0) };
+        _cmbAdapters = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         PopulateAdapters();
         Grid.SetColumn(_cmbAdapters, 0);
         gridAdapter.Children.Add(_cmbAdapters);
@@ -128,7 +128,7 @@ public partial class MainWindow
         gridProfBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         gridProfBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _cmbProfiles = new ComboBox { Height = 32, FontSize = 12, Margin = new Thickness(0, 0, 10, 0) };
+        _cmbProfiles = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         RefreshProfilesDropdown();
         _cmbProfiles.SelectionChanged += (s, e) => OnProfileSelected();
         Grid.SetColumn(_cmbProfiles, 0);
@@ -209,21 +209,21 @@ public partial class MainWindow
 
         var ipCol1 = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
         ipCol1.Children.Add(new TextBlock { Text = "IP Address:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        _txtStaticIp = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), Text = "192.168.1.100" };
+        _txtStaticIp = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Text = "192.168.1.100" };
         ipCol1.Children.Add(_txtStaticIp);
         Grid.SetColumn(ipCol1, 0);
         ipGrid.Children.Add(ipCol1);
 
         var ipCol2 = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
         ipCol2.Children.Add(new TextBlock { Text = "Subnet Mask:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        _cmbStaticSubnet = new ComboBox { Height = 28, ItemsSource = new[] { "255.255.255.0 (/24)", "255.255.0.0 (/16)", "255.0.0.0 (/8)", "255.255.255.128 (/25)", "255.255.255.192 (/26)", "255.255.255.240 (/28)" }, SelectedIndex = 0 };
+        _cmbStaticSubnet = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center, ItemsSource = new[] { "255.255.255.0 (/24)", "255.255.0.0 (/16)", "255.0.0.0 (/8)", "255.255.255.128 (/25)", "255.255.255.192 (/26)", "255.255.255.240 (/28)" }, SelectedIndex = 0 };
         ipCol2.Children.Add(_cmbStaticSubnet);
         Grid.SetColumn(ipCol2, 1);
         ipGrid.Children.Add(ipCol2);
 
         var ipCol3 = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
         ipCol3.Children.Add(new TextBlock { Text = "Default Gateway:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        _txtStaticGw = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), Text = "192.168.1.1" };
+        _txtStaticGw = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Text = "192.168.1.1" };
         ipCol3.Children.Add(_txtStaticGw);
         Grid.SetColumn(ipCol3, 2);
         ipGrid.Children.Add(ipCol3);
@@ -239,21 +239,21 @@ public partial class MainWindow
 
         var dnsCol1 = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
         dnsCol1.Children.Add(new TextBlock { Text = "Preferred DNS Server:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        _txtStaticDns1 = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), Text = "8.8.8.8" };
+        _txtStaticDns1 = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Text = "8.8.8.8" };
         dnsCol1.Children.Add(_txtStaticDns1);
         Grid.SetColumn(dnsCol1, 0);
         dnsGrid.Children.Add(dnsCol1);
 
         var dnsCol2 = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
         dnsCol2.Children.Add(new TextBlock { Text = "Alternate DNS Server:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        _txtStaticDns2 = new TextBox { Height = 28, Padding = new Thickness(6, 2, 6, 2), Text = "8.8.4.4" };
+        _txtStaticDns2 = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Text = "8.8.4.4" };
         dnsCol2.Children.Add(_txtStaticDns2);
         Grid.SetColumn(dnsCol2, 1);
         dnsGrid.Children.Add(dnsCol2);
 
         var dnsCol3 = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
         dnsCol3.Children.Add(new TextBlock { Text = "Quick DNS Preset:", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        var cmbDnsPreset = new ComboBox { Height = 28, ItemsSource = new[] { "Google DNS (8.8.8.8)", "Cloudflare DNS (1.1.1.1)", "Quad9 Secure (9.9.9.9)", "OpenDNS Home (208.67.222.222)" }, SelectedIndex = 0 };
+        var cmbDnsPreset = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center, ItemsSource = new[] { "Google DNS (8.8.8.8)", "Cloudflare DNS (1.1.1.1)", "Quad9 Secure (9.9.9.9)", "OpenDNS Home (208.67.222.222)" }, SelectedIndex = 0 };
         cmbDnsPreset.SelectionChanged += (s, e) =>
         {
             switch (cmbDnsPreset.SelectedIndex)
@@ -539,7 +539,7 @@ public partial class MainWindow
         subInputStack.Children.Add(new TextBlock { Text = "Subnet Prefix (e.g. 192.168.1):", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
 
         string detectedPrefix = DetectLocalSubnetPrefix();
-        _txtSubnetPrefix = new TextBox { Text = detectedPrefix, Height = 30, FontSize = 12, Padding = new Thickness(6, 4, 6, 4) };
+        _txtSubnetPrefix = new TextBox { Text = detectedPrefix, Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center };
         subInputStack.Children.Add(_txtSubnetPrefix);
         Grid.SetColumn(subInputStack, 0);
         scanBar.Children.Add(subInputStack);
@@ -547,7 +547,7 @@ public partial class MainWindow
         var btnStartScan = new Button
         {
             Content = " Start Subnet Scan (1-254) ",
-            Height = 30,
+            Height = 36,
             Background = SvllBlue,
             Foreground = Brushes.White,
             FontWeight = FontWeights.Bold,
@@ -1245,7 +1245,10 @@ public partial class MainWindow
         {
             ItemsSource = new[] { @"\\192.168.1.100\Deployments", @"\\dc01\software", @"\\svll-nas01\it-repository", @"\\fileserver\drivers" },
             SelectedIndex = 0,
-            Height = 26,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 28, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Width = 260,
             Margin = new Thickness(6, 0, 10, 0)
         };

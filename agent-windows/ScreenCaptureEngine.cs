@@ -147,7 +147,7 @@ namespace AegisMeshAgent
             using var fontMono = new Font("Consolas", 12, FontStyle.Regular);
 
             g.DrawString($"🛡️ {Environment.MachineName}", fontHeader, textWhite, cardX + 30, cardY + 30);
-            g.DrawString("AegisMesh Enterprise Support Session Active", fontRegular, textCyan, cardX + 30, cardY + 75);
+            g.DrawString("NEON Agent Enterprise Support Session Active", fontRegular, textCyan, cardX + 30, cardY + 75);
 
             // System specs box inside card
             int infoBoxY = cardY + 120;
@@ -176,7 +176,7 @@ namespace AegisMeshAgent
             g.FillRectangle(tbBrush, 0, h - 48, w, 48);
             using var startBrush = new SolidBrush(Color.FromArgb(56, 189, 248));
             g.DrawString("⊞ Start", fontRegular, startBrush, 24, h - 36);
-            g.DrawString($"AegisMesh Agent v1.0 • {Environment.MachineName}", fontRegular, textMuted, w / 2 - 120, h - 36);
+            g.DrawString($"NEON Agent v2.0 • {Environment.MachineName}", fontRegular, textMuted, w / 2 - 120, h - 36);
             g.DrawString(DateTime.Now.ToString("HH:mm:ss"), fontRegular, textWhite, w - 100, h - 36);
 
             return EncodeJpeg(bmp, quality);

@@ -408,8 +408,10 @@ public class FileeOrganizerWindow : Window
 
         _cmbTargetFormat = new ComboBox
         {
-            Height = 30,
-            FontSize = 11.5,
+            Height = 36,
+            FontSize = 12.5,
+            Padding = new Thickness(10, 4, 28, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Background = BgInput,
             Foreground = TextDark,
             Margin = new Thickness(0, 0, 8, 0)

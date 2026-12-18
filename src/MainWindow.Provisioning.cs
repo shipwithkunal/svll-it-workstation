@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -121,7 +121,7 @@ public partial class MainWindow
         // Location combo
         var locStack = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
         locStack.Children.Add(new TextBlock { Text = "LOCATION / HUB:", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = TextSubtle });
-        _cmbLocation = new ComboBox { Margin = new Thickness(0, 4, 0, 0), Height = 28 };
+        _cmbLocation = new ComboBox { Margin = new Thickness(0, 4, 0, 0), Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         string[] hubs = ["HQ", "BOM", "DEL", "BLR", "HYD", "CCU", "PUN", "AHM", "NAG", "IND", "JAI"];
         foreach (var h in hubs) _cmbLocation.Items.Add(h);
         _cmbLocation.SelectedIndex = 0;
@@ -133,7 +133,7 @@ public partial class MainWindow
         // Device type combo
         var typeStack = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
         typeStack.Children.Add(new TextBlock { Text = "DEVICE TYPE:", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = TextSubtle });
-        _cmbDeviceType = new ComboBox { Margin = new Thickness(0, 4, 0, 0), Height = 28 };
+        _cmbDeviceType = new ComboBox { Margin = new Thickness(0, 4, 0, 0), Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbDeviceType.Items.Add("Laptop (LT-SVLL)");
         _cmbDeviceType.Items.Add("Desktop (DT-SVLL)");
         _cmbDeviceType.Items.Add("Warehouse Terminal (WT-SVLL)");

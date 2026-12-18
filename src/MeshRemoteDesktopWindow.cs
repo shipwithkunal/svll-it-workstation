@@ -70,7 +70,9 @@ public class MeshRemoteDesktopWindow : Window
     private volatile bool _hasInitialFrame = false;
     private readonly object _frameSlotLock = new();
     private (int w, int h, string b64)? _latestEncodedFrame;
-    private (BitmapImage bmp, int w, int h, long msLatency)? _latestDecodedFrame;
+    private (BitmapImage? bmp, byte[]? bgra, int bgraW, int bgraH, int w, int h, long msLatency)? _latestDecodedFrame;
+    private byte[]? _bgraScratch;
+    private WriteableBitmap? _reusableScreenBitmap;
     private bool _isDecodingFrame = false;
     private int _uiRenderQueued = 0;
 
@@ -300,8 +302,9 @@ public class MeshRemoteDesktopWindow : Window
         // Monitor Selector (NEON Multi-Monitor Support)
         _cmbMonitor = new ComboBox
         {
-            Height = 26,
-            FontSize = 10.5,
+            Height = 34,
+            FontSize = 11.5,
+            Padding = new Thickness(10, 3, 26, 3),
             Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
             Foreground = Brushes.White,
             Margin = new Thickness(0, 0, 8, 0),
@@ -324,8 +327,9 @@ public class MeshRemoteDesktopWindow : Window
         // Quality Presets
         _cmbQuality = new ComboBox
         {
-            Height = 26,
-            FontSize = 10.5,
+            Height = 34,
+            FontSize = 11.5,
+            Padding = new Thickness(10, 3, 26, 3),
             Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
             Foreground = Brushes.White,
             Margin = new Thickness(0, 0, 8, 0),
@@ -451,8 +455,8 @@ public class MeshRemoteDesktopWindow : Window
         Grid.SetColumn(_lblHudPing, 1);
         diagGrid.Children.Add(_lblHudPing);
 
-        // Row 2: AegisMesh Socket
-        var t2 = new TextBlock { Text = "🛰️ Port 5055 (AegisMesh):", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 4, 0, 4) };
+        // Row 2: NEON Agent Socket
+        var t2 = new TextBlock { Text = "🛰️ Port 5055 (NEON Agent):", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 4, 0, 4) };
         Grid.SetRow(t2, 1);
         diagGrid.Children.Add(t2);
 
@@ -511,7 +515,7 @@ public class MeshRemoteDesktopWindow : Window
 
         var btnRetry = new Button
         {
-            Content = "🔄 Retry Mesh",
+            Content = "🔄 Retry NEON",
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Height = 38,
@@ -1172,17 +1176,32 @@ public class MeshRemoteDesktopWindow : Window
             try
             {
                 byte[] bytes = Convert.FromBase64String(next.b64);
-                using var ms = new MemoryStream(bytes);
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = ms;
-                bmp.EndInit();
-                bmp.Freeze();
 
-                lock (_frameSlotLock)
+                if (SvllNativeCore.TryDecodeJpegToBgra(bytes, ref _bgraScratch, out int decW, out int decH, out int reqBytes))
                 {
-                    _latestDecodedFrame = (bmp, next.w, next.h, currentLatencyMs);
+                    // Pass a clean slice copy if needed or swap scratch buffer so UI WritePixels is race-free
+                    byte[]? uiCopy = new byte[reqBytes];
+                    Buffer.BlockCopy(_bgraScratch!, 0, uiCopy, 0, reqBytes);
+
+                    lock (_frameSlotLock)
+                    {
+                        _latestDecodedFrame = (null, uiCopy, decW, decH, next.w, next.h, currentLatencyMs);
+                    }
+                }
+                else
+                {
+                    using var ms = new MemoryStream(bytes);
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                    bmp.Freeze();
+
+                    lock (_frameSlotLock)
+                    {
+                        _latestDecodedFrame = (bmp, null, 0, 0, next.w, next.h, currentLatencyMs);
+                    }
                 }
 
                 if (Interlocked.CompareExchange(ref _uiRenderQueued, 1, 0) == 0)
@@ -1192,7 +1211,7 @@ public class MeshRemoteDesktopWindow : Window
                         Interlocked.Exchange(ref _uiRenderQueued, 0);
                         if (!_isStreaming) return;
 
-                        (BitmapImage bmp, int w, int h, long msLatency)? frameToShow;
+                        (BitmapImage? bmp, byte[]? bgra, int bgraW, int bgraH, int w, int h, long msLatency)? frameToShow;
                         lock (_frameSlotLock)
                         {
                             frameToShow = _latestDecodedFrame;
@@ -1202,7 +1221,24 @@ public class MeshRemoteDesktopWindow : Window
                         if (!frameToShow.HasValue) return;
                         var f = frameToShow.Value;
 
-                        _screenImage.Source = f.bmp;
+                        if (f.bgra != null && f.bgraW > 0 && f.bgraH > 0)
+                        {
+                            if (_reusableScreenBitmap == null ||
+                                _reusableScreenBitmap.PixelWidth != f.bgraW ||
+                                _reusableScreenBitmap.PixelHeight != f.bgraH)
+                            {
+                                _reusableScreenBitmap = new WriteableBitmap(f.bgraW, f.bgraH, 96, 96, PixelFormats.Bgra32, null);
+                            }
+                            _reusableScreenBitmap.WritePixels(new Int32Rect(0, 0, f.bgraW, f.bgraH), f.bgra, f.bgraW * 4, 0);
+                            if (!ReferenceEquals(_screenImage.Source, _reusableScreenBitmap))
+                            {
+                                _screenImage.Source = _reusableScreenBitmap;
+                            }
+                        }
+                        else if (f.bmp != null)
+                        {
+                            _screenImage.Source = f.bmp;
+                        }
                         _hasInitialFrame = true;
 
                         if (_hudOverlay.Visibility != Visibility.Collapsed)

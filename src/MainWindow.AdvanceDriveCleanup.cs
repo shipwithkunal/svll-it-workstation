@@ -310,9 +310,10 @@ public partial class MainWindow
 
         _cmbCleanupDrive = new ComboBox
         {
-            Width = 120,
-            Height = 32,
-            FontSize = 11,
+            Width = 135,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0)
         };

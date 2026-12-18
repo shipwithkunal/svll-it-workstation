@@ -158,5 +158,41 @@ namespace SVLL_IT_Workstation.Tests
             Assert.Equal(1920, parsed[1].Left);
             Assert.Equal(1024, parsed[1].Height);
         }
+
+        [Fact]
+        public void BuildConstants_AppVersion_IsUpdatedTo161()
+        {
+            Assert.Equal("1.6.1", BuildConstants.AppVersion);
+            Assert.Equal("1.6.1", BuildConstants.BuildVersion);
+        }
+
+        [Fact]
+        public void SvllNativeCore_IsAvailableAndDecodesJpegToBgra_AndProbesTcpBatch()
+        {
+            Assert.True(SvllNativeCore.IsAvailable, "Rust svll_core.dll must be built and available in output directory.");
+
+            MeshScreenCapture.ResetFrameCache();
+            var frame = MeshScreenCapture.CaptureDesktopFrameIfChanged(quality: 50, maxTargetWidth: 1280, forceEncode: true);
+            Assert.NotNull(frame.JpegBytes);
+            Assert.True(frame.JpegBytes!.Length > 100);
+
+            byte[]? bgra = null;
+            bool decoded = SvllNativeCore.TryDecodeJpegToBgra(frame.JpegBytes, ref bgra, out int w, out int h, out int reqBytes);
+            Assert.True(decoded);
+            Assert.True(w > 0 && h > 0);
+            Assert.Equal(w * h * 4, reqBytes);
+            Assert.NotNull(bgra);
+
+            using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            int openPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            bool[]? probeResults = SvllNativeCore.TryProbeTcpBatch(new[] { $"127.0.0.1:{openPort}", "127.0.0.1:65499" }, 400);
+            listener.Stop();
+
+            Assert.NotNull(probeResults);
+            Assert.Equal(2, probeResults!.Length);
+            Assert.True(probeResults[0]);
+            Assert.False(probeResults[1]);
+        }
     }
 }

@@ -222,20 +222,20 @@ public partial class MainWindow
 
         anyDeskPanel.Children.Add(new TextBlock
         {
-            Text = "🛰️ Inbuilt AegisMesh Remote Agent (Zero-Touch NOC Access)",
+            Text = "🛰️ Inbuilt NEON Agent (Zero-Touch NOC Access)",
             FontSize = 14,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark
         });
         anyDeskPanel.Children.Add(new TextBlock
         {
-            Text = "Your workstation is enrolled into the central IT Mesh network. Central IT Support can inspect diagnostics, resolve print spooler errors, and assist you without complex remote codes.",
+            Text = "Your workstation is enrolled into the central IT NEON Agent network. Central IT Support can inspect diagnostics, resolve print spooler errors, and assist you without complex remote codes.",
             FontSize = 10.5,
             Foreground = TextSubtle,
             Margin = new Thickness(0, 3, 0, 10)
         });
 
-        // ⚡ Inbuilt AegisMesh Status Box
+        // ⚡ Inbuilt NEON Agent Status Box
         var ultraBox = new Border
         {
             Background = SuccessBg,
@@ -252,7 +252,7 @@ public partial class MainWindow
         var ultraStack = new StackPanel();
         ultraStack.Children.Add(new TextBlock
         {
-            Text = "INBUILT AEGIS-MESH AGENT STATUS",
+            Text = "INBUILT NEON AGENT STATUS",
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
             Foreground = SuccessText
@@ -290,12 +290,39 @@ public partial class MainWindow
 
         ultraStack.Children.Add(new TextBlock
         {
-            Text = "🛡️ System Persistence: Scheduled Task configured for automatic logon execution with Administrator privileges.",
+            Text = "🛡️ Background Service: NeonAgent Windows Service keeps remote support ready without forcing desktop popups at login.",
             FontSize = 10,
             Foreground = TextSubtle,
             Margin = new Thickness(0, 4, 0, 0),
             TextWrapping = TextWrapping.Wrap
         });
+#if !BUILD_ADMIN
+        var chkAutoStartGui = new CheckBox
+        {
+            Content = "Auto-start Workstation app minimized when Windows starts",
+            IsChecked = NeonAgentService.IsAutoStartConfigured(),
+            FontSize = 10.5,
+            Foreground = TextDark,
+            Margin = new Thickness(0, 6, 0, 0),
+            Cursor = Cursors.Hand
+        };
+        chkAutoStartGui.Click += (_, _) =>
+        {
+            bool wantEnable = chkAutoStartGui.IsChecked == true;
+            if (wantEnable && NeonAgentService.IsStartupDisabledByUser())
+            {
+                MessageBox.Show(
+                    "Windows Startup Apps currently has SVLL Workstation turned OFF.\nPlease turn it back ON in Windows Settings → Apps → Startup, or Task Manager → Startup apps.",
+                    "Startup Apps Controlled by Windows",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                chkAutoStartGui.IsChecked = false;
+                return;
+            }
+            NeonAgentService.SetGuiAutoStartEnabled(wantEnable);
+        };
+        ultraStack.Children.Add(chkAutoStartGui);
+#endif
         Grid.SetColumn(ultraStack, 0);
         ultraGrid.Children.Add(ultraStack);
 
@@ -317,7 +344,7 @@ public partial class MainWindow
         {
             bool ok = NeonAgentService.ConfigureUnattendedAccess();
 #if BUILD_ADMIN
-            string msg = "✔ Full NEON Unattended Remote Access configured!\n\n• Windows Remote Desktop (Port 3389): Enabled\n• NEON Agent 60 FPS (Port 5055): Active\n• NeonAgent Windows Service + Logon Helper: Registered\n• Telemetry: Synced with IT Admin Console";
+            string msg = "✔ Full NEON Unattended Remote Access configured!\n\n• Windows Remote Desktop (Port 3389): Enabled\n• NEON Agent 60 FPS (Port 5055): Active\n• NeonAgent Windows Service: Registered (no forced login popup)\n• Telemetry: Synced with IT Admin Console";
 #else
             string msg = "✔ NEON Remote Support readiness has been configured!\n\nYour workstation is ready to receive verified assistance from SVLL IT Helpdesk whenever needed.";
 #endif
@@ -1125,8 +1152,9 @@ public partial class MainWindow
 
         _cmbFleetBranchFilter = new ComboBox
         {
-            Height = 28,
-            FontSize = 11,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 28, 4),
             Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -1196,7 +1224,7 @@ public partial class MainWindow
             _fleetAutoRefreshTimer.Interval = TimeSpan.FromSeconds(8);
             _fleetAutoRefreshTimer.Tick += async (s, e) =>
             {
-                if (WindowState == WindowState.Minimized) return;
+                if (WindowState == WindowState.Minimized || _fleetDeviceListPanel?.IsVisible != true) return;
                 try
                 {
                     await CloudSyncService.Instance.PollFleetAsync();

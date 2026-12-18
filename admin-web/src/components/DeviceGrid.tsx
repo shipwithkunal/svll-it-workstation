@@ -132,7 +132,7 @@ export const DeviceGrid: React.FC<DeviceGridProps> = ({
           <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>No Managed Devices Found</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 20px auto', fontSize: '0.9rem' }}>
             {devices.length === 0
-              ? 'No devices are currently enrolled in your mesh network. Deploy a lightweight agent to your Windows PC or Android phone.'
+              ? 'No devices are currently enrolled in your NEON Agent network. Deploy a lightweight agent to your Windows PC or Android phone.'
               : 'No devices match your current search and filter criteria.'}
           </p>
           <button className="btn btn-primary" onClick={onOpenEnrollment}>

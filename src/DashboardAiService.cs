@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -601,9 +601,15 @@ public class DashboardAiService
                          "• **Camera Down / No Signal:** Check PoE (Power over Ethernet) switch port LED status. Solid amber/green indicates active power delivery.\n" +
                          "• **Latency & Packet Loss:** Run continuous ICMP ping to the camera's local static IP address.\n" +
                          "• **Time Drift:** Sync the NVR/camera clock to the SVLL corporate NTP server (`time.windows.com` or local DC).",
+#if BUILD_ADMIN
                 ActionTag = "OpenPingMonitor",
-                ActionTitle = "⚡ Launch 24/7 Ping Watchdog",
-                ActionDescription = "Continuously ping depot cameras, routers, and gateways with audible alerts.",
+                ActionTitle = "📡 Launch 24/7 Office Network Monitor",
+                ActionDescription = "Continuously monitor depot cameras, routers, gateways, SLA uptime and packet loss events.",
+#else
+                ActionTag = "OpenNetwork",
+                ActionTitle = "🌐 Open Network & DNS Support",
+                ActionDescription = "Check network connectivity and refresh your branch adapter configuration.",
+#endif
                 Suggestions = new List<string> { "Ping Gateway Diagnostic", "Subnet IP Scanner", "Wi-Fi Diagnostics" }
             };
         }

@@ -150,7 +150,7 @@ export const RemoteDesktop: React.FC<RemoteDesktopProps> = ({
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '22px Inter, sans-serif';
-    ctx.fillText(`AegisMesh Authorized Remote Support Session Active`, 960, 530);
+    ctx.fillText(`NEON Agent Authorized Remote Support Session Active`, 960, 530);
     ctx.font = '16px monospace';
     ctx.fillText(`Host IP: ${dev.ipAddress} | Arch: ${dev.arch} | Encrypted WSS Stream (TLS 1.3)`, 960, 570);
 

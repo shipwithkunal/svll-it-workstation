@@ -66,26 +66,26 @@ public partial class MainWindow : Window
 
     public const string CurrentVersion = BuildConstants.AppVersion;
 
-    // Corporate Color Palette (Shree Vasu Logistics Limited) - Modern Tailwind Light Palette (Default)
-    public static SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // Blue 700 (#1D4ED8) - Crisp corporate accent
-    public static SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199)); // Sky 600 (#0284C7) - Secondary interactive
-    public static SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-    public static SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // Slate 50 (#F8FAFC) - Clean window background
-    public static SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // Clean White (#FFFFFF)
-    public static SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // Clean White (#FFFFFF)
-    public static SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));   // Slate 100 (#F1F5F9) - Subdued card & list rows
-    public static SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));       // Button White (#FFFFFF)
-    public static SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 (#E2E8F0) - Subtle clean borders
-    public static SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 (#0F172A) - Deep readable typography
-    public static SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 (#64748B) - Crisp muted descriptions
-    public static SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));     // Slate 900
-    public static SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
-    public static SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
-    public static SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
-    public static SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
-    public static SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
-    public static SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
-    public static SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
+    // Corporate Color Palette (Shree Vasu Logistics Limited) - Figma v1.5.8 Light Palette (Default)
+    public static SolidColorBrush SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));      // #1D4ED8 SVLL Sapphire
+    public static SolidColorBrush SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199)); // #0284C7 Telemetry Cyan
+    public static SolidColorBrush SvllRed = new SolidColorBrush(Color.FromRgb(220, 38, 38));       // #DC2626
+    public static SolidColorBrush BgApp = new SolidColorBrush(Color.FromRgb(243, 246, 250));       // #F3F6FA Blueprint Mist
+    public static SolidColorBrush BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // #FFFFFF Pure Rail
+    public static SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // #FFFFFF Card Surface
+    public static SolidColorBrush BgCardAlt = new SolidColorBrush(Color.FromRgb(248, 250, 252));   // #F8FAFC Elevated Strip
+    public static SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // #F8FAFC Button Surface
+    public static SolidColorBrush BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // #E2E8F0 Slate-200
+    public static SolidColorBrush TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // #0F172A Slate-900
+    public static SolidColorBrush TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // #64748B Slate-500
+    public static SolidColorBrush TerminalBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));     // #0F172A Slate-900
+    public static SolidColorBrush SuccessBg = new SolidColorBrush(Color.FromRgb(220, 252, 231));
+    public static SolidColorBrush SuccessBorder = new SolidColorBrush(Color.FromRgb(134, 239, 172));
+    public static SolidColorBrush SuccessText = new SolidColorBrush(Color.FromRgb(21, 128, 61));
+    public static SolidColorBrush WarningBg = new SolidColorBrush(Color.FromRgb(254, 243, 199));
+    public static SolidColorBrush WarningBorder = new SolidColorBrush(Color.FromRgb(253, 230, 138));
+    public static SolidColorBrush WarningText = new SolidColorBrush(Color.FromRgb(180, 83, 9));
+    public static SolidColorBrush DangerBg = new SolidColorBrush(Color.FromRgb(254, 226, 226));
     public static SolidColorBrush DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
     public static SolidColorBrush DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
     public static SolidColorBrush InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
@@ -124,6 +124,8 @@ public partial class MainWindow : Window
     // UI Host Elements
     private ContentControl _pageHost = null!;
     private StackPanel _navPanel = null!;
+    private StackPanel? _navSolutionsPanel;
+    private Wpf.Ui.Controls.TextBox? _txtTopProblemSearch;
     private TextBox _txtConsole = null!;
     private TextBox _txtCmdInput = null!;
     private ComboBox _cmbShellType = null!;
@@ -172,15 +174,21 @@ public partial class MainWindow : Window
             Id = "Hub_Monitoring",
             Section = "CORE OPERATIONS",
             Title = "Live Monitoring & Health",
-            Subtitle = "Dashboard, Task Manager, Watchdog & Speed Test",
+#if BUILD_ADMIN
+            Subtitle = "Dashboard, Task Manager, Sniffnet Live & 24/7 Selective Ping",
+#else
+            Subtitle = "Dashboard, Task Manager, ERP Check & Speed Test",
+#endif
             Glyph = "\uE80F",
             SubTools = new()
             {
                 ("Dashboard", "Executive Dashboard", "📊"),
-                ("TaskManager", "Task Manager & Processes", "⚡"),
-                ("PingMonitor", "Network Ping Watchdog", "📶"),
+                ("TaskManager", "Argus Task Manager", "👁️"),
+#if BUILD_ADMIN
+                ("SniffnetLiveMonitor", "Sniffnet & 24/7 Selective Ping", "🌊"),
+#endif
                 ("WmsLatency", "ERP Connection Check", "🏢"),
-                ("SpeedTest", "Internet Speed Test", "🚀")
+                ("SpeedTest", "LibreSpeed Speedtest", "🚀")
             }
         },
         new HubInfo
@@ -243,7 +251,7 @@ public partial class MainWindow : Window
                 ("RemoteClient", "IT Remote Assistance", "🛟"),
                 ("SupportBundle", "Create Support Zip", "📦"),
 #if BUILD_ADMIN
-                ("TaskManager", "Detailed Task Manager", "⚡"),
+                ("TaskManager", "Argus Task Manager Pro", "👁️"),
                 ("Services", "Windows Services", "⚙️"),
                 ("EventLog", "Event Log Analyzer", "⚠️"),
                 ("AssetPassport", "Asset Passport & QR", "🛡️")
@@ -349,6 +357,9 @@ public partial class MainWindow : Window
                 ("PrismDownloader", "Prism Turbo Download Manager", "⚡"),
                 ("SecretKnowledgeVault", "Book of Secret Knowledge", "📖"),
                 ("FileeOrganizer", "Filee Deep Search & Organizer", "🔍"),
+#if BUILD_ADMIN
+                ("ObscuraStudio", "Obscura Headless Browser", "🕸️"),
+#endif
                 ("AdminRepoVault", "GitHub Repos & Tool Store", "📦")
             }
         }
@@ -387,21 +398,20 @@ public partial class MainWindow : Window
     public MainWindow(string[] args)
     {
 #if BUILD_ADMIN
-        Title = $"SVLL IT Support Workstation v{CurrentVersion} 👑 ADMIN EDITION - Enterprise Fleet Diagnostics";
+        Title = $"SVLL IT Support Workstation v{CurrentVersion} - ADMIN EDITION | Enterprise Fleet & Network NOC";
 #else
-        Title = $"SVLL IT Support Workstation v{CurrentVersion} - User Edition";
+        Title = $"SVLL IT Support Workstation v{CurrentVersion} - User Edition | Self-Service & Helpdesk";
 #endif
-        WindowState = WindowState.Maximized;
+        bool startMinimized = args != null && Array.Exists(args, a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+        WindowState = startMinimized ? WindowState.Minimized : WindowState.Maximized;
+        ShowActivated = !startMinimized;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = 1280;
         Height = 760;
         MinWidth = 980;
         MinHeight = 600;
         Background = BgApp;
-        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, -apple-system, Roboto, sans-serif");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
-        TextOptions.SetTextHintingMode(this, TextHintingMode.Auto);
+        SvllThemeEngine.ConfigureWindowTypography(this);
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         Instance = this;
 
@@ -409,9 +419,12 @@ public partial class MainWindow : Window
 
         try
         {
-            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light);
+            SvllThemeEngine.InitializeFluentResources(Application.Current, IsDarkMode);
+            SvllThemeEngine.ApplyWindowTitleBarTheme(this, IsDarkMode);
         }
         catch { }
+
+        SourceInitialized += (_, _) => SvllThemeEngine.ApplyWindowTitleBarTheme(this, IsDarkMode);
 
         try
         {
@@ -437,6 +450,7 @@ public partial class MainWindow : Window
         InitializeSoftwareLibrary();
         InitializeDefaultWatchdogTargets();
         InitializeCommandLibrary();
+        InitializePaletteCommands();
         LoadProfilesFromDisk();
 
         BuildMainLayout();
@@ -446,7 +460,7 @@ public partial class MainWindow : Window
         {
             NavigateTo("Dashboard");
             Log($"[DEVICE AUDIT] Session started on host {Environment.MachineName} (User: {Environment.UserName}). Build: {BuildConstants.BuildEdition}. Initial state verified.");
-            await HandleCommandLineArgsAsync(args);
+            await HandleCommandLineArgsAsync(args ?? Array.Empty<string>());
 
             // NOTE: LibVLC is initialized lazily only when CCTV Surveillance is opened/unlocked,
             // saving ~50 MB baseline RAM and accelerating app startup on both User and Admin editions.
@@ -512,10 +526,22 @@ public partial class MainWindow : Window
             try
             {
                 // Stop active background timers
+#if BUILD_ADMIN
                 _watchdogTimer?.Stop();
                 _isWatchdogRunning = false;
+                try
+                {
+                    SniffnetMonitorEngine.Instance.StopCapture();
+                    SniffnetMonitorEngine.Instance.StopTargetProber();
+                    _standaloneSniffnetWindow?.Close();
+                    ObscuraService.Instance.StopAllServers();
+                }
+                catch { }
+#endif
+                SaveDailyNetworkHistory(sync: true);
                 _vitalsTimer?.Stop();
-                _taskMgrRefreshTimer?.Stop();
+                ShutdownArgusTaskManager();
+                _libreSpeedControl?.AbortAll();
                 _autoUpdateTimer?.Stop();
                 _adminAutoLockTimer?.Stop();
                 System.Windows.Input.InputManager.Current.PreProcessInput -= OnWindowPreProcessInput;
@@ -616,13 +642,26 @@ public partial class MainWindow : Window
         });
     }
 
+    private Border CreateFluentCard(Thickness? padding = null, Thickness? margin = null, Brush? background = null, Brush? borderBrush = null, double cornerRadius = 12)
+    {
+        return new Border
+        {
+            Background = background ?? BgCard,
+            BorderBrush = borderBrush ?? BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(cornerRadius),
+            Padding = padding ?? new Thickness(16),
+            Margin = margin ?? new Thickness(0, 0, 0, 12)
+        };
+    }
+
     private void BuildMainLayout()
     {
         var rootGrid = new Grid();
-        rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) }); // Left Nav
+        rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(276) }); // Fluent Left Nav Rail
         rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Main Content
 
-        // ------------------ LEFT SIDEBAR ------------------
+        // ------------------ LEFT SIDEBAR RAIL ------------------
         var sidebarBorder = new Border
         {
             Background = BgSidebar,
@@ -631,13 +670,24 @@ public partial class MainWindow : Window
         };
 
         var sidebarGrid = new Grid();
-        sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header & Logo
+        sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header, Logo & Workspace Filter
         sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Scrollable Nav
         sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Bottom Attribution Card
 
-        // 1. Header Emblem & Branding
-        var headerPanel = new StackPanel { Margin = new Thickness(16, 16, 16, 12) };
+        // 1. Header Emblem, Branding & Live Problem/Tool Search Filter
+        var headerPanel = new StackPanel { Margin = new Thickness(12, 8, 12, 6) };
         headerPanel.Children.Add(RenderSvllBrandLogo());
+
+        var txtNavFilter = new Wpf.Ui.Controls.TextBox
+        {
+            PlaceholderText = "Search problem or tool (e.g. slow, printer)...",
+            FontSize = 12,
+            Height = 36,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        txtNavFilter.TextChanged += (_, _) => FilterNavigationRail(txtNavFilter.Text);
+        headerPanel.Children.Add(txtNavFilter);
+
         Grid.SetRow(headerPanel, 0);
         sidebarGrid.Children.Add(headerPanel);
 
@@ -662,7 +712,7 @@ public partial class MainWindow : Window
 
         // ------------------ RIGHT WORKSPACE ------------------
         var mainGrid = new Grid();
-        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Row 0: Top Status Bar
+        mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Row 0: Fluent Top Command Bar
         mainGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Row 1: Dynamic Page Host
         mainGrid.RowDefinitions.Add(_terminalRow); // Row 2: Embedded Interactive Terminal
 
@@ -670,7 +720,7 @@ public partial class MainWindow : Window
         Grid.SetRow(_topStatusBarContainer, 0);
         mainGrid.Children.Add(_topStatusBarContainer);
 
-        _pageHost = new ContentControl { Margin = new Thickness(14, 10, 14, 6) };
+        _pageHost = new ContentControl { Margin = new Thickness(14, 8, 14, 6) };
         Grid.SetRow(_pageHost, 1);
         mainGrid.Children.Add(_pageHost);
 
@@ -684,10 +734,134 @@ public partial class MainWindow : Window
         Content = rootGrid;
     }
 
+    private void FilterNavigationRail(string? query)
+    {
+        string q = (query ?? "").Trim();
+
+        if (_navSolutionsPanel != null)
+        {
+            _navSolutionsPanel.Children.Clear();
+            if (string.IsNullOrEmpty(q))
+            {
+                _navSolutionsPanel.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                var solutions = MatchProblemSolutions(q, 5);
+                if (solutions.Count > 0)
+                {
+                    _navSolutionsPanel.Children.Add(new TextBlock
+                    {
+                        Text = $"SOLUTIONS FOR \"{q.ToUpperInvariant()}\"",
+                        FontSize = 10.5,
+                        FontWeight = FontWeights.ExtraBold,
+                        Foreground = InfoText,
+                        Margin = new Thickness(4, 6, 4, 6),
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+
+                    foreach (var sol in solutions)
+                    {
+                        var solCard = new Border
+                        {
+                            Background = InfoBg,
+                            BorderBrush = InfoBorder,
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(10),
+                            Padding = new Thickness(10, 8, 10, 8),
+                            Margin = new Thickness(2, 0, 2, 6)
+                        };
+                        var cardStack = new StackPanel();
+                        cardStack.Children.Add(new TextBlock
+                        {
+                            Text = $"{sol.Icon} {sol.Title}",
+                            FontSize = 11.5,
+                            FontWeight = FontWeights.Bold,
+                            Foreground = TextDark,
+                            TextWrapping = TextWrapping.Wrap
+                        });
+                        string tipText = !string.IsNullOrEmpty(sol.SolutionGuidance) ? sol.SolutionGuidance : sol.Subtitle;
+                        cardStack.Children.Add(new TextBlock
+                        {
+                            Text = tipText,
+                            FontSize = 10.5,
+                            Foreground = TextSubtle,
+                            Margin = new Thickness(0, 3, 0, 6),
+                            TextWrapping = TextWrapping.Wrap
+                        });
+
+                        var actionRow = new WrapPanel();
+                        var btnFix = new Wpf.Ui.Controls.Button
+                        {
+                            Content = !string.IsNullOrEmpty(sol.RecommendedToolLabel) ? sol.RecommendedToolLabel : $"Open {sol.Category} Tool ➔",
+                            Height = 28,
+                            FontSize = 10.5,
+                            FontWeight = FontWeights.SemiBold,
+                            Padding = new Thickness(10, 0, 10, 0),
+                            Cursor = Cursors.Hand
+                        };
+                        SvllThemeEngine.ApplySemanticButtonTint(btnFix, ButtonTone.M3Filled, IsDarkMode);
+                        var capturedSol = sol;
+                        btnFix.Click += (_, _) => ExecutePaletteCommand(capturedSol);
+                        actionRow.Children.Add(btnFix);
+                        cardStack.Children.Add(actionRow);
+
+                        solCard.Child = cardStack;
+                        _navSolutionsPanel.Children.Add(solCard);
+                    }
+                    _navSolutionsPanel.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    _navSolutionsPanel.Children.Add(new TextBlock
+                    {
+                        Text = $"No quick solution matched \"{q}\". Try 'Ask AI Copilot' or 'Submit Ticket'.",
+                        FontSize = 11,
+                        Foreground = TextSubtle,
+                        Margin = new Thickness(4, 6, 4, 6),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    _navSolutionsPanel.Visibility = Visibility.Visible;
+                }
+            }
+        }
+
+        foreach (var child in _navPanel.Children)
+        {
+            if (ReferenceEquals(child, _navSolutionsPanel)) continue;
+            if (child is TextBlock headerTxt)
+            {
+                headerTxt.Visibility = string.IsNullOrEmpty(q) ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else if (child is Button navBtn && navBtn.Tag is string hubId)
+            {
+                if (string.IsNullOrEmpty(q))
+                {
+                    navBtn.Visibility = Visibility.Visible;
+                    continue;
+                }
+
+                var hub = _hubs.FirstOrDefault(h => h.Id == hubId);
+                bool match = hub != null && (
+                    hub.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    hub.Subtitle.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    hub.SubTools.Any(st => st.Label.Contains(q, StringComparison.OrdinalIgnoreCase)));
+                navBtn.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
     private UIElement RenderSvllBrandLogo()
     {
-        var root = new StackPanel();
-        var topRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var headerPanelRoot = new Border
+        {
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 8, 10, 8)
+        };
+        var topRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
         try
         {
@@ -696,8 +870,8 @@ public partial class MainWindow : Window
             var img = new Image
             {
                 Source = bitmap,
-                Width = 44,
-                Height = 44,
+                Width = 38,
+                Height = 38,
                 Stretch = Stretch.Uniform,
                 Margin = new Thickness(0, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center
@@ -710,46 +884,30 @@ public partial class MainWindow : Window
         brandText.Children.Add(new TextBlock
         {
             Text = "SHREE VASU",
-            FontSize = 13.5,
+            FontSize = 14,
             FontWeight = FontWeights.ExtraBold,
             Foreground = SvllBlue
         });
         brandText.Children.Add(new TextBlock
         {
             Text = "LOGISTICS LIMITED",
-            FontSize = 9.5,
+            FontSize = 10,
             FontWeight = FontWeights.Bold,
             Foreground = SvllRed,
             Margin = new Thickness(0, -1, 0, 0)
         });
         brandText.Children.Add(new TextBlock
         {
-            Text = "GET CARRIED AWAY",
-            FontSize = 8.0,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 1, 0, 0)
+            Text = BuildConstants.IsAdminBuild ? $"ADMIN NOC • v{CurrentVersion}" : $"WORKSTATION • v{CurrentVersion}",
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = SvllLightBlue,
+            Margin = new Thickness(0, 2, 0, 0)
         });
         topRow.Children.Add(brandText);
-        root.Children.Add(topRow);
+        headerPanelRoot.Child = topRow;
 
-        root.Children.Add(new TextBlock
-        {
-            Text = "IT Workstation Suite",
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = TextDark,
-            Margin = new Thickness(2, 0, 0, 0)
-        });
-
-        root.Children.Add(new Border
-        {
-            Height = 1,
-            Background = BorderMuted,
-            Margin = new Thickness(0, 8, 0, 4)
-        });
-
-        return root;
+        return headerPanelRoot;
     }
 
     public async Task<(int killedCount, int trimmedCount, double freedMb)> ExecuteTurboBoostAsync(
@@ -879,49 +1037,83 @@ public partial class MainWindow : Window
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(10, 4, 10, 4)
+            Padding = new Thickness(12, 6, 12, 8)
         };
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Col 0: Left Identity & Network Badges
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Col 1: Spacer
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Col 2: Telemetry & Actions Dock
+        var outerStack = new StackPanel();
 
-        // ------------------ COL 0: LEFT IDENTITY & NETWORK BADGES ------------------
+        // ------------------ ROW 0: IDENTITY / NETWORK PILLS (LEFT) + VITALS & CONTROLS (RIGHT, AUTO-WRAPS WITHOUT OVERLAP) ------------------
+        var topRowGrid = new Grid();
+        topRowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Col 0: Brand, Identity & Network Pills
+        topRowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Col 1: Right-aligned WrapPanel (cannot overlap Col 0)
+
+        // ------------------ LEFT UNIFORM HEIGHT=32 PILLS ------------------
         var leftStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        // Badge 1: Identity Pill [ 💻 Hostname | 👤 Username ]
+        // Brand + Edition Pill (Visible SVLL IT Workstation name + Edition at top)
+        leftStack.Children.Add(new Border
+        {
+            Height = 32,
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+#if BUILD_ADMIN
+                Text = $"SVLL IT • ADMIN v{CurrentVersion}",
+#else
+                Text = $"SVLL IT • USER v{CurrentVersion}",
+#endif
+                FontSize = 11,
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = InfoText,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
+
+        // Badge 1: Identity Pill [ Hostname | Username ] (Height = 32)
         var identityBorder = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Height = 32,
+            MaxWidth = 210,
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 2, 6, 2),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(9, 0, 9, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        var identityStack = new StackPanel { Orientation = Orientation.Horizontal };
+        var identityStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         _lblTopBarHost = new TextBlock
         {
             Text = $"💻 {Environment.MachineName}",
-            FontSize = 10,
+            FontSize = 11,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 105,
             VerticalAlignment = VerticalAlignment.Center
         };
         var idSep = new Border
         {
             Width = 1,
-            Height = 9,
+            Height = 12,
             Background = BorderMuted,
             Margin = new Thickness(5, 0, 5, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         _lblTopBarUser = new TextBlock
         {
-            Text = $"👤 {Environment.UserName}",
-            FontSize = 10,
+            Text = $"{Environment.UserName}",
+            FontSize = 11,
+            FontWeight = FontWeights.Medium,
             Foreground = TextSubtle,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 75,
             VerticalAlignment = VerticalAlignment.Center
         };
         identityStack.Children.Add(_lblTopBarHost);
@@ -930,22 +1122,23 @@ public partial class MainWindow : Window
         identityBorder.Child = identityStack;
         leftStack.Children.Add(identityBorder);
 
-        // Badge 2: Network Pill [ 🌐 IP • GW 🟢 ]
+        // Badge 2: Network Pill [ IP • GW ] (Height = 32)
         var netBorder = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(240, 249, 255)),
-            BorderBrush = IsDarkMode ? BorderMuted : new SolidColorBrush(Color.FromRgb(186, 230, 253)),
+            Height = 32,
+            Background = InfoBg,
+            BorderBrush = InfoBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 2, 6, 2),
-            Margin = new Thickness(4, 0, 0, 0),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        var netStack = new StackPanel { Orientation = Orientation.Horizontal };
+        var netStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         _lblTopBarIp = new TextBlock
         {
             Text = "🌐 Detecting...",
-            FontSize = 10,
+            FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Foreground = SvllBlue,
             VerticalAlignment = VerticalAlignment.Center
@@ -953,20 +1146,21 @@ public partial class MainWindow : Window
         var netSep = new Border
         {
             Width = 1,
-            Height = 9,
-            Background = IsDarkMode ? BorderMuted : new SolidColorBrush(Color.FromRgb(186, 230, 253)),
+            Height = 12,
+            Background = InfoBorder,
             Margin = new Thickness(5, 0, 5, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         _lblTopBarGateway = new TextBlock
         {
 #if BUILD_ADMIN
-            Text = $"GW: {DetectLocalGatewayIp()} 🟢",
+            Text = $"GW: {DetectLocalGatewayIp()}",
 #else
-            Text = "Corporate Network Ready 🟢",
+            Text = "LAN Ready",
 #endif
-            FontSize = 9.5,
-            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(56, 189, 248)) : new SolidColorBrush(Color.FromRgb(3, 105, 161)),
+            FontSize = 11,
+            FontWeight = FontWeights.Medium,
+            Foreground = SvllLightBlue,
             VerticalAlignment = VerticalAlignment.Center
         };
         netStack.Children.Add(_lblTopBarIp);
@@ -976,26 +1170,28 @@ public partial class MainWindow : Window
         leftStack.Children.Add(netBorder);
 
         Grid.SetColumn(leftStack, 0);
-        grid.Children.Add(leftStack);
+        topRowGrid.Children.Add(leftStack);
 
-        // ------------------ COL 2: RIGHT TELEMETRY & ACTIONS DOCK ------------------
-        var rightStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        // ------------------ RIGHT UNIFORM HEIGHT=32 PILLS & MATERIAL 3 BUTTONS ------------------
+        var rightStack = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
 
-        // Combined Telemetry Pill [ 🚀 CPU: --%  |  🧠 RAM: --% ]
+        // Combined Telemetry Pill [ CPU: --% | RAM: --% ] (Exact Height = 32)
         var telemetryBorder = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Height = 32,
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 2, 6, 2),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(0, 1, 0, 1),
             VerticalAlignment = VerticalAlignment.Center
         };
-        var telemetryStack = new StackPanel { Orientation = Orientation.Horizontal };
+        var telemetryStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         _lblTopBarCpu = new TextBlock
         {
-            Text = "🚀 CPU: --%",
-            FontSize = 9.5,
+            Text = "CPU: --%",
+            FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Foreground = TextDark,
             VerticalAlignment = VerticalAlignment.Center
@@ -1003,15 +1199,15 @@ public partial class MainWindow : Window
         var telemSep = new Border
         {
             Width = 1,
-            Height = 9,
+            Height = 12,
             Background = BorderMuted,
             Margin = new Thickness(5, 0, 5, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         _lblTopBarRam = new TextBlock
         {
-            Text = "🧠 RAM: --%",
-            FontSize = 9.5,
+            Text = "RAM: --%",
+            FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             Foreground = TextDark,
             VerticalAlignment = VerticalAlignment.Center
@@ -1022,41 +1218,42 @@ public partial class MainWindow : Window
         telemetryBorder.Child = telemetryStack;
         rightStack.Children.Add(telemetryBorder);
 
-        // Fleet Health Score Pill
+        // Fleet Health Score Pill (Exact Height = 32)
         var healthPill = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(20, 83, 45)) : new SolidColorBrush(Color.FromRgb(220, 252, 231)),
-            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(34, 197, 94)) : new SolidColorBrush(Color.FromRgb(134, 239, 172)),
+            Height = 32,
+            Background = SuccessBg,
+            BorderBrush = SuccessBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 2, 6, 2),
-            Margin = new Thickness(4, 0, 0, 0),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "System Health: 98% Optimal",
             Child = new TextBlock
             {
                 Text = "🛡️ 98%",
-                FontSize = 9.5,
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(220, 252, 231)) : new SolidColorBrush(Color.FromRgb(22, 101, 52))
+                Foreground = SuccessText,
+                VerticalAlignment = VerticalAlignment.Center
             }
         };
         rightStack.Children.Add(healthPill);
 
-        // 1-Click Turbo Boost Button
-        var btnTurbo = new Button
+        // 1-Click Turbo Boost Button (Material 3 Filled Primary, Height = 32)
+        var btnTurbo = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ Boost",
-            FontSize = 10,
+            FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = SvllBlue,
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
             ToolTip = "1-Click Turbo Boost: Flush RAM & Purge Bloat Tasks"
         };
+        SvllThemeEngine.ApplySemanticButtonTint(btnTurbo, ButtonTone.M3Filled, IsDarkMode);
         btnTurbo.Click += async (s, e) =>
         {
             btnTurbo.IsEnabled = false;
@@ -1080,53 +1277,31 @@ public partial class MainWindow : Window
         };
         rightStack.Children.Add(btnTurbo);
 
-        // Command Palette (Ctrl+K)
-        var btnPalette = new Button
-        {
-            Content = "🔍 Ctrl+K",
-            FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(51, 65, 85)) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
-            Cursor = Cursors.Hand,
-            ToolTip = "Global Command Palette & Search (Ctrl+K)"
-        };
-        btnPalette.Click += (s, e) => OpenCommandPalette();
-        rightStack.Children.Add(btnPalette);
-
-        // Admin Mode Session Pill / Unlock Toggle (Available in both Admin & User Editions)
-        var btnAdminMode = new Button
+        // Admin Mode Session Pill / Unlock Toggle (Height = 32)
+        var btnAdminMode = new Wpf.Ui.Controls.Button
         {
             Content = AdminAuthService.Instance.IsAdminMode ? "👑 Admin" : "🔒 Locked",
-            FontSize = 10,
+            FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = AdminAuthService.Instance.IsAdminMode 
-                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(20, 83, 45)) : new SolidColorBrush(Color.FromRgb(220, 252, 231))) 
-                : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249))),
-            Foreground = AdminAuthService.Instance.IsAdminMode 
-                ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(220, 252, 231)) : new SolidColorBrush(Color.FromRgb(22, 101, 52))) 
-                : TextSubtle,
-            BorderBrush = BorderMuted,
-            BorderThickness = new Thickness(1),
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
             ToolTip = "Admin Session Authentication State"
         };
+        SvllThemeEngine.ApplySemanticButtonTint(
+            btnAdminMode,
+            AdminAuthService.Instance.IsAdminMode ? ButtonTone.M3SuccessTonal : ButtonTone.M3Outlined,
+            IsDarkMode);
         AdminAuthService.Instance.AdminModeChanged += (isAdmin) =>
         {
             Dispatcher.Invoke(() =>
             {
                 btnAdminMode.Content = isAdmin ? "👑 Admin" : "🔒 Locked";
-                btnAdminMode.Background = isAdmin 
-                    ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(20, 83, 45)) : new SolidColorBrush(Color.FromRgb(220, 252, 231))) 
-                    : (IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)));
-                btnAdminMode.Foreground = isAdmin 
-                    ? (IsDarkMode ? new SolidColorBrush(Color.FromRgb(220, 252, 231)) : new SolidColorBrush(Color.FromRgb(22, 101, 52))) 
-                    : TextSubtle;
+                SvllThemeEngine.ApplySemanticButtonTint(
+                    btnAdminMode,
+                    isAdmin ? ButtonTone.M3SuccessTonal : ButtonTone.M3Outlined,
+                    IsDarkMode);
             });
         };
         btnAdminMode.Click += (s, e) =>
@@ -1147,39 +1322,38 @@ public partial class MainWindow : Window
         };
         rightStack.Children.Add(btnAdminMode);
 
-        // Dark Mode Toggle Button
-        _btnThemeToggle = new Button
+        // Dark Mode Toggle Button — Material 3 Outlined (Height = 32)
+        _btnThemeToggle = new Wpf.Ui.Controls.Button
         {
             Content = IsDarkMode ? "☀️ Light" : "🌙 Dark",
-            FontSize = 10,
-            FontWeight = FontWeights.Bold,
-            Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(51, 65, 85)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            Foreground = IsDarkMode ? Brushes.White : TextDark,
-            BorderBrush = BorderMuted,
-            BorderThickness = new Thickness(1),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
             ToolTip = "Toggle Dark Mode / Light Mode Theme"
         };
+        if (_btnThemeToggle is Wpf.Ui.Controls.Button uiThemeBtn)
+        {
+            SvllThemeEngine.ApplySemanticButtonTint(uiThemeBtn, ButtonTone.M3Outlined, IsDarkMode);
+        }
         _btnThemeToggle.Click += (s, e) => ApplyTheme(!IsDarkMode);
         rightStack.Children.Add(_btnThemeToggle);
 
-        // Modern Dropdown: Quick Launch ▾
-        var btnQuickMenu = new Button
+        // Modern Dropdown: Quick Launch — Material 3 Outlined (Height = 32)
+        var btnQuickMenu = new Wpf.Ui.Controls.Button
         {
             Content = "⚡ Quick ▾",
-            FontSize = 10,
-            FontWeight = FontWeights.Bold,
-            Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-            Foreground = TextDark,
-            BorderBrush = BorderMuted,
-            BorderThickness = new Thickness(1),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
             ToolTip = "Quick Launch Menu"
         };
+        SvllThemeEngine.ApplySemanticButtonTint(btnQuickMenu, ButtonTone.M3Outlined, IsDarkMode);
 
         var quickMenu = new ContextMenu
         {
@@ -1216,7 +1390,7 @@ public partial class MainWindow : Window
         itemSmart.Click += (s, e) => NavigateTo("StorageSmart");
         quickMenu.Items.Add(itemSmart);
 
-        var itemTaskMgr = new MenuItem { Header = "⚡  Task Manager & Processes", FontWeight = FontWeights.SemiBold };
+        var itemTaskMgr = new MenuItem { Header = "👁️  Argus Task Manager & System Monitor", FontWeight = FontWeights.SemiBold };
         itemTaskMgr.Click += (s, e) => NavigateTo("TaskManager");
         quickMenu.Items.Add(itemTaskMgr);
 
@@ -1238,6 +1412,10 @@ public partial class MainWindow : Window
         var itemFleet = new MenuItem { Header = "👑  Fleet Device Admin Console", FontWeight = FontWeights.SemiBold };
         itemFleet.Click += (s, e) => NavigateTo("FleetAdminConsole");
         quickMenu.Items.Add(itemFleet);
+
+        var itemSniffnet = new MenuItem { Header = "🌊  Sniffnet Live, 3-ISP & 24/7 Selective Ping", FontWeight = FontWeights.SemiBold };
+        itemSniffnet.Click += (s, e) => NavigateTo("SniffnetLiveMonitor");
+        quickMenu.Items.Add(itemSniffnet);
 
         var itemCctv = new MenuItem { Header = "📹  CCTV & NVR Camera Surveillance", FontWeight = FontWeights.SemiBold };
         itemCctv.Click += (s, e) => NavigateTo("CctvNvrMonitor");
@@ -1290,45 +1468,258 @@ public partial class MainWindow : Window
         };
         rightStack.Children.Add(btnQuickMenu);
 
-        // In-App Check Updates Button (Available in both User & Admin panels)
-        var btnCheckUpdates = new Button
+        // In-App Check Updates Button (Material 3 Tonal Pill)
+        var btnCheckUpdates = new Wpf.Ui.Controls.Button
         {
             Content = "\U0001F504 Updates",
-            FontSize = 10,
+            FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(8, 2, 8, 2),
-            Margin = new Thickness(4, 0, 0, 0),
-            Background = new SolidColorBrush(Color.FromRgb(14, 165, 233)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
             ToolTip = $"Check for Updates (v{CurrentVersion}) - 1-Click Upgrade"
         };
+        SvllThemeEngine.ApplySemanticButtonTint(btnCheckUpdates, ButtonTone.M3Tonal, IsDarkMode);
         btnCheckUpdates.Click += async (s, e) => await CheckForAppUpdatesAsync(showPromptIfLatest: true);
         rightStack.Children.Add(btnCheckUpdates);
 
-        // Direct Top Status Bar Task Manager Button - Clean Margin so it never hits right wall!
-        var btnTopTask = new Button
+        // Direct Top Status Bar Task Manager Button (Material 3 Tonal Pill)
+        var btnTopTask = new Wpf.Ui.Controls.Button
         {
-            Content = "⚡ Task Mgr",
-            FontSize = 10,
+            Content = "⚡ Tasks",
+            FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Padding = new Thickness(8, 2, 8, 2),
-            Margin = new Thickness(4, 0, 8, 0),
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            Foreground = IsDarkMode ? Brushes.White : SvllBlue,
-            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(59, 130, 246)) : new SolidColorBrush(Color.FromRgb(191, 219, 254)),
-            BorderThickness = new Thickness(1),
+            Height = 32,
+            Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(4, 1, 0, 1),
             Cursor = Cursors.Hand,
-            ToolTip = "Interactive Task Manager & Processes"
+            ToolTip = "Argus Task Manager & Native System Monitor"
         };
+        SvllThemeEngine.ApplySemanticButtonTint(btnTopTask, ButtonTone.M3Tonal, IsDarkMode);
         btnTopTask.Click += (s, e) => NavigateTo("TaskManager");
         rightStack.Children.Add(btnTopTask);
 
-        Grid.SetColumn(rightStack, 2);
-        grid.Children.Add(rightStack);
+        Grid.SetColumn(rightStack, 1);
+        topRowGrid.Children.Add(rightStack);
+        outerStack.Children.Add(topRowGrid);
 
-        bar.Child = grid;
+        // ------------------ ROW 1: DEDICATED FULL-WIDTH SMART PROBLEM -> SOLUTION SEARCH BAR ------------------
+        // Separated onto its own row so CPU/RAM vitals & action buttons can NEVER overlap or crowd the search bar.
+        var searchContainer = new Grid
+        {
+            Margin = new Thickness(0, 6, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true
+        };
+        var searchPill = new Border
+        {
+            Height = 34,
+            Background = BgCardAlt,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(17),
+            Padding = new Thickness(12, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var searchInner = new Grid();
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        searchInner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var icoSearch = new TextBlock
+        {
+            Text = "🔍",
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        Grid.SetColumn(icoSearch, 0);
+        searchInner.Children.Add(icoSearch);
+
+        _txtTopProblemSearch = new Wpf.Ui.Controls.TextBox
+        {
+            PlaceholderText = "Search problem or symptom to find the right fix & tool (e.g. slow pc, printer stuck, no internet, disk full) • Ctrl+K",
+            FontSize = 11.5,
+            Height = 28,
+            MinHeight = 28,
+            Padding = new Thickness(2, 2, 6, 2),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Foreground = TextDark,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(_txtTopProblemSearch, 1);
+        searchInner.Children.Add(_txtTopProblemSearch);
+
+        var btnFullSearch = new Wpf.Ui.Controls.Button
+        {
+            Content = "Find Solution ➔",
+            Height = 25,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(11, 0, 11, 0),
+            Cursor = Cursors.Hand,
+            ToolTip = "Open full Problem Solver & Command Search (Ctrl+K)"
+        };
+        SvllThemeEngine.ApplySemanticButtonTint(btnFullSearch, ButtonTone.M3Tonal, IsDarkMode);
+        btnFullSearch.Click += (_, _) => OpenCommandPalette(_txtTopProblemSearch?.Text);
+        Grid.SetColumn(btnFullSearch, 2);
+        searchInner.Children.Add(btnFullSearch);
+
+        searchPill.Child = searchInner;
+        searchContainer.Children.Add(searchPill);
+
+        var topSearchResultsStack = new StackPanel();
+        var topSearchScroll = new ScrollViewer
+        {
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = topSearchResultsStack
+        };
+        var topSearchPopupBorder = new Border
+        {
+            Width = 520,
+            Background = BgCard,
+            BorderBrush = SvllBlue,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10),
+            Child = topSearchScroll,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 18,
+                ShadowDepth = 4,
+                Opacity = 0.28,
+                Color = Colors.Black
+            }
+        };
+        var topSearchPopup = new Popup
+        {
+            PlacementTarget = searchPill,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            Child = topSearchPopupBorder
+        };
+
+        void UpdateTopSearchPopup()
+        {
+            string q = (_txtTopProblemSearch?.Text ?? "").Trim();
+            topSearchResultsStack.Children.Clear();
+            if (string.IsNullOrEmpty(q))
+            {
+                topSearchPopup.IsOpen = false;
+                return;
+            }
+
+            var matches = MatchProblemSolutions(q, 5);
+            if (matches.Count == 0)
+            {
+                topSearchResultsStack.Children.Add(new TextBlock
+                {
+                    Text = $"No direct match for \"{q}\". Press Enter or click 'Find Solution' to open full AI & Helpdesk tools.",
+                    FontSize = 11.5,
+                    Foreground = TextSubtle,
+                    Margin = new Thickness(4),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                topSearchPopup.IsOpen = true;
+                return;
+            }
+
+            topSearchResultsStack.Children.Add(new TextBlock
+            {
+                Text = "RECOMMENDED SOLUTIONS & TOOLS",
+                FontSize = 10,
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = InfoText,
+                Margin = new Thickness(4, 2, 4, 6)
+            });
+
+            foreach (var match in matches)
+            {
+                var rowCard = new Border
+                {
+                    Background = BgCardAlt,
+                    BorderBrush = BorderMuted,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Margin = new Thickness(0, 0, 0, 6)
+                };
+                var rowDock = new DockPanel();
+                var btnGo = new Wpf.Ui.Controls.Button
+                {
+                    Content = !string.IsNullOrEmpty(match.RecommendedToolLabel) ? match.RecommendedToolLabel : "Open Tool ➔",
+                    Height = 28,
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold,
+                    Padding = new Thickness(10, 0, 10, 0),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Cursor = Cursors.Hand
+                };
+                SvllThemeEngine.ApplySemanticButtonTint(btnGo, ButtonTone.M3Filled, IsDarkMode);
+                var captured = match;
+                btnGo.Click += (_, _) =>
+                {
+                    topSearchPopup.IsOpen = false;
+                    ExecutePaletteCommand(captured);
+                };
+                DockPanel.SetDock(btnGo, Dock.Right);
+                rowDock.Children.Add(btnGo);
+
+                var infoStack = new StackPanel();
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = $"{match.Icon} {match.Title}",
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = TextDark,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = !string.IsNullOrEmpty(match.SolutionGuidance) ? match.SolutionGuidance : match.Subtitle,
+                    FontSize = 11,
+                    Foreground = TextSubtle,
+                    Margin = new Thickness(0, 2, 0, 0),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                rowDock.Children.Add(infoStack);
+
+                rowCard.Child = rowDock;
+                topSearchResultsStack.Children.Add(rowCard);
+            }
+
+            topSearchPopup.IsOpen = true;
+        }
+
+        _txtTopProblemSearch.TextChanged += (_, _) => UpdateTopSearchPopup();
+        _txtTopProblemSearch.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                var topMatch = MatchProblemSolutions(_txtTopProblemSearch.Text, 1).FirstOrDefault();
+                topSearchPopup.IsOpen = false;
+                if (topMatch != null)
+                    ExecutePaletteCommand(topMatch);
+                else
+                    OpenCommandPalette(_txtTopProblemSearch.Text);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                topSearchPopup.IsOpen = false;
+                e.Handled = true;
+            }
+        };
+
+        outerStack.Children.Add(searchContainer);
+
+        bar.Child = outerStack;
         return bar;
     }
 
@@ -1363,6 +1754,13 @@ public partial class MainWindow : Window
         _navButtons.Clear();
         _navPanel.Children.Clear();
 
+        _navSolutionsPanel = new StackPanel
+        {
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 4, 0, 6)
+        };
+        _navPanel.Children.Add(_navSolutionsPanel);
+
         string lastSection = "";
         foreach (var hub in _hubs)
         {
@@ -1380,7 +1778,7 @@ public partial class MainWindow : Window
         var txt = new TextBlock
         {
             Text = header,
-            FontSize = 9.5,
+            FontSize = 10.5,
             FontWeight = FontWeights.Bold,
             Foreground = TextSubtle,
             Margin = new Thickness(8, 12, 0, 5)
@@ -1390,13 +1788,17 @@ public partial class MainWindow : Window
 
     private void AddHubNav(string hubId, string glyph, string title, string subtitle)
     {
-        var btn = new Button
+        var btn = new Wpf.Ui.Controls.Button
         {
             Tag = hubId,
             MinHeight = 46,
             Margin = new Thickness(0, 2, 0, 2),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
             Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Cursor = Cursors.Hand,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(8, 6, 8, 6)
@@ -1435,7 +1837,7 @@ public partial class MainWindow : Window
         var txtTitle = new TextBlock
         {
             Text = title,
-            FontSize = 11.5,
+            FontSize = 12.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = TextDark,
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -1443,7 +1845,7 @@ public partial class MainWindow : Window
         var txtSub = new TextBlock
         {
             Text = subtitle,
-            FontSize = 9.5,
+            FontSize = 10.5,
             Foreground = TextSubtle,
             Margin = new Thickness(0, 1, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -1464,42 +1866,43 @@ public partial class MainWindow : Window
     {
         var card = new Border
         {
-            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Margin = new Thickness(12, 8, 12, 12),
-            Padding = new Thickness(10, 8, 10, 8)
+            CornerRadius = new CornerRadius(10),
+            Margin = new Thickness(12, 6, 12, 12),
+            Padding = new Thickness(12, 10, 12, 10)
         };
 
         var sp = new StackPanel();
         sp.Children.Add(new TextBlock
         {
             Text = "Developed by: Kunal Turkar",
-            FontSize = 10.5,
+            FontSize = 11.5,
             FontWeight = FontWeights.Bold,
             Foreground = SvllBlue
         });
         sp.Children.Add(new TextBlock
         {
-            Text = $"SVLL IT Dept  |  Version {CurrentVersion}",
-            FontSize = 9.5,
+            Text = $"SVLL IT Dept  |  v{CurrentVersion} (Material 3)",
+            FontSize = 10.5,
             Foreground = TextSubtle,
-            Margin = new Thickness(0, 1, 0, 0)
+            Margin = new Thickness(0, 2, 0, 8)
         });
 
-        var updateLink = new TextBlock
+        var updateBtn = new Wpf.Ui.Controls.Button
         {
-            Text = "\U0001F504 Check for Updates",
-            FontSize = 9.5,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 4, 0, 0),
-            TextDecorations = TextDecorations.Underline
+            Content = "\U0001F504 Check Updates",
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Height = 32,
+            Padding = new Thickness(12, 0, 12, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Cursor = Cursors.Hand
         };
-        updateLink.MouseDown += async (s, e) => await CheckForAppUpdatesAsync(showPromptIfLatest: true);
-        sp.Children.Add(updateLink);
+        SvllThemeEngine.ApplySemanticButtonTint(updateBtn, ButtonTone.M3Tonal, IsDarkMode);
+        updateBtn.Click += async (s, e) => await CheckForAppUpdatesAsync(showPromptIfLatest: true);
+        sp.Children.Add(updateBtn);
 
         card.Child = sp;
         return card;
@@ -1517,15 +1920,14 @@ public partial class MainWindow : Window
         mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Sub-Tabs Bar
         mainGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Sub-tool View Host
 
-        // Top Sub-Tabs Bar
-        var topBar = new Border
+        // Top Sub-Tabs Bar (Material 3 Segmented Card)
+        var topBar = new Wpf.Ui.Controls.Card
         {
             Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 10, 14, 8),
-            Margin = new Thickness(0, 0, 0, 10)
+            Margin = new Thickness(0, 0, 0, 8)
         };
 
         var topStack = new StackPanel();
@@ -1557,7 +1959,7 @@ public partial class MainWindow : Window
         var titleBlock = new TextBlock
         {
             Text = hub.Title,
-            FontSize = 13,
+            FontSize = 14.5,
             FontWeight = FontWeights.Bold,
             Foreground = TextDark,
             VerticalAlignment = VerticalAlignment.Center
@@ -1565,7 +1967,7 @@ public partial class MainWindow : Window
         var subBlock = new TextBlock
         {
             Text = $"—  {hub.Subtitle}",
-            FontSize = 11,
+            FontSize = 12,
             Foreground = TextSubtle,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0)
@@ -1587,16 +1989,15 @@ public partial class MainWindow : Window
 
         foreach (var sub in hub.SubTools)
         {
-            var btnTab = new Button
+            var btnTab = new Wpf.Ui.Controls.Button
             {
                 Content = $"{sub.Icon}  {sub.Label}",
-                Height = 31,
-                Padding = new Thickness(13, 0, 13, 0),
+                Height = 32,
+                Padding = new Thickness(14, 0, 14, 0),
                 Margin = new Thickness(0, 0, 6, 6),
-                FontSize = 11,
+                FontSize = 11.5,
                 Cursor = Cursors.Hand,
-                BorderThickness = new Thickness(1),
-                BorderBrush = BorderMuted
+                CornerRadius = new CornerRadius(8)
             };
 
             string toolTag = sub.Tag;
@@ -1607,7 +2008,7 @@ public partial class MainWindow : Window
         }
 
         topStack.Children.Add(tabWrap);
-        topBar.Child = topStack;
+        topBar.Content = topStack;
 
         Grid.SetRow(topBar, 0);
         mainGrid.Children.Add(topBar);
@@ -1626,14 +2027,24 @@ public partial class MainWindow : Window
     {
         if (!_hubViews.TryGetValue(hubId, out var hubData)) return;
 
-        // Update Tab Button Styles (theme-aware Light/Dark mode)
+        // Update Tab Button Styles (Material 3 Stadium Pill Mode)
         foreach (var kvp in hubData.SubButtons)
         {
             bool isCurrent = kvp.Key == subTag;
-            kvp.Value.Background = isCurrent ? SvllBlue : BgCardAlt;
-            kvp.Value.Foreground = isCurrent ? Brushes.White : TextDark;
+            if (kvp.Value is Wpf.Ui.Controls.Button uiBtn)
+            {
+                SvllThemeEngine.ApplySemanticButtonTint(
+                    uiBtn,
+                    isCurrent ? ButtonTone.M3Filled : ButtonTone.M3Outlined,
+                    IsDarkMode);
+            }
+            else
+            {
+                kvp.Value.Background = isCurrent ? SvllBlue : BgCardAlt;
+                kvp.Value.Foreground = isCurrent ? Brushes.White : TextDark;
+                kvp.Value.BorderBrush = isCurrent ? SvllBlue : BorderMuted;
+            }
             kvp.Value.FontWeight = isCurrent ? FontWeights.Bold : FontWeights.SemiBold;
-            kvp.Value.BorderBrush = isCurrent ? SvllBlue : BorderMuted;
         }
 
         // Load sub-tool view into host
@@ -1649,6 +2060,13 @@ public partial class MainWindow : Window
 
     public void NavigateTo(string tag)
     {
+#if BUILD_ADMIN
+        bool openSelectivePingTab = string.Equals(tag, "PingMonitor", StringComparison.Ordinal);
+        if (openSelectivePingTab)
+        {
+            tag = "SniffnetLiveMonitor";
+        }
+#endif
         _currentRoute = tag;
 
         // 1. Determine target Hub and SubTool
@@ -1692,9 +2110,8 @@ public partial class MainWindow : Window
         {
             bool isCurrent = kvp.Key == targetHub.Id;
             var btn = kvp.Value;
-            btn.Background = isCurrent
-                ? (IsDarkMode ? new SolidColorBrush(Color.FromArgb(45, 96, 165, 250)) : InfoBg)
-                : Brushes.Transparent;
+            btn.Background = isCurrent ? InfoBg : Brushes.Transparent;
+            btn.BorderBrush = isCurrent ? InfoBorder : Brushes.Transparent;
             if (btn.Content is Grid g && g.Children.Count >= 3)
             {
                 if (g.Children[0] is Border indicator)
@@ -1716,6 +2133,12 @@ public partial class MainWindow : Window
         _pageHost.Content = hubView;
 
         SwitchHubSubTool(targetHub.Id, targetSubTag);
+#if BUILD_ADMIN
+        if (openSelectivePingTab)
+        {
+            _embeddedSniffnetControl?.SelectTab(2);
+        }
+#endif
     }
 
     private static void SafeSetBrushColor(SolidColorBrush? brush, Color targetColor)
@@ -1736,71 +2159,41 @@ public partial class MainWindow : Window
     public void ApplyTheme(bool isDark)
     {
         IsDarkMode = isDark;
-        if (isDark)
-        {
-            SvllBlue = new SolidColorBrush(Color.FromRgb(96, 165, 250));       // Blue 400 #60A5FA - high contrast radiant blue in dark mode
-            SvllLightBlue = new SolidColorBrush(Color.FromRgb(147, 197, 253));  // Blue 300 #93C5FD - bright soft sky blue
-            BgApp = new SolidColorBrush(Color.FromRgb(15, 23, 42));          // Slate 900 #0F172A
-            BgSidebar = new SolidColorBrush(Color.FromRgb(30, 41, 59));      // Slate 800 #1E293B
-            BgCard = new SolidColorBrush(Color.FromRgb(30, 41, 59));         // Slate 800 #1E293B
-            BgCardAlt = new SolidColorBrush(Color.FromRgb(40, 53, 72));      // Slate 750
-            BgBtn = new SolidColorBrush(Color.FromRgb(51, 65, 85));          // Slate 700
-            BorderMuted = new SolidColorBrush(Color.FromRgb(51, 65, 85));    // Slate 700 #334155
-            TextDark = new SolidColorBrush(Color.FromRgb(248, 250, 252));    // Slate 50 #F8FAFC
-            TextSubtle = new SolidColorBrush(Color.FromRgb(148, 163, 184));  // Slate 400 #94A3B8
+        var t = SvllThemeEngine.GetTokens(isDark);
 
-            SuccessBg = new SolidColorBrush(Color.FromRgb(6, 44, 28));
-            SuccessBorder = new SolidColorBrush(Color.FromRgb(20, 83, 45));
-            SuccessText = new SolidColorBrush(Color.FromRgb(110, 231, 183));
+        SvllBlue = new SolidColorBrush(t.AccentPrimary);
+        SvllLightBlue = new SolidColorBrush(t.AccentCyan);
+        SvllRed = new SolidColorBrush(t.AccentDanger);
+        BgApp = new SolidColorBrush(t.BgCanvas);
+        BgSidebar = new SolidColorBrush(t.BgSidebar);
+        BgCard = new SolidColorBrush(t.BgSurface);
+        BgCardAlt = new SolidColorBrush(t.BgElevated);
+        BgBtn = new SolidColorBrush(t.BgElevated);
+        BorderMuted = new SolidColorBrush(t.BorderSubtle);
+        TextDark = new SolidColorBrush(t.TextPrimary);
+        TextSubtle = new SolidColorBrush(t.TextMuted);
+        TerminalBg = new SolidColorBrush(t.TerminalSurface);
 
-            WarningBg = new SolidColorBrush(Color.FromRgb(45, 35, 10));
-            WarningBorder = new SolidColorBrush(Color.FromRgb(113, 63, 18));
-            WarningText = new SolidColorBrush(Color.FromRgb(253, 224, 71));
+        SuccessBg = new SolidColorBrush(t.SuccessBg);
+        SuccessBorder = new SolidColorBrush(t.SuccessBorder);
+        SuccessText = new SolidColorBrush(t.SuccessFg);
 
-            DangerBg = new SolidColorBrush(Color.FromRgb(45, 15, 18));
-            DangerBorder = new SolidColorBrush(Color.FromRgb(127, 29, 29));
-            DangerText = new SolidColorBrush(Color.FromRgb(252, 165, 165));
+        WarningBg = new SolidColorBrush(t.WarningBg);
+        WarningBorder = new SolidColorBrush(t.WarningBorder);
+        WarningText = new SolidColorBrush(t.WarningFg);
 
-            InfoBg = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-            InfoBorder = new SolidColorBrush(Color.FromRgb(59, 130, 246));   // Blue 500
-            InfoText = new SolidColorBrush(Color.FromRgb(147, 197, 253));     // Blue 300
-        }
-        else
-        {
-            SvllBlue = new SolidColorBrush(Color.FromRgb(29, 78, 216));        // Blue 700 #1D4ED8 - sharp contrast corporate blue in light mode
-            SvllLightBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199));   // Sky 600 #0284C7
-            BgApp = new SolidColorBrush(Color.FromRgb(248, 250, 252));       // #F8FAFC
-            BgSidebar = new SolidColorBrush(Color.FromRgb(255, 255, 255));   // White
-            BgCard = new SolidColorBrush(Color.FromRgb(255, 255, 255));      // White
-            BgCardAlt = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-            BgBtn = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-            BorderMuted = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate 200 #E2E8F0
-            TextDark = new SolidColorBrush(Color.FromRgb(15, 23, 42));       // Slate 900 #0F172A
-            TextSubtle = new SolidColorBrush(Color.FromRgb(100, 116, 139));  // Slate 500 #64748B
+        DangerBg = new SolidColorBrush(t.DangerBg);
+        DangerBorder = new SolidColorBrush(t.DangerBorder);
+        DangerText = new SolidColorBrush(t.DangerFg);
 
-            SuccessBg = new SolidColorBrush(Color.FromRgb(240, 253, 244));
-            SuccessBorder = new SolidColorBrush(Color.FromRgb(187, 247, 208));
-            SuccessText = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+        InfoBg = new SolidColorBrush(t.InfoBg);
+        InfoBorder = new SolidColorBrush(t.InfoBorder);
+        InfoText = new SolidColorBrush(t.InfoFg);
 
-            WarningBg = new SolidColorBrush(Color.FromRgb(254, 252, 232));
-            WarningBorder = new SolidColorBrush(Color.FromRgb(254, 240, 138));
-            WarningText = new SolidColorBrush(Color.FromRgb(161, 98, 7));
-
-            DangerBg = new SolidColorBrush(Color.FromRgb(254, 242, 242));
-            DangerBorder = new SolidColorBrush(Color.FromRgb(254, 202, 202));
-            DangerText = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-
-            InfoBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
-            InfoBorder = new SolidColorBrush(Color.FromRgb(191, 219, 254));
-            InfoText = new SolidColorBrush(Color.FromRgb(29, 78, 216));
-        }
         Background = BgApp;
 
-        try
-        {
-            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(isDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light);
-        }
-        catch { }
+        SvllThemeEngine.ApplyFluentTheme(Application.Current, isDark);
+        SvllThemeEngine.ApplyWindowTitleBarTheme(this, isDark);
 
         try
         {
@@ -1829,10 +2222,12 @@ public partial class MainWindow : Window
             _devCardContainer.Content = BuildDeveloperAttributionCard();
         }
 
-        if (_cpuCanvas != null) _cpuCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
-        if (_ramCanvas != null) _ramCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
-        if (_netCanvas != null) _netCanvas.Background = isDark ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+        if (_cpuCanvas != null) _cpuCanvas.Background = BgCardAlt;
+        if (_ramCanvas != null) _ramCanvas.Background = BgCardAlt;
+        if (_netCanvas != null) _netCanvas.Background = BgCardAlt;
 
+        _argusTaskManagerControl?.ApplyTheme(isDark);
+        _libreSpeedControl?.ApplyTheme(isDark);
         _hubViews.Clear();
         _viewCache.Clear();
 
@@ -1848,7 +2243,9 @@ public partial class MainWindow : Window
         {
             "Dashboard" => BuildDashboardView(),
             "TaskManager" => BuildTaskManagerView(),
-            "PingMonitor" => BuildPingMonitorView(),
+#if BUILD_ADMIN
+            "PingMonitor" => BuildSniffnetMonitorView(initialTab: 2),
+#endif
             "SpeedTest" => BuildSpeedTestView(),
             "Network" => BuildNetworkView(),
             "SubnetScanner" => BuildSubnetScannerView(),
@@ -1906,7 +2303,9 @@ public partial class MainWindow : Window
             "ForensicsCollector" => BuildForensicsCollectorView(),
             "CertHealthInspector" => BuildCertHealthInspectorView(),
 #if BUILD_ADMIN
+            "ObscuraStudio" => BuildObscuraStudioView(),
             "ServerManagementConsole" => BuildServerManagementView(),
+            "SniffnetLiveMonitor" => BuildSniffnetMonitorView(),
 #endif
             _ => BuildDashboardView()
         };
@@ -2086,7 +2485,10 @@ public partial class MainWindow : Window
         {
             ItemsSource = new[] { "PowerShell", "CMD" },
             SelectedIndex = 0,
-            Height = 26,
+            Height = 36,
+            FontSize = 12.5,
+            Padding = new Thickness(10, 4, 24, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0)
         };
         Grid.SetColumn(_cmbShellType, 0);
@@ -2094,13 +2496,14 @@ public partial class MainWindow : Window
 
         _txtCmdInput = new TextBox
         {
-            Height = 26,
+            Height = 36,
             FontFamily = new FontFamily("Consolas, monospace"),
-            FontSize = 11,
+            FontSize = 12,
             Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
             Foreground = Brushes.White,
             BorderBrush = BorderMuted,
-            Padding = new Thickness(6, 4, 6, 4)
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(8, 4, 8, 4)
         };
         _txtCmdInput.KeyDown += async (s, e) =>
         {

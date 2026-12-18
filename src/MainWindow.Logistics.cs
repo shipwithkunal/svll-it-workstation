@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing.Printing;
@@ -254,15 +254,15 @@ public partial class MainWindow
         addGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Port
         addGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Add Button
 
-        var txtNewName = new TextBox { Height = 28, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "Custom Warehouse Server" };
-        var txtNewHost = new TextBox { Height = 28, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "192.168.1.50" };
-        var txtNewPort = new TextBox { Height = 28, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "8080" };
+        var txtNewName = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "Custom Warehouse Server" };
+        var txtNewHost = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "192.168.1.50" };
+        var txtNewPort = new TextBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Text = "8080" };
 
         var btnAddEndpoint = new Button
         {
             Content = " + Add Target IP ",
-            Height = 28,
-            Padding = new Thickness(12, 0, 12, 0),
+            Height = 36,
+            Padding = new Thickness(14, 0, 14, 0),
             Background = SvllBlue,
             Foreground = Brushes.White,
             FontWeight = FontWeights.Bold,

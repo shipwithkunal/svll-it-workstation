@@ -63,7 +63,7 @@ public class MeshRemoteTerminalDialog : Window
         hGrid.Children.Add(hLeft);
 
         var hRight = new StackPanel { Orientation = Orientation.Horizontal };
-        _cmbShell = new ComboBox { Width = 110, Height = 26, FontSize = 11, Margin = new Thickness(0, 0, 8, 0) };
+        _cmbShell = new ComboBox { Width = 120, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 24, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         _cmbShell.Items.Add("powershell");
         _cmbShell.Items.Add("cmd");
         _cmbShell.SelectedIndex = 0;

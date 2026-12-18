@@ -320,10 +320,11 @@ foreach ($b in $bloat) {
 
         var cmbEngine = new ComboBox
         {
-            Width = 260,
-            Height = 28,
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center
+            Width = 275,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
+            VerticalContentAlignment = VerticalAlignment.Center
         };
         cmbEngine.Items.Add("⚡ Smart Dual-Engine (WinGet + cURL Fallback)");
         cmbEngine.Items.Add("🌐 Direct cURL Vendor Download & Silent Install");
@@ -506,11 +507,11 @@ foreach ($b in $bloat) {
 
         // Custom WinGet Package Quick Installer
         var rightStack = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var txtCustomPackage = new TextBox { Width = 160, Height = 28, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Text = "Package.ID" };
+        var txtCustomPackage = new TextBox { Width = 160, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 10, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Text = "Package.ID" };
         var btnCustomInstall = new Button
         {
             Content = "+ Install Custom ID",
-            Height = 28,
+            Height = 36,
             Padding = new Thickness(10, 0, 10, 0),
             Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
             BorderBrush = BorderMuted,

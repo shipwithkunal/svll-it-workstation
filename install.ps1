@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
-# Target: SVLL IT Support Workstation (User Edition v1.5.5)
+# Target: SVLL IT Support Workstation (User Edition v1.6.1)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -24,7 +24,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -ForegroundColor Cyan
-Write-Host "   Version: User Edition v1.5.5 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: User Edition v1.6.1 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -70,9 +70,9 @@ catch { }
 Write-Host "`n[+] Preparing SVLL Workstation User Edition upgrade..." -ForegroundColor Cyan
 $verMeta = $null
 try { $verMeta = Invoke-RestMethod -Uri "$ServerUrl/api/version" -TimeoutSec 4 -ErrorAction SilentlyContinue } catch { }
-$targetVer = "1.5.5"
+$targetVer = "1.6.1"
 try {
-    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.5.5" }
+    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.1" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }
@@ -82,17 +82,17 @@ if ($verMeta -and $verMeta.userFileName) {
     $downloadCandidates += "$ServerUrl/downloads/$($verMeta.userFileName)"
 }
 $downloadCandidates += @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.5.5-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.5.5-FullOffline-User-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.1-FullOffline-User-Setup.exe",
     "$ServerUrl/download/user",
     "$ServerUrl/user.exe",
     "$ServerUrl/d/u",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.5.5-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.6.1-Setup.exe",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-Latest-Setup.exe"
-Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "[1/3] Downloading latest SVLL Workstation User v$targetVer..." -ForegroundColor Yellow
 $downloadSuccess = $false
@@ -128,11 +128,19 @@ if (-not $downloadSuccess) {
 }
 
 Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yellow
+foreach ($tn in @("SVLL-NEON-Tray", "SVLL-MeshAgent", "SVLL-MeshAgent-Boot")) {
+    schtasks.exe /End /TN $tn *>$null
+    schtasks.exe /Delete /TN $tn /F *>$null
+}
 try {
     if (Get-Service -Name "SvllAgent" -ErrorAction SilentlyContinue) {
         Stop-Service -Name "SvllAgent" -Force -ErrorAction SilentlyContinue
     }
-} catch { }
+    if (Get-Service -Name "NeonAgent" -ErrorAction SilentlyContinue) {
+        Stop-Service -Name "NeonAgent" -Force -ErrorAction SilentlyContinue
+    }
+}
+catch { }
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
 $proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
 if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
@@ -140,6 +148,11 @@ if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
 }
 Start-Sleep -Seconds 2
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+$userDownloads = Join-Path $env:USERPROFILE "Downloads"
+if (Test-Path $userDownloads) {
+    Get-ChildItem -Path $userDownloads -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*v1.5.8*" } | Remove-Item -Force -ErrorAction SilentlyContinue
+}
 
 $installedExe = "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-User.exe"
 if (-not (Test-Path $installedExe)) {
@@ -288,7 +301,7 @@ Write-Host "   IP Address:     $ip" -ForegroundColor White
 Write-Host "   MAC Address:    $mac" -ForegroundColor White
 Write-Host "   Serial Number:  $serial" -ForegroundColor White
 Write-Host "   Relay Server:   $ServerUrl" -ForegroundColor Cyan
-Write-Host "   [+] Remote Access: Inbuilt AegisMesh Background Daemon Active" -ForegroundColor Green
+Write-Host "   [+] Remote Access: Inbuilt NEON Agent Background Daemon Active" -ForegroundColor Green
 if ($meshSvcRunning) {
     Write-Host "   [+] MeshCentral:   Mesh Agent Service Running (Synced to 8086)" -ForegroundColor Green
 }

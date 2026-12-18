@@ -5,9 +5,13 @@ obj/
 publish/
 publish-admin/
 publish-user/
+publish-user-stage/
 publish-server/
 release/*.exe
 release/*.zip
+release/SVLL-USB-Offline-Deployment-Kit/
+native/svll_core/target/
+src/tools/obscura/
 *dotnet9*.exe
 *.db
 !installer/app_transparent.ico

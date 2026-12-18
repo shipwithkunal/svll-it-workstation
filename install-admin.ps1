@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
-# Target: SVLL IT Support Workstation (Admin Edition v1.5.5)
+# Target: SVLL IT Support Workstation (Admin Edition v1.6.1)
 # Developed by: Kunal Turkar
 # Compatible with Windows 10/11 & Windows Server (x64)
 # =========================================================================
@@ -24,7 +24,7 @@ if (-not $isAdmin) {
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - ADMIN CONSOLE DEPLOYMENT" -ForegroundColor Cyan
-Write-Host "   Version: Admin Edition v1.5.5 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: Admin Edition v1.6.1 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Dynamic Server Discovery
@@ -47,11 +47,11 @@ if (Test-Path $cfgPath) {
 }
 
 $secConfig = @{
-    PasswordHash = if ($existingConfig -and $existingConfig.PasswordHash) { $existingConfig.PasswordHash } else { "" }
-    PasswordSalt = if ($existingConfig -and $existingConfig.PasswordSalt) { $existingConfig.PasswordSalt } else { "" }
-    LastPasswordChange = if ($existingConfig -and $existingConfig.LastPasswordChange) { $existingConfig.LastPasswordChange } else { (Get-Date).ToString("o") }
+    PasswordHash         = if ($existingConfig -and $existingConfig.PasswordHash) { $existingConfig.PasswordHash } else { "" }
+    PasswordSalt         = if ($existingConfig -and $existingConfig.PasswordSalt) { $existingConfig.PasswordSalt } else { "" }
+    LastPasswordChange   = if ($existingConfig -and $existingConfig.LastPasswordChange) { $existingConfig.LastPasswordChange } else { (Get-Date).ToString("o") }
     SharedFleetDirectory = if ($existingConfig -and $existingConfig.SharedFleetDirectory) { $existingConfig.SharedFleetDirectory } else { "" }
-    RelayServerUrl = $ServerUrl
+    RelayServerUrl       = $ServerUrl
 } | ConvertTo-Json -Depth 5
 
 Set-Content -Path $cfgPath -Value $secConfig -Force
@@ -61,28 +61,29 @@ Write-Host "[+] Configured Admin Security and Relay settings." -ForegroundColor 
 Write-Host "`n[+] Preparing SVLL Workstation Admin Edition upgrade..." -ForegroundColor Cyan
 $verMeta = $null
 try { $verMeta = Invoke-RestMethod -Uri "$ServerUrl/api/version" -TimeoutSec 4 -ErrorAction SilentlyContinue } catch { }
-$targetVer = "1.5.5"
+$targetVer = "1.6.1"
 try {
-    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.5.5" }
-    if ([version]($metaVer -replace '[^0-9.]','') -gt [version]$targetVer) { $targetVer = $metaVer }
-} catch { }
+    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.1" }
+    if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
+}
+catch { }
 
 $downloadCandidates = @()
 if ($verMeta -and $verMeta.adminFileName) {
     $downloadCandidates += "$ServerUrl/downloads/$($verMeta.adminFileName)"
 }
 $downloadCandidates += @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe",
     "$ServerUrl/downloads/SVLL-IT-Workstation-Admin-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.5.5-FullOffline-Admin-Setup.exe",
+    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.1-FullOffline-Admin-Setup.exe",
     "$ServerUrl/download/admin",
     "$ServerUrl/admin.exe",
     "$ServerUrl/d/a",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.5.5-Setup.exe",
+    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe",
     "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-Admin-Setup.exe"
 )
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-Admin-Latest-Setup.exe"
-Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "[1/2] Downloading latest SVLL Workstation Admin v$targetVer..." -ForegroundColor Yellow
 $downloadSuccess = $false
@@ -96,7 +97,8 @@ foreach ($u in $downloadCandidates) {
             Write-Host "    Download completed successfully ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
             break
         }
-    } catch {
+    }
+    catch {
         try {
             Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop
             if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 50000000) {
@@ -104,7 +106,8 @@ foreach ($u in $downloadCandidates) {
                 Write-Host "    Download completed via WebRequest ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
                 break
             }
-        } catch {
+        }
+        catch {
             Write-Warning "    Download attempt failed from $u"
         }
     }
@@ -117,6 +120,10 @@ if (-not $downloadSuccess) {
 
 # 5. Install Admin Workstation Silently (Windows Restart Manager closes open apps cleanly)
 Write-Host "[2/2] Performing in-place upgrade of Admin Console silently..." -ForegroundColor Yellow
+foreach ($tn in @("SVLL-NEON-Tray", "SVLL-MeshAgent", "SVLL-MeshAgent-Boot")) {
+    schtasks.exe /End /TN $tn *>$null
+    schtasks.exe /Delete /TN $tn /F *>$null
+}
 $proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
 $proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
 if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
@@ -124,6 +131,11 @@ if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
 }
 Start-Sleep -Seconds 2
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+$userDownloads = Join-Path $env:USERPROFILE "Downloads"
+if (Test-Path $userDownloads) {
+    Get-ChildItem -Path $userDownloads -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*v1.5.8*" } | Remove-Item -Force -ErrorAction SilentlyContinue
+}
 
 # Clean up any legacy or duplicate desktop shortcuts so only the official Program Files shortcut remains
 $pubAdminLink = Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "SVLL IT Workstation (Admin Edition).lnk"
@@ -141,7 +153,8 @@ if (Test-Path $pubAdminLink) {
 # 6. Configure unattended agent & launch Admin Workstation
 $adminExe = if (Test-Path "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstationAdmin\SVLL-IT-Workstation-Admin.exe") {
     "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstationAdmin\SVLL-IT-Workstation-Admin.exe"
-} else {
+}
+else {
     "$env:ProgramFiles\ShreeVasuLogistics\ITWorkstation\SVLL-IT-Workstation-Admin.exe"
 }
 if (Test-Path $adminExe) {
@@ -159,7 +172,7 @@ Write-Host "   Application:    $adminExe" -ForegroundColor White
 Write-Host "   Shortcut:       Desktop & Start Menu" -ForegroundColor White
 Write-Host "`n   [+] ADMIN FEATURES ACTIVE:" -ForegroundColor Green
 Write-Host "       - Live Fleet Telemetry & Active Target Selection Deck" -ForegroundColor White
-Write-Host "       - 1-Click Zero-Touch Remote Desktop (Inbuilt AegisMesh 60 FPS)" -ForegroundColor White
+Write-Host "       - 1-Click Zero-Touch Remote Desktop (Inbuilt NEON Agent 60 FPS)" -ForegroundColor White
 Write-Host "       - 1-Click Native Unattended Windows RDP (Port 3389)" -ForegroundColor White
 Write-Host "       - Interactive Remote Terminal (PowerShell / CMD)" -ForegroundColor White
 Write-Host "       - Remote Task & Process Manager with Kill Process" -ForegroundColor White

@@ -263,7 +263,7 @@ public partial class MainWindow
 
         var catStack = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
         catStack.Children.Add(new TextBlock { Text = "Complaint Category *", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _cmbComplaintCategory = new ComboBox { Height = 30, FontSize = 11 };
+        _cmbComplaintCategory = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbComplaintCategory.Items.Add("🏢 Boss Not Working (ERP / WMS)");
         _cmbComplaintCategory.Items.Add("🖨️ Printer Not Working (Laser / Network)");
         _cmbComplaintCategory.Items.Add("⚡ PC / Laptop Working Slow");
@@ -282,7 +282,7 @@ public partial class MainWindow
 
         var prioStack = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
         prioStack.Children.Add(new TextBlock { Text = "Urgency / Priority *", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _cmbComplaintPriority = new ComboBox { Height = 30, FontSize = 11 };
+        _cmbComplaintPriority = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbComplaintPriority.Items.Add("URGENT (Warehouse / Dispatch Operations Halted)");
         _cmbComplaintPriority.Items.Add("NORMAL (Standard IT Support Request)");
         _cmbComplaintPriority.SelectedIndex = 1;
@@ -348,7 +348,7 @@ public partial class MainWindow
 
         var brStack = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
         brStack.Children.Add(new TextBlock { Text = "Depo / Department Name *", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = TextDark, Margin = new Thickness(0, 0, 0, 4) });
-        _cmbComplaintDepot = new ComboBox { Height = 30, FontSize = 11, IsEditable = true };
+        _cmbComplaintDepot = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center, IsEditable = true };
         _cmbComplaintDepot.Items.Add("IT");
         _cmbComplaintDepot.Items.Add("ACCOUNT");
         _cmbComplaintDepot.Items.Add("ADMIN");
@@ -1311,7 +1311,7 @@ public partial class MainWindow
         Grid.SetColumn(searchPanel, 0);
         filterGrid.Children.Add(searchPanel);
 
-        _cmbTicketStatusFilter = new ComboBox { Height = 28, FontSize = 11, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        _cmbTicketStatusFilter = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbTicketStatusFilter.Items.Add("All Statuses");
         _cmbTicketStatusFilter.Items.Add("Open");
         _cmbTicketStatusFilter.Items.Add("In Progress");
@@ -1321,7 +1321,7 @@ public partial class MainWindow
         Grid.SetColumn(_cmbTicketStatusFilter, 1);
         filterGrid.Children.Add(_cmbTicketStatusFilter);
 
-        _cmbTicketPriorityFilter = new ComboBox { Height = 28, FontSize = 11, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        _cmbTicketPriorityFilter = new ComboBox { Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 26, 4), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbTicketPriorityFilter.Items.Add("All Priorities");
         _cmbTicketPriorityFilter.Items.Add("Critical");
         _cmbTicketPriorityFilter.Items.Add("High");
@@ -1534,7 +1534,7 @@ public partial class MainWindow
         btmGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Admin Notes Box
         btmGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Connect AnyDesk & Save
 
-        var statusCombo = new ComboBox { Width = 115, Height = 28, FontSize = 10.5, Margin = new Thickness(0, 0, 8, 0) };
+        var statusCombo = new ComboBox { Width = 125, Height = 36, FontSize = 12, Padding = new Thickness(10, 4, 24, 4), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         statusCombo.Items.Add("Open");
         statusCombo.Items.Add("In Progress");
         statusCombo.Items.Add("Resolved");

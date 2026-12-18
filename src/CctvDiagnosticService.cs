@@ -139,11 +139,14 @@ public static class CctvDiagnosticService
         int totalExpectedChannels = devices.Sum(d => Math.Max(1, d.ChannelCount));
         report.TotalChannels = totalExpectedChannels;
 
+        // Pre-probe all NVR RTSP ports in one native Rust parallel TCP batch
+        await Task.Run(() => NvrStreamHelper.WarmRtspProbeCacheBatch(devices, 750), ct);
+
         var allItems = new ConcurrentBag<CameraDiagnosticItem>();
         int processedChannels = 0;
 
-        // Concurrent audit pool (up to 8 NVRs audited simultaneously for lightning speed)
-        using var semaphore = new SemaphoreSlim(8);
+        // Concurrent audit pool (up to 16 NVRs audited simultaneously for lightning speed)
+        using var semaphore = new SemaphoreSlim(16);
         var auditTasks = devices.Select(async device =>
         {
             await semaphore.WaitAsync(ct);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -178,7 +178,7 @@ public class NvrEditorDialog : Window
 
         var colBrand = new StackPanel();
         colBrand.Children.Add(CreateFieldLabel("Brand / Protocol Architecture *"));
-        _cmbBrand = new ComboBox { Height = 34, FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center };
+        _cmbBrand = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbBrand.Items.Add("Hikvision / HiLook (ISAPI & RTSP)");
         _cmbBrand.Items.Add("CP PLUS (Indigo / Orange Series)");
         _cmbBrand.Items.Add("Dahua Technology (CGI & RTSP)");
@@ -193,7 +193,7 @@ public class NvrEditorDialog : Window
 
         var colQuality = new StackPanel();
         colQuality.Children.Add(CreateFieldLabel("Stream Profile (Multi-View vs HD)"));
-        _cmbStreamQuality = new ComboBox { Height = 34, FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center };
+        _cmbStreamQuality = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbStreamQuality.Items.Add("Sub-Stream (Smooth 1-5 FPS Multi-Grid • Low Bandwidth)");
         _cmbStreamQuality.Items.Add("Main-Stream (Full HD/4K Detail • High Bandwidth)");
         _cmbStreamQuality.SelectedIndex = 0;
@@ -321,7 +321,7 @@ public class NvrEditorDialog : Window
 
         var colChCount = new StackPanel();
         colChCount.Children.Add(CreateFieldLabel("Total Supported Camera Channels"));
-        _cmbChannels = new ComboBox { Height = 34, FontSize = 12, VerticalContentAlignment = VerticalAlignment.Center };
+        _cmbChannels = new ComboBox { Height = 36, FontSize = 12.5, Padding = new Thickness(10, 4, 28, 4), VerticalContentAlignment = VerticalAlignment.Center };
         _cmbChannels.Items.Add("4 Channels (Compact Hub)");
         _cmbChannels.Items.Add("8 Channels (Standard Branch)");
         _cmbChannels.Items.Add("16 Channels (Central Hub / Warehouse)");

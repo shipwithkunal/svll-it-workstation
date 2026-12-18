@@ -169,11 +169,12 @@ public class MeshFileManagerDialog : Window
 
         _cmbDrives = new ComboBox
         {
-            Width = 90,
-            Height = 26,
-            FontSize = 11,
+            Width = 100,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 24, 4),
             Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalContentAlignment = VerticalAlignment.Center
         };
         _cmbDrives.SelectionChanged += (s, e) =>
         {

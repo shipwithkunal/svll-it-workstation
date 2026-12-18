@@ -787,8 +787,8 @@ public static class DashboardHtml
             <div class="brand-badge">SVLL IT</div>
             <div class="brand-title">
                 <h1>
-                    Fleet Relay &amp; MeshCentral Command Center
-                    <span id="relayVerBadge" class="ver-pill">v1.5.5</span>
+                    Fleet Relay &amp; NEON Agent Command Center
+                    <span id="relayVerBadge" class="ver-pill">v1.6.1</span>
                 </h1>
                 <p>Enterprise Fleet Control, Zero-Touch Unattended Remote Desktop, Files &amp; Telemetry Relay</p>
             </div>
@@ -842,14 +842,14 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
-                        <span>Client Workstation Setup (<span class="dyn-ver">v1.5.6</span>)</span>
+                        <span>Client Workstation Setup (<span class="dyn-ver">v1.6.1</span>)</span>
                     </h3>
-                    <p>Inbuilt NEON v2.0 &amp; Mesh Agent, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; NEON 5055</p>
+                    <p>Inbuilt NEON Agent v2.0 + Rust Core, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; NEON 5055</p>
                 </div>
-                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.5.6-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.6</span> .EXE</a>
+                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.6.1-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.6.1</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (User <span class="dyn-ver">v1.5.6</span>):</div>
+            <div class="snippet-label">🏢 PowerShell One-Click Deployment (User <span class="dyn-ver">v1.6.1</span>):</div>
             <div class="code-snippet">
                 <span id="clientLanCmd">irm http://192.168.10.222:5000/u | iex</span>
                 <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
@@ -868,14 +868,14 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #8b5cf6; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
-                        <span>IT Admin Command Center Setup (<span class="dyn-ver">v1.5.6</span>)</span>
+                        <span>IT Admin Command Center Setup (<span class="dyn-admin-ver">v1.6.1</span>)</span>
                     </h3>
-                    <p>Fluent 2.0 Modern UI, NEON v2.0 Viewer, Fleet Console, Turbo Share &amp; CCTV Wall</p>
+                    <p>Fluent 2.0 Modern UI, Rust Core + DXGI/SIMD Turbo, Hub 11 Sniffnet &amp; 3-ISP Monitor, NEON Agent Viewer &amp; CCTV Wall</p>
                 </div>
-                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.5.6-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.5.6</span> .EXE</a>
+                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.6.1-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-admin-ver">v1.6.1</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (Admin <span class="dyn-ver">v1.5.6</span>):</div>
+            <div class="snippet-label">🏢 PowerShell One-Click Deployment (Admin <span class="dyn-admin-ver">v1.6.1</span>):</div>
             <div class="code-snippet">
                 <span id="adminLanCmd">irm http://192.168.10.222:5000/a | iex</span>
                 <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
@@ -900,7 +900,7 @@ public static class DashboardHtml
             <div class="stat-value" style="color: #34d399;" id="onlineCount">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">⚡ NEON / Mesh Active</div>
+            <div class="stat-label">⚡ NEON Agent Active</div>
             <div class="stat-value" style="color: #c4b5fd;" id="meshCount">0</div>
         </div>
         <div class="stat-card">
@@ -924,7 +924,7 @@ public static class DashboardHtml
             <button class="tab-btn" onclick="setFilterTab('online', this)">🟢 Online</button>
             <button class="tab-btn" onclick="setFilterTab('alerts', this)">⚠️ Alerts</button>
             <button class="tab-btn" onclick="setFilterTab('neon', this)">⚡ NEON v2</button>
-            <button class="tab-btn" onclick="setFilterTab('mesh', this)">🛰️ Mesh</button>
+            <button class="tab-btn" onclick="setFilterTab('mesh', this)">🛰️ NEON Agent</button>
             <input type="text" id="filterInput" class="filter-input" placeholder="Search hostname, IP, user, branch, serial..." oninput="renderFleet()">
         </div>
     </div>
@@ -1220,8 +1220,8 @@ public static class DashboardHtml
                     ? `<span class="badge badge-online" style="font-size:10px; padding:1px 6px;">⚡ ${escHtml(d.agentEngine)}</span>`
                     : '';
                 const meshBadge = d.meshAgentRunning
-                    ? '<span class="badge badge-mesh">✓ Mesh Active</span>'
-                    : '<span style="color:var(--text-muted); font-size:11px;">Mesh Standby</span>';
+                    ? '<span class="badge badge-mesh">✓ NEON Agent Active</span>'
+                    : '<span style="color:var(--text-muted); font-size:11px;">NEON Standby</span>';
                 const dispInfo = hasNeon ? `<span style="font-size:10.5px; color:#94a3b8; margin-left:4px;">🖥️ ${Number(d.monitorCount || 1)} Disp &bull; ⏱️ ${formatUptime(d.uptimeSeconds)}</span>` : '';
                 const verInfo = d.appVersion ? `<span style="font-size:10px; color:#60a5fa; margin-left:4px;">v${escHtml(d.appVersion)}</span>` : '';
 
@@ -1660,7 +1660,7 @@ public static class DashboardHtml
 <body>
     <div class="card">
         <div class="badge">🔒 PROTECTED IT INFRASTRUCTURE</div>
-        <h1>SVLL Fleet &amp; Mesh Panel</h1>
+        <h1>SVLL Fleet &amp; NEON Agent Panel</h1>
         <p>Access to fleet workstations, remote control links, and helpdesk tickets requires IT Administrator authentication.</p>
         <div id="errBox" class="err"></div>
         <form id="loginForm">

@@ -83,6 +83,25 @@ public static class NvrStreamHelper
         return target >= cutoff && target <= today;
     }
 
+    public static int GetAdaptiveRtspCachingMs(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return 300;
+        string h = host.Trim();
+        if (IPAddress.TryParse(h, out var ip))
+        {
+            byte[] b = ip.GetAddressBytes();
+            if (b.Length == 4)
+            {
+                bool isPrivate = b[0] == 10 ||
+                                 b[0] == 127 ||
+                                 (b[0] == 192 && b[1] == 168) ||
+                                 (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
+                return isPrivate ? 220 : 550;
+            }
+        }
+        return 550;
+    }
+
     /// <summary>
     /// Probes host TCP reachability once per endpoint with short-lived caching and request coalescing
     /// so opening multi-channel NVRs (16–64 cameras) never spawns duplicate TCP connection storms.
@@ -109,6 +128,36 @@ public static class NvrStreamHelper
         finally
         {
             _inFlightProbes.TryRemove(key, out _);
+        }
+    }
+
+    public static void WarmRtspProbeCacheBatch(IEnumerable<NvrDevice> devices, int timeoutMs = 750)
+    {
+        if (devices == null) return;
+        var targets = new List<(string Key, string HostPort)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var d in devices)
+        {
+            if (string.IsNullOrWhiteSpace(d.CleanHost)) continue;
+            int port = d.RtspPort > 0 ? d.RtspPort : 554;
+            string host = d.CleanHost.Trim();
+            string key = $"{host.ToLowerInvariant()}:{port}";
+            if (seen.Add(key))
+            {
+                targets.Add((key, $"{host}:{port}"));
+            }
+        }
+
+        if (targets.Count == 0) return;
+
+        bool[]? results = SvllNativeCore.TryProbeTcpBatch(targets.Select(t => t.HostPort).ToArray(), timeoutMs);
+        if (results == null || results.Length != targets.Count) return;
+
+        DateTime now = DateTime.UtcNow;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            _rtspProbeCache[targets[i].Key] = (results[i], now);
         }
     }
 

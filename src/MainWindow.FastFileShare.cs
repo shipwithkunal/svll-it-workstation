@@ -330,7 +330,7 @@ public partial class MainWindow
                 _lblTurboSpeed.Text = $"Port 5056 standby... auto-opening firewall & waking {targetIp}...";
                 try
                 {
-                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; sc.exe start NeonAgent";
                     await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(targetIp, "turbo_wake_" + DateTime.Now.Ticks, fwCmd, "powershell");
                 }
                 catch { }
@@ -497,7 +497,7 @@ public partial class MainWindow
             {
                 try
                 {
-                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any; schtasks.exe /Run /TN \"SVLL-MeshAgent-Boot\"";
+                    string fwCmd = "netsh advfirewall firewall add rule name=\"SVLL Turbo File Share (TCP-In 5056)\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL_TurboShare_5056_In\" dir=in action=allow protocol=TCP localport=5056 enable=yes profile=any; netsh advfirewall firewall add rule name=\"SVLL Mesh Listener (TCP-In 5055)\" dir=in action=allow protocol=TCP localport=5055 enable=yes profile=any; sc.exe start NeonAgent";
                     remoteConfigured = await SvllMeshListener.Instance.ExecuteRemoteCommandAsync(selectedTarget, "fw_config_" + DateTime.Now.Ticks, fwCmd, "powershell");
                 }
                 catch { }
@@ -595,8 +595,10 @@ public partial class MainWindow
 
         _cmbTurboTarget = new ComboBox
         {
-            Height = 28,
-            FontSize = 11.5,
+            Height = 36,
+            FontSize = 12,
+            Padding = new Thickness(10, 4, 26, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
             IsEditable = true
         };
