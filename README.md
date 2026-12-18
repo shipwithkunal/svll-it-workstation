@@ -22,6 +22,15 @@
   - Added LAN vs. WAN adaptive RTSP caching (`220 ms` LAN / `550 ms` WAN) and faster multi-channel stream startup gating.
 - **Unified NEON Agent Branding**:
   - Replaced legacy `Mesh` / `AegisMesh` labels across Desktop UI, Relay Web Console, Remote Viewers, and Installers with **NEON Agent**, while keeping full backward compatibility with v1.6.0 endpoints.
+- **Pan-India Automatic Agent Binding (LAN + Tailscale Funnel WAN)**:
+  - Automatic relay failover between Office LAN (`http://192.168.10.222:5000`) and Pan-India HTTPS Funnel (`https://dt-asta.tail1b7972.ts.net:8443`), with automatic `MeshAgent` WAN server binding (`wss://dt-asta.tail1b7972.ts.net:443/agent.ashx`).
+
+---
+
+## Visual Overview & Tool Details
+
+![SVLL IT Workstation v1.6.1 — Overview & Architecture](presentation/SVLL-Page1-Overview.jpg)
+![SVLL IT Workstation v1.6.1 — Complete Tool & Module Details](presentation/SVLL-Page2-Details.jpg)
 
 ---
 
@@ -40,19 +49,29 @@ Dual-edition architecture:
 Run in an elevated Windows PowerShell prompt:
 
 ### User Workstation Edition (Employees & Branches)
+From **any external / pan-India network** (Tailscale Funnel):
+```powershell
+irm https://dt-asta.tail1b7972.ts.net:8443/u | iex
+```
+From GitHub:
 ```powershell
 irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex
 ```
-Or from the corporate LAN Relay server:
+From the corporate LAN Relay server:
 ```powershell
 irm http://192.168.10.222:5000/u | iex
 ```
 
 ### Admin Command Center Edition (IT Engineers & NOC)
+From **any external / pan-India network**:
+```powershell
+irm https://dt-asta.tail1b7972.ts.net:8443/a | iex
+```
+From GitHub:
 ```powershell
 irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex
 ```
-Or from the corporate LAN Relay server:
+From the corporate LAN Relay server:
 ```powershell
 irm http://192.168.10.222:5000/a | iex
 ```
