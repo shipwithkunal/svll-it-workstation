@@ -595,11 +595,52 @@ button:hover:not(:disabled) {
 .night #p16events,
 .night #p18html table,
 .night #p5filetable,
+.night #p9,
+.night #p9filetable,
+.night #p9files,
+.night #p13,
+.night #p13filetable,
+.night #p13files,
+.night #p18,
+.night #p18filetable,
 .night #d2serverfiles,
 .night #d3serverfiles {
     background-color: #0e172c !important;
     color: #e2e8f0 !important;
     border-color: #334155 !important;
+}
+
+.night #p9title,
+.night #p10title,
+.night #p11title,
+.night #p12title,
+.night #p13title,
+.night #p14title,
+.night #p15title,
+.night #p16title,
+.night #p17title,
+.night #p18title,
+.night #p9toolbarBottom td,
+.night #p13toolbarBottom td,
+.night #p18toolbarBottom td,
+.night #p9toolbar .areaHead,
+.night #p13toolbar .areaHead,
+.night #p18toolbar .areaHead {
+    background-color: #111c33 !important;
+    color: #e2e8f0 !important;
+    border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+#p13filetable,
+#p9filetable,
+#p18filetable {
+    padding: 6px 10px;
+}
+
+.night #p13files a,
+.night #p13currentpath a,
+.night #p9currentpath a {
+    color: #38bdf8 !important;
 }
 
 .night .filelist:hover {

@@ -292,7 +292,7 @@
             /* Card 3: SVLL Integration & NEON Agent v2.0 Bridge */
             '<div class="svll-adv-card svll-adv-wide">' +
             '<div class="svll-adv-card-head">' +
-            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.5.9)</h3>' +
+            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.6.2)</h3>' +
             '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected · Low-CPU Mode</span>' +
             '</div>' +
             '<div class="svll-adv-stats">' +
@@ -305,7 +305,7 @@
             '<div class="svll-adv-footer-actions">' +
             '<div class="svll-btn-row">' +
             '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open NEON Fleet Relay (:5000)</button>' +
-            '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.5.9</button>' +
+            '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.6.2</button>' +
             '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset UI to SVLL Defaults</button>' +
             '</div>' +
             '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
@@ -452,12 +452,16 @@
             try { if (typeof p10showMeshRouterDialog === 'function') p10showMeshRouterDialog(); } catch (e) { }
         },
         openRelayPortal: function () {
-            var url = 'http://' + window.location.hostname + ':5000/panel';
-            window.open(url, '_blank');
+            var base = window.location.hostname.indexOf('.ts.net') >= 0
+                ? ('https://' + window.location.hostname + ':8443')
+                : ('http://' + window.location.hostname + ':5000');
+            window.open(base + '/panel', '_blank');
         },
         openDownloadUser: function () {
-            var url = 'http://' + window.location.hostname + ':5000/download/user';
-            window.open(url, '_blank');
+            var base = window.location.hostname.indexOf('.ts.net') >= 0
+                ? ('https://' + window.location.hostname + ':8443')
+                : ('http://' + window.location.hostname + ':5000');
+            window.open(base + '/download/user', '_blank');
         },
         setDesktopProfile: function (key) {
             var prof = DESKTOP_PROFILES[key] || DESKTOP_PROFILES.turbo;
