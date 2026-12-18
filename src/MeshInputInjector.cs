@@ -118,29 +118,40 @@ public static class MeshInputInjector
                 mi = new MOUSEINPUT
                 {
                     dwFlags = MOUSEEVENTF_WHEEL,
-                    mouseData = unchecked((uint)(-deltaY))
+                    mouseData = unchecked((uint)deltaY)
                 }
             }
         };
         SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    private static bool IsExtendedKey(ushort vk) =>
+        (vk >= 0x21 && vk <= 0x2E) || // PageUp, PageDown, End, Home, Arrows, Insert, Delete
+        (vk >= 0x5B && vk <= 0x5D) || // LWin, RWin, Apps
+        vk == 0x6F ||                 // Numpad Divide
+        vk == 0x90 ||                 // NumLock
+        vk == 0xA3 ||                 // RControl
+        vk == 0xA5 ||                 // RAlt
+        vk == 0x2C;                   // PrintScreen
+
     public static void InjectKeyDown(ushort keyCode)
     {
+        uint flags = IsExtendedKey(keyCode) ? KEYEVENTF_EXTENDEDKEY : 0;
         var input = new INPUT
         {
             type = INPUT_KEYBOARD,
-            u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = 0 } }
+            u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = flags } }
         };
         SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
     }
 
     public static void InjectKeyUp(ushort keyCode)
     {
+        uint flags = KEYEVENTF_KEYUP | (IsExtendedKey(keyCode) ? KEYEVENTF_EXTENDEDKEY : 0);
         var input = new INPUT
         {
             type = INPUT_KEYBOARD,
-            u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = KEYEVENTF_KEYUP } }
+            u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = flags } }
         };
         SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
     }

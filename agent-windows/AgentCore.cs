@@ -290,6 +290,10 @@ namespace AegisMeshAgent
                     break;
 
                 case "mousedown":
+                    if (payload.TryGetProperty("x", out var mdx) && payload.TryGetProperty("y", out var mdy))
+                    {
+                        InputInjector.InjectMouseMove(mdx.GetDouble(), mdy.GetDouble());
+                    }
                     if (payload.TryGetProperty("button", out var btn))
                     {
                         InputInjector.InjectMouseDown(btn.GetInt32());
@@ -297,6 +301,10 @@ namespace AegisMeshAgent
                     break;
 
                 case "mouseup":
+                    if (payload.TryGetProperty("x", out var mux) && payload.TryGetProperty("y", out var muy))
+                    {
+                        InputInjector.InjectMouseMove(mux.GetDouble(), muy.GetDouble());
+                    }
                     if (payload.TryGetProperty("button", out var ubtn))
                     {
                         InputInjector.InjectMouseUp(ubtn.GetInt32());

@@ -798,9 +798,9 @@ public static class DashboardHtml
                 <div class="pulse"></div>
                 <span id="relayLiveText">RELAY :5000 ONLINE</span>
             </div>
-            <a href="https://192.168.10.222:8086" target="_blank" class="mesh-pill">
+            <a id="hdrMeshLink" href="https://192.168.10.222:8086" target="_blank" class="mesh-pill">
                 <div class="pulse-purple"></div>
-                <span>MESHCENTRAL :8086 SSL</span>
+                <span id="hdrMeshLabel">MESHCENTRAL :8086 SSL</span>
             </a>
             <div id="clock" style="font-size: 12px; color: var(--text-muted); font-family: ui-monospace, monospace;"></div>
             <button id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn-theme" title="Pause or resume 4s auto-refresh">⏸️ Live 4s</button>
@@ -815,17 +815,17 @@ public static class DashboardHtml
             <h3>🌐 MeshCentral HTML5 Zero-Touch Remote Desktop &amp; Fleet Management</h3>
             <p>
                 Complete in-browser remote desktop, 2-way file manager &amp; terminal under SYSTEM session with zero viewer software needed.<br>
-                Web Console: <a href="https://192.168.10.222:8086" target="_blank" style="color:#38bdf8; font-weight:700;">https://192.168.10.222:8086</a> &bull; Protected by IT Administrator Login (Public signup disabled)
+                Web Console: <a id="heroMeshTextLink" href="https://192.168.10.222:8086" target="_blank" style="color:#38bdf8; font-weight:700;">https://192.168.10.222:8086</a> &bull; Protected by IT Administrator Login (Public signup disabled)
             </p>
         </div>
         <div class="mesh-hero-actions">
-            <a href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-primary">
+            <a id="heroMeshPrimaryBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-primary">
                 🚀 Launch MeshCentral Web Console
             </a>
-            <a href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
+            <a id="heroMeshFilesBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
                 📁 Fleet Files
             </a>
-            <a href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
+            <a id="heroMeshShellBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
                 💻 Remote Shell
             </a>
             <a href="/download/meshagent" class="btn-mesh-secondary">
@@ -1187,7 +1187,7 @@ public static class DashboardHtml
                 if (activeTab === 'online' && !isOnline && !isAlert) return false;
                 if (activeTab === 'alerts' && !isAlert) return false;
                 if (activeTab === 'neon' && !hasNeon) return false;
-                if (activeTab === 'mesh' && !d.meshAgentRunning) return false;
+                if (activeTab === 'mesh' && !d.meshAgentRunning && !hasNeon) return false;
 
                 const fullStr = `${d.hostname} ${d.loggedInUser} ${d.branchLocation} ${d.ipAddress} ${d.macAddress} ${d.serialNumber} ${d.supportRequestMessage} ${d.agentEngine || ''} ${d.appVersion || ''}`.toLowerCase();
                 return fullStr.includes(query);
@@ -1198,7 +1198,7 @@ public static class DashboardHtml
                 return;
             }
 
-            const meshCentralUrl = 'https://192.168.10.222:8086';
+            const meshCentralUrl = resolveMeshCentralBaseUrl();
 
             tbody.innerHTML = filtered.map((d, idx) => {
                 const isOnline = d.status === 'Online';
@@ -1277,9 +1277,9 @@ public static class DashboardHtml
                         </td>
                         <td>
                             <div class="action-cell">
-                                <a href="${meshCentralUrl}" target="_blank" class="btn-act btn-mesh-screen" title="Open 60 FPS HTML5 Desktop in MeshCentral">🖥️ Screen</a>
-                                <a href="${meshCentralUrl}" target="_blank" class="btn-act btn-mesh-files" title="Open MeshCentral 2-Way File Explorer">📁 Files</a>
-                                <a href="${meshCentralUrl}" target="_blank" class="btn-act btn-mesh-term" title="Open MeshCentral Terminal Shell">💻 Shell</a>
+                                <a href="${d.meshNodeId ? `${meshCentralUrl}/control.ashx?nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-screen" title="${d.meshNodeId ? 'Open Direct 60 FPS HTML5 Desktop' : 'Open MeshCentral Console'}">🖥️ Screen</a>
+                                <a href="${d.meshNodeId ? `${meshCentralUrl}/?viewmode=12&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-files" title="Open 2-Way File Explorer">📁 Files</a>
+                                <a href="${d.meshNodeId ? `${meshCentralUrl}/?viewmode=13&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-term" title="Open Remote Terminal Shell">💻 Shell</a>
                                 <button class="btn-act btn-edit"
                                     data-host="${escHtml(d.hostname || '')}"
                                     data-branch="${escHtml(d.branchLocation || '')}"
@@ -1478,7 +1478,26 @@ public static class DashboardHtml
             }
         }
 
+        function resolveMeshCentralBaseUrl() {
+            const h = (window.location.hostname || '').toLowerCase();
+            if (!h || h === 'localhost' || h === '127.0.0.1') {
+                return 'https://192.168.10.222:8086';
+            }
+            const isLanIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+            return isLanIp ? `https://${h}:8086` : `https://${h}`;
+        }
+
         try {
+            const meshUrl = resolveMeshCentralBaseUrl();
+            ['hdrMeshLink', 'heroMeshTextLink', 'heroMeshPrimaryBtn', 'heroMeshFilesBtn', 'heroMeshShellBtn'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('href', meshUrl);
+            });
+            const heroTxt = document.getElementById('heroMeshTextLink');
+            if (heroTxt) heroTxt.innerText = meshUrl;
+            const hdrLbl = document.getElementById('hdrMeshLabel');
+            if (hdrLbl && !meshUrl.includes(':8086')) hdrLbl.innerText = 'REMOTE PANEL SSL';
+
             if (window.location.origin && window.location.origin.startsWith('http')) {
                 const curOrigin = window.location.origin;
                 const cCmd = document.getElementById('clientLanCmd');

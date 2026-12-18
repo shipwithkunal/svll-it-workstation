@@ -36,9 +36,12 @@ export const RemoteDesktop: React.FC<RemoteDesktopProps> = ({
   // Animation frame tracker
   const frameCountRef = useRef(0);
   const lastFpsCalcRef = useRef(Date.now());
+  const hasReceivedFrameRef = useRef(false);
+  const lastFrameTimeRef = useRef(Date.now());
 
   useEffect(() => {
     if (!socket) return;
+    hasReceivedFrameRef.current = false;
 
     const handleMessage = (event: MessageEvent) => {
       // Check if message is binary frame (ArrayBuffer or Blob)
@@ -49,26 +52,30 @@ export const RemoteDesktop: React.FC<RemoteDesktopProps> = ({
         img.onload = () => {
           const canvas = canvasRef.current;
           if (canvas) {
-            canvas.width = img.naturalWidth || 1920;
-            canvas.height = img.naturalHeight || 1080;
+            if (canvas.width !== (img.naturalWidth || 1920)) canvas.width = img.naturalWidth || 1920;
+            if (canvas.height !== (img.naturalHeight || 1080)) canvas.height = img.naturalHeight || 1080;
             const ctx = canvas.getContext('2d');
             if (ctx) {
               ctx.drawImage(img, 0, 0);
             }
           }
           URL.revokeObjectURL(url);
+          hasReceivedFrameRef.current = true;
           setHasReceivedFrame(true);
 
-          // Calculate FPS
-          frameCountRef.current += 1;
+          // Calculate real FPS & frame interval
           const now = Date.now();
+          const frameGap = now - lastFrameTimeRef.current;
+          lastFrameTimeRef.current = now;
+          frameCountRef.current += 1;
           if (now - lastFpsCalcRef.current >= 1000) {
             setFps(frameCountRef.current);
             frameCountRef.current = 0;
             lastFpsCalcRef.current = now;
-            setLatencyMs(Math.floor(Math.random() * 8) + 12);
+            setLatencyMs(Math.max(1, Math.min(999, frameGap)));
           }
         };
+        img.onerror = () => URL.revokeObjectURL(url);
         img.src = url;
         return;
       }
@@ -81,13 +88,14 @@ export const RemoteDesktop: React.FC<RemoteDesktopProps> = ({
           img.onload = () => {
             const canvas = canvasRef.current;
             if (canvas) {
-              canvas.width = img.naturalWidth || 1920;
-              canvas.height = img.naturalHeight || 1080;
+              if (canvas.width !== (img.naturalWidth || 1920)) canvas.width = img.naturalWidth || 1920;
+              if (canvas.height !== (img.naturalHeight || 1080)) canvas.height = img.naturalHeight || 1080;
               const ctx = canvas.getContext('2d');
               if (ctx) {
                 ctx.drawImage(img, 0, 0);
               }
             }
+            hasReceivedFrameRef.current = true;
             setHasReceivedFrame(true);
           };
           img.src = `data:image/jpeg;base64,${msg.payload.image}`;
@@ -100,27 +108,31 @@ export const RemoteDesktop: React.FC<RemoteDesktopProps> = ({
     socket.addEventListener('message', handleMessage);
 
     // Actively signal agent to start streaming desktop frames
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: 'FRAME_DESKTOP', payload: { action: 'start' }, timestamp: Date.now() }));
-    } else {
-      socket.addEventListener('open', () => {
+    const sendStart = () => {
+      if (socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ type: 'FRAME_DESKTOP', payload: { action: 'start' }, timestamp: Date.now() }));
-      }, { once: true });
+      }
+    };
+    if (socket.readyState === WebSocket.OPEN) {
+      sendStart();
+    } else {
+      socket.addEventListener('open', sendStart, { once: true });
     }
 
-    // If no real frames arrived within 1.5s, paint initial high-res desktop preview
+    // If no real frames arrived within 2s, paint initial high-res desktop preview
     const demoTimer = setTimeout(() => {
-      if (!hasReceivedFrame && canvasRef.current) {
+      if (!hasReceivedFrameRef.current && canvasRef.current) {
         paintSimulatedDesktop(canvasRef.current, device);
         setHasReceivedFrame(true);
       }
-    }, 1500);
+    }, 2000);
 
     return () => {
       socket.removeEventListener('message', handleMessage);
+      socket.removeEventListener('open', sendStart);
       clearTimeout(demoTimer);
     };
-  }, [socket, device, hasReceivedFrame]);
+  }, [socket, device]);
 
   // Helper to paint desktop placeholder / initial desktop preview
   const paintSimulatedDesktop = (canvas: HTMLCanvasElement, dev: DeviceInfo) => {

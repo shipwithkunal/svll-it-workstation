@@ -300,11 +300,11 @@ static (string Version, string FilePath) ResolveLatestInstaller(string edition)
                 bestPath = file;
             }
         }
+    }
 
-        if (!string.IsNullOrEmpty(bestPath))
-        {
-            return (bestVersion, bestPath);
-        }
+    if (!string.IsNullOrEmpty(bestPath))
+    {
+        return (bestVersion, bestPath);
     }
 
     foreach (string dir in searchDirs)
@@ -367,11 +367,23 @@ Func<string, IResult> genericFileDownloadHandler = (string fileName) =>
 app.MapMethods("/downloads/{fileName}", new[] { "GET", "HEAD" }, genericFileDownloadHandler);
 app.MapMethods("/download/{fileName}", new[] { "GET", "HEAD" }, genericFileDownloadHandler);
 
-Func<IResult> meshAgentDownloadHandler = () =>
+Func<HttpContext, IResult> meshAgentDownloadHandler = (HttpContext ctx) =>
 {
-    string localPath = @"C:\svll-relay\downloads\MeshService64.exe";
-    if (File.Exists(localPath)) return Results.File(localPath, "application/octet-stream", "MeshService64.exe", enableRangeProcessing: true);
-    return Results.Redirect("https://192.168.10.222:8086/meshagents?id=4");
+    string[] localCandidates = new[]
+    {
+        @"C:\svll-relay\downloads\MeshService64.exe",
+        @"D:\SVLL-WORKSTATION\svll-it-workstation\src\tools\MeshService64.exe"
+    };
+    foreach (string localPath in localCandidates)
+    {
+        if (File.Exists(localPath))
+            return Results.File(localPath, "application/octet-stream", "MeshService64.exe", enableRangeProcessing: true);
+    }
+    string reqHost = ctx.Request.Host.Host ?? "";
+    string fallbackUrl = reqHost.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase)
+        ? $"https://{reqHost}/meshagents?id=4"
+        : "https://dt-asta.tail1b7972.ts.net/meshagents?id=4";
+    return Results.Redirect(fallbackUrl);
 };
 
 app.MapMethods("/download/meshagent", new[] { "GET", "HEAD" }, meshAgentDownloadHandler);
@@ -933,7 +945,8 @@ public class DatabaseService
 
     public string InsertTicket(TicketRecord t)
     {
-        string cloudId = "CLT-" + DateTime.UtcNow.ToString("yyMMdd-HHmmss-fff") + "-" + t.Hostname[..Math.Min(4, t.Hostname.Length)];
+        string safeHost = string.IsNullOrWhiteSpace(t.Hostname) ? "HOST" : t.Hostname.Trim();
+        string cloudId = "CLT-" + DateTime.UtcNow.ToString("yyMMdd-HHmmss-fff") + "-" + safeHost[..Math.Min(4, safeHost.Length)];
         using var conn = GetConnection();
         conn.Open();
         using var cmd = conn.CreateCommand();

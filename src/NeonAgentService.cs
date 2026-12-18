@@ -156,7 +156,8 @@ public class NeonAgentService
             if (Uri.TryCreate(relayUrl, UriKind.Absolute, out var uri))
             {
                 if (!uri.Host.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase) &&
-                    !uri.Host.Contains("cloudflare", StringComparison.OrdinalIgnoreCase))
+                    !uri.Host.Contains("cloudflare", StringComparison.OrdinalIgnoreCase) &&
+                    !uri.Host.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase))
                 {
                     return uri.Host;
                 }
@@ -176,16 +177,19 @@ public class NeonAgentService
             {
                 var candidateHosts = new List<string>();
                 if (!string.IsNullOrEmpty(_targetAdminHost) &&
-                    !_targetAdminHost.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase))
+                    !_targetAdminHost.Contains("trycloudflare.com", StringComparison.OrdinalIgnoreCase) &&
+                    !_targetAdminHost.Contains(".ts.net", StringComparison.OrdinalIgnoreCase))
                 {
                     candidateHosts.Add(_targetAdminHost);
                 }
-                candidateHosts.Add("192.168.10.222");
-
                 string resolved = ResolveAdminHost();
                 if (!candidateHosts.Contains(resolved, StringComparer.OrdinalIgnoreCase))
                 {
                     candidateHosts.Add(resolved);
+                }
+                if (!candidateHosts.Contains("192.168.10.222", StringComparer.OrdinalIgnoreCase))
+                {
+                    candidateHosts.Add("192.168.10.222");
                 }
 
                 bool connected = false;
@@ -233,6 +237,7 @@ public class NeonAgentService
                 await WriteLineLockedAsync(writer, writeLock, BuildTelemetryPacket("handshake"));
 
                 using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                long lastActivityTicks = DateTime.UtcNow.Ticks;
                 _ = Task.Run(async () =>
                 {
                     while (!heartbeatCts.Token.IsCancellationRequested)
@@ -242,8 +247,20 @@ public class NeonAgentService
                             await Task.Delay(15000, heartbeatCts.Token);
                             await WriteLineLockedAsync(writer, writeLock, BuildTelemetryPacket("heartbeat"));
                             LastSuccessfulSync = DateTime.Now;
+
+                            // Break half-open TCP sockets if no server response/pong arrived for >60s
+                            long elapsedMs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastActivityTicks)) / TimeSpan.TicksPerMillisecond;
+                            if (elapsedMs > 60000)
+                            {
+                                try { client.Close(); } catch { }
+                                break;
+                            }
                         }
-                        catch { break; }
+                        catch
+                        {
+                            try { client.Close(); } catch { }
+                            break;
+                        }
                     }
                 }, heartbeatCts.Token);
 
@@ -252,6 +269,7 @@ public class NeonAgentService
                     string? line = await reader.ReadLineAsync(ct);
                     if (line == null) break;
 
+                    Interlocked.Exchange(ref lastActivityTicks, DateTime.UtcNow.Ticks);
                     line = line.Trim();
                     if (string.IsNullOrEmpty(line)) continue;
 
@@ -520,10 +538,25 @@ public class NeonAgentService
                     int delta = root.TryGetProperty("delta", out var dElem) ? dElem.GetInt32() : 0;
                     int monitorIdx = root.TryGetProperty("monitorIndex", out var mElem) ? mElem.GetInt32() : 0;
 
-                    if (evType == "move") MeshInputInjector.InjectMouseMove(nx, ny, monitorIdx);
-                    else if (evType == "down") MeshInputInjector.InjectMouseDown(btn);
-                    else if (evType == "up") MeshInputInjector.InjectMouseUp(btn);
-                    else if (evType == "wheel") MeshInputInjector.InjectMouseWheel(delta);
+                    if (evType == "move")
+                    {
+                        MeshInputInjector.InjectMouseMove(nx, ny, monitorIdx);
+                    }
+                    else if (evType == "down")
+                    {
+                        MeshInputInjector.InjectMouseMove(nx, ny, monitorIdx);
+                        MeshInputInjector.InjectMouseDown(btn);
+                    }
+                    else if (evType == "up")
+                    {
+                        MeshInputInjector.InjectMouseMove(nx, ny, monitorIdx);
+                        MeshInputInjector.InjectMouseUp(btn);
+                    }
+                    else if (evType == "wheel")
+                    {
+                        MeshInputInjector.InjectMouseMove(nx, ny, monitorIdx);
+                        MeshInputInjector.InjectMouseWheel(delta);
+                    }
                 }
             }
             else if (action == "key_event")

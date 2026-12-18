@@ -1304,6 +1304,7 @@ public class MeshRemoteDesktopWindow : Window
 
     private void HandleMouseDown(MouseButtonEventArgs e)
     {
+        _screenImage.Focus();
         var coords = GetNormalizedCoordinates(e);
         if (!coords.HasValue) return;
 

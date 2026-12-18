@@ -377,6 +377,8 @@ public class SvllMeshListener
                 RemoteId = c.RemoteId,
                 RemotePassword = c.RemotePassword,
                 RemoteEngine = "InbuiltMesh",
+                AgentEngine = c.AgentEngine,
+                MonitorCount = c.MonitorCount,
                 CpuLoadPercent = c.CpuLoad,
                 RamUsagePercent = c.RamUsage,
                 DiskFreePercent = c.DiskFree,

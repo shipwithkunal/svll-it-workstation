@@ -54,6 +54,7 @@ namespace AegisMeshAgent
         private const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
 
         private const uint KEYEVENTF_KEYUP = 0x0002;
+        private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern uint SendInput(uint nInputs, [In] INPUT[] pInputs, int cbSize);
@@ -121,22 +122,28 @@ namespace AegisMeshAgent
             SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
         }
 
+        private static bool IsExtendedKey(ushort vk) =>
+            (vk >= 0x21 && vk <= 0x2E) || (vk >= 0x5B && vk <= 0x5D) ||
+            vk == 0x6F || vk == 0x90 || vk == 0xA3 || vk == 0xA5 || vk == 0x2C;
+
         public static void InjectKeyDown(ushort keyCode)
         {
+            uint flags = IsExtendedKey(keyCode) ? KEYEVENTF_EXTENDEDKEY : 0;
             var input = new INPUT
             {
                 type = INPUT_KEYBOARD,
-                u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = 0 } }
+                u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = flags } }
             };
             SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
         }
 
         public static void InjectKeyUp(ushort keyCode)
         {
+            uint flags = KEYEVENTF_KEYUP | (IsExtendedKey(keyCode) ? KEYEVENTF_EXTENDEDKEY : 0);
             var input = new INPUT
             {
                 type = INPUT_KEYBOARD,
-                u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = KEYEVENTF_KEYUP } }
+                u = new INPUTUNION { ki = new KEYBDINPUT { wVk = keyCode, dwFlags = flags } }
             };
             SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
         }
