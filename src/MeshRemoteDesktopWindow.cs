@@ -757,9 +757,9 @@ public class MeshRemoteDesktopWindow : Window
                     _lastFrameRequest = DateTime.Now;
                     await SvllMeshListener.Instance.RequestScreenFrameAsync(_targetHost, _quality, _targetWidth, force, _monitorIndex);
 
-                    // Wait for frame ack (or 280ms adaptive timeout on packet loss) to eliminate buffer bloat
-                    await _frameAckSignal.WaitAsync(280, token);
-                    await Task.Delay(4, token);
+                    // Wait for frame ack (or 900ms watchdog timeout on WAN loss) to prevent stalls & queue bloat
+                    await _frameAckSignal.WaitAsync(900, token);
+                    await Task.Delay(1, token);
                 }
                 catch (OperationCanceledException) { break; }
                 catch { try { await Task.Delay(50, token); } catch { break; } }
@@ -819,8 +819,8 @@ public class MeshRemoteDesktopWindow : Window
                                     monitorIndex = _monitorIndex
                                 });
                                 await WriteDirectLineAsync(req);
-                                await _frameAckSignal.WaitAsync(250, token);
-                                await Task.Delay(4, token);
+                                await _frameAckSignal.WaitAsync(900, token);
+                                await Task.Delay(1, token);
                             }
                             catch { break; }
                         }

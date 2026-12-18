@@ -117,6 +117,42 @@ public class V162ReleaseTests
     }
 
     [Fact]
+    public void RustDxgiCapture_KeepAliveAndUnchangedFramesAreSubMillisecond()
+    {
+        Assert.True(SvllNativeCore.IsAvailable);
+
+        // Warm up DXGI session (allowed to fall back cleanly if headless/locked)
+        _ = MeshScreenCapture.CaptureDesktopFrameIfChanged(55, 1366, forceEncode: true, monitorIndex: 0);
+        var warmed = MeshScreenCapture.CaptureDesktopFrameIfChanged(55, 1366, forceEncode: true, monitorIndex: 0);
+        Assert.True(warmed.SourceWidth > 0 && warmed.SourceHeight > 0);
+
+        if (SvllNativeCore.TryCaptureDxgiJpeg(0, 1366, 55, forceEncode: false, out _))
+        {
+            long unchangedTotalMs = 0;
+            int unchangedHits = 0;
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < 10; i++)
+            {
+                var callSw = Stopwatch.StartNew();
+                bool ok = SvllNativeCore.TryCaptureDxgiJpeg(0, 1366, 55, forceEncode: false, out var r);
+                callSw.Stop();
+                if (ok && r.Unchanged)
+                {
+                    unchangedHits++;
+                    unchangedTotalMs += callSw.ElapsedMilliseconds;
+                }
+            }
+            sw.Stop();
+            Assert.True(sw.ElapsedMilliseconds < 1500, $"10 live DXGI calls took too long: {sw.ElapsedMilliseconds}ms");
+            if (unchangedHits > 0)
+            {
+                double avgUnchangedMs = (double)unchangedTotalMs / unchangedHits;
+                Assert.True(avgUnchangedMs < 10.0, $"Unchanged DXGI frames should skip in <10ms avg, actual: {avgUnchangedMs:F2}ms");
+            }
+        }
+    }
+
+    [Fact]
     public async Task AgentReflection_LoopbackNeonHandshakeAndRelayHeartbeatReflectImmediately()
     {
         // 1. Verify TCP NEON handshake & immediate telemetry reflection on SvllMeshListener

@@ -1,6 +1,6 @@
 #![allow(non_snake_case)]
 
-use jpeg_encoder::{ColorType, Encoder};
+use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use std::collections::HashMap;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::slice;
@@ -37,6 +37,12 @@ struct DxgiSession {
     has_last_hash: bool,
     last_quality: u8,
     last_max_width: i32,
+    row_scratch: Vec<u32>,
+    sx_lut: Vec<usize>,
+    last_lut_src_w: usize,
+    last_lut_dst_w: usize,
+    scale_buf: Vec<u8>,
+    last_jpeg: Vec<u8>,
 }
 
 // SAFETY: Access is serialized behind a global Mutex, and D3D11 device/context/duplication
@@ -142,6 +148,12 @@ fn create_dxgi_session(monitor_index: i32) -> Result<DxgiSession, ()> {
             has_last_hash: false,
             last_quality: 0,
             last_max_width: 0,
+            row_scratch: vec![0u32; (*width as usize).max(1)],
+            sx_lut: Vec::new(),
+            last_lut_src_w: 0,
+            last_lut_dst_w: 0,
+            scale_buf: Vec::with_capacity((*width as usize) * (*height as usize) * 4),
+            last_jpeg: Vec::new(),
         })
     }
 }
@@ -170,49 +182,83 @@ fn compute_bgra_stride_hash(data: &[u8], row_pitch: usize, width: usize, height:
     hash
 }
 
-fn downscale_bgra_to_rgb(
-    src: &[u8],
+fn prepare_tight_bgra(
+    session: &mut DxgiSession,
+    data: &[u8],
     row_pitch: usize,
     src_w: usize,
     src_h: usize,
     dst_w: usize,
     dst_h: usize,
-) -> Vec<u8> {
-    let mut out = vec![0u8; dst_w * dst_h * 3];
-    for dy in 0..dst_h {
-        let sy = (dy * src_h) / dst_h;
-        let row_base = sy * row_pitch;
-        let out_row = dy * dst_w * 3;
+) {
+    let needed = dst_w * dst_h * 4;
+    if session.scale_buf.len() != needed {
+        session.scale_buf.resize(needed, 0);
+    }
+    if session.row_scratch.len() < src_w {
+        session.row_scratch.resize(src_w, 0);
+    }
+
+    if dst_w == src_w && dst_h == src_h {
+        let copy_bytes = src_w * 4;
+        unsafe {
+            let src_ptr = data.as_ptr();
+            let dst_ptr = session.scale_buf.as_mut_ptr();
+            for y in 0..src_h {
+                std::ptr::copy_nonoverlapping(
+                    src_ptr.add(y * row_pitch),
+                    dst_ptr.add(y * copy_bytes),
+                    copy_bytes,
+                );
+            }
+        }
+        return;
+    }
+
+    if session.last_lut_src_w != src_w || session.last_lut_dst_w != dst_w || session.sx_lut.len() != dst_w {
+        session.sx_lut.clear();
+        session.sx_lut.reserve(dst_w);
         for dx in 0..dst_w {
-            let sx = (dx * src_w) / dst_w;
-            let s_idx = row_base + sx * 4;
-            let d_idx = out_row + dx * 3;
-            if s_idx + 2 < src.len() {
-                out[d_idx] = src[s_idx + 2];     // R
-                out[d_idx + 1] = src[s_idx + 1]; // G
-                out[d_idx + 2] = src[s_idx];     // B
+            session.sx_lut.push((dx * src_w) / dst_w);
+        }
+        session.last_lut_src_w = src_w;
+        session.last_lut_dst_w = dst_w;
+    }
+
+    let row_words = session.row_scratch.as_mut_ptr();
+    let dst_words = session.scale_buf.as_mut_ptr() as *mut u32;
+    let sx_ptr = session.sx_lut.as_ptr();
+    let copy_bytes = src_w * 4;
+
+    unsafe {
+        let src_ptr = data.as_ptr();
+        for dy in 0..dst_h {
+            let sy = (dy * src_h) / dst_h;
+            // Linear copy out of uncached WC GPU memory into L1-cached row_scratch first!
+            std::ptr::copy_nonoverlapping(
+                src_ptr.add(sy * row_pitch),
+                row_words as *mut u8,
+                copy_bytes,
+            );
+            let dst_row = dst_words.add(dy * dst_w);
+            for dx in 0..dst_w {
+                *dst_row.add(dx) = *row_words.add(*sx_ptr.add(dx));
             }
         }
     }
-    out
 }
 
-fn pack_bgra_to_rgb(src: &[u8], row_pitch: usize, src_w: usize, src_h: usize) -> Vec<u8> {
-    let mut out = vec![0u8; src_w * src_h * 3];
-    for y in 0..src_h {
-        let row_base = y * row_pitch;
-        let out_row = y * src_w * 3;
-        for x in 0..src_w {
-            let s_idx = row_base + x * 4;
-            let d_idx = out_row + x * 3;
-            if s_idx + 2 < src.len() {
-                out[d_idx] = src[s_idx + 2];
-                out[d_idx + 1] = src[s_idx + 1];
-                out[d_idx + 2] = src[s_idx];
-            }
+fn alloc_return_bytes(bytes: &[u8], out_len: *mut usize) -> *mut u8 {
+    let mut boxed = bytes.to_vec().into_boxed_slice();
+    let len = boxed.len();
+    let ptr = boxed.as_mut_ptr();
+    std::mem::forget(boxed);
+    unsafe {
+        if !out_len.is_null() {
+            *out_len = len;
         }
     }
-    out
+    ptr
 }
 
 #[no_mangle]
@@ -280,18 +326,27 @@ pub unsafe extern "C" fn svll_capture_dxgi_jpeg(
 
     let mut frame_info = DXGI_OUTDUPL_FRAME_INFO::default();
     let mut resource = None;
-    let acquire_res = session.duplication.AcquireNextFrame(8, &mut frame_info, &mut resource);
+    let wait_ms = if session.has_last_hash { 0 } else { 25 };
+    let acquire_res = session.duplication.AcquireNextFrame(wait_ms, &mut frame_info, &mut resource);
+
+    let settings_match = session.has_last_hash
+        && session.last_quality == quality
+        && session.last_max_width == max_width;
 
     if let Err(err) = acquire_res {
         if err.code() == DXGI_ERROR_WAIT_TIMEOUT {
-            if force_encode == 0 && session.has_last_hash {
-                if !out_unchanged.is_null() {
-                    *out_unchanged = 1;
+            if session.has_last_hash {
+                if force_encode == 0 {
+                    if !out_unchanged.is_null() {
+                        *out_unchanged = 1;
+                    }
+                    return std::ptr::null_mut();
                 }
-                return std::ptr::null_mut();
-            }
-            // Fall through if forced and we haven't produced a frame yet; otherwise re-encode staging
-            if !session.has_last_hash {
+                if settings_match && !session.last_jpeg.is_empty() {
+                    return alloc_return_bytes(&session.last_jpeg, out_len);
+                }
+            } else {
+                // First DXGI frame wasn't ready yet; fall back cleanly without sending black pixels
                 return std::ptr::null_mut();
             }
         } else {
@@ -301,24 +356,31 @@ pub unsafe extern "C" fn svll_capture_dxgi_jpeg(
             return std::ptr::null_mut();
         }
     } else if let Some(res) = resource {
+        let no_pixel_updates = frame_info.AccumulatedFrames == 0 && frame_info.TotalMetadataBufferSize == 0;
+        if no_pixel_updates && session.has_last_hash {
+            let _ = session.duplication.ReleaseFrame();
+            if force_encode == 0 {
+                if !out_unchanged.is_null() {
+                    *out_unchanged = 1;
+                }
+                return std::ptr::null_mut();
+            }
+            if settings_match && !session.last_jpeg.is_empty() {
+                return alloc_return_bytes(&session.last_jpeg, out_len);
+            }
+        }
+
+        // Guard against blank frame right after DuplicateOutput creation before DWM presents
+        if no_pixel_updates && !session.has_last_hash && frame_info.LastPresentTime == 0 {
+            let _ = session.duplication.ReleaseFrame();
+            return std::ptr::null_mut();
+        }
+
         let tex_res: Result<ID3D11Texture2D, _> = res.cast();
         if let Ok(tex) = tex_res {
             session.context.CopyResource(&session.staging, &tex);
         }
         let _ = session.duplication.ReleaseFrame();
-
-        if force_encode == 0
-            && session.has_last_hash
-            && frame_info.AccumulatedFrames == 0
-            && frame_info.LastMouseUpdateTime == 0
-            && session.last_quality == quality
-            && session.last_max_width == max_width
-        {
-            if !out_unchanged.is_null() {
-                *out_unchanged = 1;
-            }
-            return std::ptr::null_mut();
-        }
     }
 
     let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
@@ -337,17 +399,16 @@ pub unsafe extern "C" fn svll_capture_dxgi_jpeg(
     let data = slice::from_raw_parts(mapped.pData as *const u8, total_mapped);
 
     let hash = compute_bgra_stride_hash(data, row_pitch, src_w, src_h);
-    if force_encode == 0
-        && session.has_last_hash
-        && hash == session.last_hash
-        && session.last_quality == quality
-        && session.last_max_width == max_width
-    {
+    if force_encode == 0 && settings_match && hash == session.last_hash {
         session.context.Unmap(&session.staging, 0);
         if !out_unchanged.is_null() {
             *out_unchanged = 1;
         }
         return std::ptr::null_mut();
+    }
+    if force_encode != 0 && settings_match && hash == session.last_hash && !session.last_jpeg.is_empty() {
+        session.context.Unmap(&session.staging, 0);
+        return alloc_return_bytes(&session.last_jpeg, out_len);
     }
 
     let (dst_w, dst_h) = if max_width > 0 && (src_w as i32) > max_width {
@@ -359,19 +420,17 @@ pub unsafe extern "C" fn svll_capture_dxgi_jpeg(
         (src_w, src_h)
     };
 
-    let rgb = if dst_w != src_w || dst_h != src_h {
-        downscale_bgra_to_rgb(data, row_pitch, src_w, src_h, dst_w, dst_h)
-    } else {
-        pack_bgra_to_rgb(data, row_pitch, src_w, src_h)
-    };
-
+    prepare_tight_bgra(session, data, row_pitch, src_w, src_h, dst_w, dst_h);
     session.context.Unmap(&session.staging, 0);
 
-    let q = quality.clamp(15, 95);
-    let mut jpeg_buf: Vec<u8> = Vec::with_capacity((dst_w * dst_h) / 6);
-    let encoder = Encoder::new(&mut jpeg_buf, q);
+    // Match GDI+ bitrate (~60-80 KB < 85 KB LOH) while preserving sharp text edges
+    let q = ((quality as i32) - 8).clamp(15, 90) as u8;
+    let mut jpeg_buf: Vec<u8> = Vec::with_capacity((dst_w * dst_h) / 10);
+    let mut encoder = Encoder::new(&mut jpeg_buf, q);
+    encoder.set_sampling_factor(SamplingFactor::F_2_2);
+    encoder.set_optimized_huffman_tables(false);
     if encoder
-        .encode(&rgb, dst_w as u16, dst_h as u16, ColorType::Rgb)
+        .encode(&session.scale_buf, dst_w as u16, dst_h as u16, ColorType::Bgra)
         .is_err()
     {
         return std::ptr::null_mut();
@@ -382,14 +441,8 @@ pub unsafe extern "C" fn svll_capture_dxgi_jpeg(
     session.last_quality = quality;
     session.last_max_width = max_width;
 
-    let mut boxed = jpeg_buf.into_boxed_slice();
-    let len = boxed.len();
-    let ptr = boxed.as_mut_ptr();
-    std::mem::forget(boxed);
-
-    if !out_len.is_null() {
-        *out_len = len;
-    }
+    let ptr = alloc_return_bytes(&jpeg_buf, out_len);
+    session.last_jpeg = jpeg_buf;
     ptr
 }
 

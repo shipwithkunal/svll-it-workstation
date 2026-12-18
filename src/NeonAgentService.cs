@@ -44,6 +44,11 @@ public class NeonAgentService
     private int _targetAdminPort = SvllMeshListener.DefaultPort;
     private static string? _cachedBiosSerial;
     private static int _isCapturingFrame = 0;
+    private static int _hasPendingCapture = 0;
+    private static long _pendingQuality = 50;
+    private static int _pendingMaxW = 1366;
+    private static bool _pendingForce = false;
+    private static int _pendingMonitorIdx = 0;
 #if !BUILD_ADMIN
     private static int _isBootSetupDone = 0;
 #endif
@@ -407,6 +412,44 @@ public class NeonAgentService
         }
     }
 
+    private static async Task CaptureAndSendPendingFrameAsync(StreamWriter writer, SemaphoreSlim writeLock)
+    {
+        long curQ = Volatile.Read(ref _pendingQuality);
+        int curW = Volatile.Read(ref _pendingMaxW);
+        bool curForce = _pendingForce;
+        _pendingForce = false;
+        int curMon = Volatile.Read(ref _pendingMonitorIdx);
+
+        var frame = MeshScreenCapture.CaptureDesktopFrameIfChanged(curQ, curW, curForce, curMon);
+        string? b64 = (!frame.Unchanged && frame.JpegBytes != null)
+            ? Convert.ToBase64String(frame.JpegBytes)
+            : null;
+
+        if (frame.Unchanged || b64 == null)
+        {
+            await Task.Delay(6);
+            await WriteLineLockedAsync(writer, writeLock, JsonSerializer.Serialize(new
+            {
+                type = "screen_frame_unchanged",
+                hostname = Environment.MachineName,
+                width = frame.SourceWidth,
+                height = frame.SourceHeight,
+                monitorIndex = curMon
+            }));
+            return;
+        }
+
+        await WriteLineLockedAsync(writer, writeLock, JsonSerializer.Serialize(new
+        {
+            type = "screen_frame_reply",
+            hostname = Environment.MachineName,
+            width = frame.SourceWidth,
+            height = frame.SourceHeight,
+            monitorIndex = curMon,
+            data = b64
+        }));
+    }
+
     private async Task ProcessAdminCommandAsync(string json, StreamWriter writer, SemaphoreSlim writeLock)
     {
         try
@@ -417,73 +460,43 @@ public class NeonAgentService
 
             if (action == "screen_frame")
             {
-                if (Interlocked.CompareExchange(ref _isCapturingFrame, 1, 0) != 0)
-                    return;
-
                 long quality = root.TryGetProperty("quality", out var qElem) ? qElem.GetInt64() : 50;
                 int maxW = root.TryGetProperty("maxTargetWidth", out var wElem) ? wElem.GetInt32() : 1366;
                 bool force = root.TryGetProperty("force", out var fElem) && fElem.ValueKind == JsonValueKind.True;
                 int monitorIdx = root.TryGetProperty("monitorIndex", out var mElem) ? mElem.GetInt32() : 0;
 
+                // Always coalesce into pending slot if a capture is currently in flight (never drop requests!)
+                Volatile.Write(ref _pendingQuality, quality);
+                Volatile.Write(ref _pendingMaxW, maxW);
+                _pendingForce |= force;
+                Volatile.Write(ref _pendingMonitorIdx, monitorIdx);
+                Volatile.Write(ref _hasPendingCapture, 1);
+
+                if (Interlocked.CompareExchange(ref _isCapturingFrame, 1, 0) != 0)
+                    return;
+
                 _ = Task.Run(async () =>
                 {
-                    try
+                    while (true)
                     {
-                        CapturedFrameResult frame;
-                        string? b64 = null;
-
-                        var workerThread = Thread.CurrentThread;
-                        var prevPriority = workerThread.Priority;
                         try
                         {
-                            if (prevPriority != ThreadPriority.BelowNormal)
-                                workerThread.Priority = ThreadPriority.BelowNormal;
-
-                            frame = MeshScreenCapture.CaptureDesktopFrameIfChanged(quality, maxW, force, monitorIdx);
-                            if (!frame.Unchanged && frame.JpegBytes != null)
-                                b64 = Convert.ToBase64String(frame.JpegBytes);
+                            while (Interlocked.Exchange(ref _hasPendingCapture, 0) == 1)
+                            {
+                                await CaptureAndSendPendingFrameAsync(writer, writeLock);
+                            }
                         }
+                        catch { }
                         finally
                         {
-                            try
-                            {
-                                if (workerThread.Priority != prevPriority)
-                                    workerThread.Priority = prevPriority;
-                            }
-                            catch { }
+                            Interlocked.Exchange(ref _isCapturingFrame, 0);
                         }
 
-                        if (frame.Unchanged || b64 == null)
+                        if (Volatile.Read(ref _hasPendingCapture) != 1 ||
+                            Interlocked.CompareExchange(ref _isCapturingFrame, 1, 0) != 0)
                         {
-                            await Task.Delay(18);
-                            var unchangedReply = new
-                            {
-                                type = "screen_frame_unchanged",
-                                hostname = Environment.MachineName,
-                                width = frame.SourceWidth,
-                                height = frame.SourceHeight,
-                                monitorIndex = monitorIdx
-                            };
-                            await WriteLineLockedAsync(writer, writeLock, JsonSerializer.Serialize(unchangedReply));
+                            break;
                         }
-                        else
-                        {
-                            var reply = new
-                            {
-                                type = "screen_frame_reply",
-                                hostname = Environment.MachineName,
-                                width = frame.SourceWidth,
-                                height = frame.SourceHeight,
-                                monitorIndex = monitorIdx,
-                                data = b64
-                            };
-                            await WriteLineLockedAsync(writer, writeLock, JsonSerializer.Serialize(reply));
-                        }
-                    }
-                    catch { }
-                    finally
-                    {
-                        Interlocked.Exchange(ref _isCapturingFrame, 0);
                     }
                 });
             }
