@@ -15,7 +15,7 @@
 
     // Fast JPEG + 87.5% LAN scaling profiles to minimize MeshAgent CPU/RAM & remote lag
     var DESKTOP_PROFILES = {
-        turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 20, label: 'Turbo Low-CPU (JPEG 87.5%)' },
+        turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 35, label: 'Turbo Low-CPU (JPEG 87.5%)' },
         balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 50, label: 'Balanced Sharp (JPEG 100%)' },
         ultralow: { agentencoding: 1, quality: 30, scaling: 768, framerate: 50, label: 'Ultra Light (JPEG 75%)' },
         webp: { agentencoding: 4, quality: 40, scaling: 1024, framerate: 50, label: 'WebP Legacy' }
@@ -29,7 +29,7 @@
             if (raw === null) {
                 localStorage.setItem('desktopsettings', JSON.stringify({
                     encoding: 2, showfocus: false, showmouse: true, showcad: true,
-                    quality: 40, scaling: 896, framerate: 20,
+                    quality: 40, scaling: 896, framerate: 35,
                     localkeymap: false, swapmouse: false, remotekeymap: false,
                     autoclipboard: false, autolock: false, agentencoding: 1
                 }));
@@ -40,7 +40,7 @@
                     ds.agentencoding = 1;
                     ds.quality = 40;
                     ds.scaling = 896;
-                    ds.framerate = 20;
+                    ds.framerate = 35;
                     localStorage.setItem('desktopsettings', JSON.stringify(ds));
                 }
                 localStorage.setItem('svll_perf_profile_v1', 'turbo');
