@@ -11,8 +11,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$adminVer = "1.6.2"
-$userVer = "1.6.2"
+$adminVer = "1.6.3"
+$userVer = "1.6.3"
 $buildAdmin = ($Edition -eq "All" -or $Edition -eq "Admin")
 $buildUser = ($Edition -eq "All" -or $Edition -eq "User")
 

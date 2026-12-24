@@ -27,7 +27,18 @@ public class App : Application
             a.Equals("--install-daemon", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--install-unattended", StringComparison.OrdinalIgnoreCase)))
         {
-            NeonAgentService.ConfigureUnattendedAccess(enableGuiAutoStart: null, waitForHeartbeat: true);
+            // Watchdog timer guarantees --install-unattended never hangs Inno Setup [Run] or PowerShell scripts
+            var exitGuard = Task.Run(async () =>
+            {
+                await Task.Delay(25000).ConfigureAwait(false);
+                Environment.Exit(0);
+            });
+            try
+            {
+                NeonAgentService.ConfigureUnattendedAccess(enableGuiAutoStart: null, waitForHeartbeat: true);
+            }
+            catch { }
+            Environment.Exit(0);
             return;
         }
 

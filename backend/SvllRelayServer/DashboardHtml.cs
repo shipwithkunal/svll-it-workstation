@@ -788,7 +788,7 @@ public static class DashboardHtml
             <div class="brand-title">
                 <h1>
                     Fleet Relay &amp; NEON Agent Command Center
-                    <span id="relayVerBadge" class="ver-pill">v1.6.2</span>
+                    <span id="relayVerBadge" class="ver-pill">v1.6.3</span>
                 </h1>
                 <p>Enterprise Fleet Control, Zero-Touch Unattended Remote Desktop, Files &amp; Telemetry Relay</p>
             </div>
@@ -842,22 +842,28 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
-                        <span>Client Workstation Setup (<span class="dyn-ver">v1.6.2</span>)</span>
+                        <span>Client Workstation Setup (<span class="dyn-ver">v1.6.3</span>)</span>
                     </h3>
                     <p>Inbuilt NEON Agent v2.0 + Rust Core, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; NEON 5055</p>
                 </div>
-                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.6.2-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.6.2</span> .EXE</a>
+                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.6.3-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.6.3</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (User <span class="dyn-ver">v1.6.2</span>):</div>
+            <div class="snippet-label">🌐 PowerShell 1-Click Install — Any Network (LAN or Internet, User <span class="dyn-ver">v1.6.3</span>):</div>
             <div class="code-snippet">
-                <span id="clientLanCmd">irm http://192.168.10.222:5000/u | iex</span>
+                <span id="clientWanCmd">irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex</span>
+                <button class="copy-btn" onclick="copyText('clientWanCmd')">Copy</button>
+            </div>
+
+            <div class="snippet-label">🏢 PowerShell 1-Click Install — Relay Server (<span class="dyn-ver">v1.6.3</span>):</div>
+            <div class="code-snippet">
+                <span id="clientLanCmd">irm https://dt-asta.tail1b7972.ts.net:8443/u | iex</span>
                 <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
             </div>
 
-            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link:</div>
+            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link (Any Network):</div>
             <div class="code-snippet">
-                <span id="clientExeUrl">http://192.168.10.222:5000/download/user</span>
+                <span id="clientExeUrl">https://github.com/shipwithkunal/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-Setup.exe</span>
                 <button class="copy-btn" onclick="copyText('clientExeUrl')">Copy</button>
             </div>
         </div>
@@ -868,22 +874,28 @@ public static class DashboardHtml
                 <div>
                     <h3>
                         <span style="background: #8b5cf6; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
-                        <span>IT Admin Command Center Setup (<span class="dyn-admin-ver">v1.6.2</span>)</span>
+                        <span>IT Admin Command Center Setup (<span class="dyn-admin-ver">v1.6.3</span>)</span>
                     </h3>
-                    <p>Fluent 2.0 Modern UI, Rust Core + DXGI/SIMD Turbo, Hub 11 Sniffnet &amp; 3-ISP Monitor, NEON Agent Viewer &amp; CCTV Wall</p>
+                    <p>Fluent 2.0 Modern UI, Rust Core + DXGI/SIMD Turbo, Hub 1 Sniffnet &amp; 3-ISP Monitor, NEON Agent Viewer &amp; CCTV Wall</p>
                 </div>
-                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-admin-ver">v1.6.2</span> .EXE</a>
+                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.6.3-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-admin-ver">v1.6.3</span> .EXE</a>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell One-Click Deployment (Admin <span class="dyn-admin-ver">v1.6.2</span>):</div>
+            <div class="snippet-label">🌐 PowerShell 1-Click Install — Any Network (LAN or Internet, Admin <span class="dyn-admin-ver">v1.6.3</span>):</div>
             <div class="code-snippet">
-                <span id="adminLanCmd">irm http://192.168.10.222:5000/a | iex</span>
+                <span id="adminWanCmd">irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex</span>
+                <button class="copy-btn" onclick="copyText('adminWanCmd')">Copy</button>
+            </div>
+
+            <div class="snippet-label">🏢 PowerShell 1-Click Install — Relay Server (<span class="dyn-admin-ver">v1.6.3</span>):</div>
+            <div class="code-snippet">
+                <span id="adminLanCmd">irm https://dt-asta.tail1b7972.ts.net:8443/a | iex</span>
                 <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
             </div>
 
-            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link:</div>
+            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link (Any Network):</div>
             <div class="code-snippet">
-                <span id="adminExeUrl">http://192.168.10.222:5000/download/admin</span>
+                <span id="adminExeUrl">https://github.com/shipwithkunal/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-Admin-Setup.exe</span>
                 <button class="copy-btn" onclick="copyText('adminExeUrl')">Copy</button>
             </div>
         </div>
@@ -1502,12 +1514,8 @@ public static class DashboardHtml
                 const curOrigin = window.location.origin;
                 const cCmd = document.getElementById('clientLanCmd');
                 if (cCmd) cCmd.innerText = 'irm ' + curOrigin + '/u | iex';
-                const cUrl = document.getElementById('clientExeUrl');
-                if (cUrl) cUrl.innerText = curOrigin + '/download/user';
                 const aCmd = document.getElementById('adminLanCmd');
                 if (aCmd) aCmd.innerText = 'irm ' + curOrigin + '/a | iex';
-                const aUrl = document.getElementById('adminExeUrl');
-                if (aUrl) aUrl.innerText = curOrigin + '/download/admin';
             }
         } catch(e) {}
 

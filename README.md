@@ -1,9 +1,9 @@
-# SVLL IT Support Workstation (v1.6.2)
+# SVLL IT Support Workstation (v1.6.3)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue.svg)](https://microsoft.com)
 [![Framework](https://img.shields.io/badge/Framework-.NET%209.0%20WPF%20%2B%20Rust-purple.svg)](https://dotnet.microsoft.com)
-[![Tests](https://img.shields.io/badge/Tests-99%2F99%20Passing-brightgreen.svg)](#running-tests)
-[![Release](https://img.shields.io/badge/Release-v1.6.2-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.2)
+[![Tests](https://img.shields.io/badge/Tests-100%2F100%20Passing-brightgreen.svg)](#running-tests)
+[![Release](https://img.shields.io/badge/Release-v1.6.3-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.3)
 [![Editions](https://img.shields.io/badge/Editions-User%20%7C%20Admin-blueviolet.svg)](#)
 
 > **Enterprise IT Operations, Fleet Telemetry, NEON Agent Remote Desktop (Rust DXGI/SIMD Accelerated) & Zero-Touch Self-Healing Platform**  
@@ -34,6 +34,15 @@
 
 ---
 
+## What's New in v1.6.3
+
+- **Full Admin Hub 1–6 Parity in User Edition (Scoped Cleanly)**:
+  - Unlocked all Hub 2–6 Admin tools for User workstations: **Bandwidth Hog Hunter** (`SocketInspector` in Hub 2), **WinUtil Tweaks**, **Windows Features**, **Baseline Profiles** (Hub 3), **Argus Task Manager Pro**, **Windows Services**, **Event Log Analyzer**, **Asset Passport & QR** (Hub 4), and **New PC Setup Wizard**, **IT Command Playbook**, **USB Depot & Driver Finder**, **App Uninstaller & Force Purge**, and **Local Users & Vault** (Hub 6).
+  - Kept **Sniffnet & 24/7 Selective Ping** (Hub 1) strictly Admin-only, and removed **LAN File Shares** (`LanShares`) from Hub 2.
+- **Zero-Hang PowerShell Installer (`[2/3]` Fix) & Any-Network Resiliency**:
+  - Eliminated the silent-upgrade hang at step `[2/3]` by stopping locked services/processes non-blockingly (`sc.exe stop` + `taskkill`), removing `/RESTARTAPPLICATIONS`, polling `$proc.HasExited` cleanly with bounded timeouts, making `--install-unattended` exit deterministically (`Environment.Exit(0)` + 25s watchdog), and running `[Run]` `--install-unattended` non-blockingly (`nowait`).
+  - Added fast 1.5s/3s endpoint auto-discovery (`LAN Relay` -> `GitHub Releases v1.6.3` -> `Tailscale Funnel :8443`) so **one `irm` command works on ANY network (inside or outside corporate LAN)** without waiting on dead LAN IPs.
+
 ## What's New in v1.6.2
 
 - **Low-Latency Rust DXGI Capture (`svll_core.dll`) & Non-Blocking NEON Pipeline**:
@@ -51,46 +60,44 @@
 
 ## Overview & Dual Editions
 
-**SVLL IT Support Workstation v1.6.2** pairs a **.NET 9 WPF (`net9.0-windows7.0`)** desktop suite with a **native Rust (`svll_core.dll`)** capture/codec library for endpoint self-healing, fleet telemetry, multi-campus CCTV/NVR monitoring, and remote desktop support.
+**SVLL IT Support Workstation v1.6.3** pairs a **.NET 9 WPF (`net9.0-windows7.0`)** desktop suite with a **native Rust (`svll_core.dll`)** capture/codec library for endpoint self-healing, fleet telemetry, multi-campus CCTV/NVR monitoring, and remote desktop support.
 
 - **User Workstation Edition (`SVLL-IT-Workstation-User`)**:
-  - System health scoring, 1-click RAM/temp optimization, network & Wi-Fi triage, OS/printer/spooler repairs, USB DLP & security hardening, AI Quick Support Copilot, IT Helpdesk ticketing, and background **NEON Agent** (`NeonAgent` Windows Service + port `5055`/`5056`).
+  - Full **Hub 1–6** suite (excluding Hub 1 Sniffnet & Hub 2 SMB LAN File Shares): system health & Argus Task Manager Pro, Bandwidth Hog Hunter, WinUtil Tweaks & Baseline Profiles, Windows Services & Event Log Analyzer, Asset Passport & QR, Setup Wizard, Command Playbook, USB Depot, App Uninstaller, AI Quick Support Copilot, IT Helpdesk ticketing, and background **NEON Agent** (`NeonAgent` Windows Service + port `5055`/`5056`).
 - **Admin Command Center Edition (`SVLL-IT-Workstation-Admin`)**:
-  - Everything in User Edition plus **Hub 7 Admin Command Center** (live fleet telemetry, 60 FPS NEON Remote Desktop, remote shell, file transfer, process manager, silent bulk upgrades), **Hub 7 CCTV/NVR Wall** (46+ NVRs / 400+ channels), **Argus Task Manager**, **Sniffnet Live Packet & 3-ISP Monitor**, and **Helpdesk Admin Desk**.
+  - Everything in User Edition plus **Hub 1 Sniffnet Live & 3-ISP Monitor**, **Hub 7 Security Shield**, **Hub 8 CCTV/NVR Wall** (46+ NVRs / 400+ channels), **Hub 9 Admin Command Center** (60 FPS NEON Remote Desktop, remote shell, file transfer, Repo Vault, Obscura Studio), and **Hub 10 Server Management Console**.
 
 ---
 
-## 1-Click Deployment (PowerShell)
+## 1-Click Deployment & Universal Remote Links (LAN + Off-LAN)
 
-Run in an **elevated Windows PowerShell** prompt:
+Run in an **elevated Windows PowerShell** prompt (works **both inside HQ LAN and on any external internet network** — auto-detects fastest route):
 
 ### User Workstation Edition (Employees & Branches)
-From **any pan-India / external network** (Tailscale Funnel):
-```powershell
-irm https://dt-asta.tail1b7972.ts.net:8443/u | iex
-```
-From **GitHub**:
-```powershell
-irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex
-```
-From the **corporate HQ LAN Relay**:
-```powershell
-irm http://192.168.10.222:5000/u | iex
-```
+- **Universal PowerShell 1-Liner (Short Link — Any Network):**
+  ```powershell
+  irm https://tinyurl.com/22joqbub | iex
+  ```
+- **Universal Direct EXE Download (v1.6.3 — Any Network):** https://tinyurl.com/26ela66s
+- **GitHub Raw Script:**
+  ```powershell
+  irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex
+  ```
 
 ### Admin Command Center Edition (IT Engineers & NOC)
-From **any pan-India / external network**:
-```powershell
-irm https://dt-asta.tail1b7972.ts.net:8443/a | iex
-```
-From **GitHub**:
-```powershell
-irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex
-```
-From the **corporate HQ LAN Relay**:
-```powershell
-irm http://192.168.10.222:5000/a | iex
-```
+- **Universal PowerShell 1-Liner (Short Link — Any Network):**
+  ```powershell
+  irm https://tinyurl.com/26z2fwqo | iex
+  ```
+- **Universal Direct EXE Download (v1.6.3 — Any Network):** https://tinyurl.com/294qt4sn
+- **GitHub Raw Script:**
+  ```powershell
+  irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex
+  ```
+
+### Remote Access Web Portals (Works Both On-LAN & Off-LAN)
+- **Remote Desktop & Fleet Portal (MeshCentral HTTPS):** https://tinyurl.com/2az3pyx2 (`https://dt-asta.tail1b7972.ts.net`)
+- **SVLL Fleet Relay & Install Panel (HTTPS):** https://tinyurl.com/27e7frun (`https://dt-asta.tail1b7972.ts.net:8443`)
 
 ---
 
@@ -99,13 +106,13 @@ irm http://192.168.10.222:5000/a | iex
 ```mermaid
 flowchart TD
     subgraph UserFleet["User Workstations (Offices & Pan-India Branches)"]
-        UW["SVLL Workstation App (User v1.6.2)\n- Workstation Tools (Hubs 1-6)\n- Helpdesk Tickets & AI Copilot"]
+        UW["SVLL Workstation App (User v1.6.3)\n- Hub 1-6 Tools (ex. Sniffnet & Hub 2 LAN Shares)\n- Helpdesk Tickets & AI Copilot"]
         UD["NEON Agent Service (NeonAgent)\n- Rust svll_core.dll DXGI Capture + SIMD JPEG\n- Port 5055 Stream & Port 5056 Turbo Share\n- MeshAgent WAN/LAN Dual Binding"]
         UW <--> UD
     end
 
     subgraph AdminNOC["IT Admin Operations Center"]
-        AC["SVLL Admin Command Center (Admin v1.6.2)\n- Zero-Alloc Rust JPEG->BGRA Viewer\n- Direct LAN TCP :5055 & WebRTC P2P\n- Multi-Campus CCTV/NVR Wall (LibVLC)"]
+        AC["SVLL Admin Command Center (Admin v1.6.3)\n- Zero-Alloc Rust JPEG->BGRA Viewer\n- Direct LAN TCP :5055 & WebRTC P2P\n- Multi-Campus CCTV/NVR Wall (LibVLC)"]
     end
 
     subgraph Gateway["SVLL Gateway & Tailscale Edge"]
@@ -150,8 +157,8 @@ powershell -ExecutionPolicy Bypass -File ".\scripts\make_project.ps1"
 ```
 
 Outputs in `release\`:
-- `SVLL-IT-Workstation-Admin-v1.6.2-Setup.exe`
-- `SVLL-IT-Workstation-User-v1.6.2-Setup.exe`
+- `SVLL-IT-Workstation-Admin-v1.6.3-Setup.exe`
+- `SVLL-IT-Workstation-User-v1.6.3-Setup.exe`
 - `CHECKSUMS.txt`
 
 ---

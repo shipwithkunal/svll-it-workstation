@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -70,8 +71,8 @@ public class V162ReleaseTests
     [Fact]
     public void RustNativeCore_Version162_ZeroAllocJpegDecodeSustainsHighFps()
     {
-        Assert.Equal("1.6.2", BuildConstants.AppVersion);
-        Assert.True(SvllNativeCore.IsAvailable, "Expected svll_core.dll >= v1.6.2 to be loaded.");
+        Assert.Equal("1.6.3", BuildConstants.AppVersion);
+        Assert.True(SvllNativeCore.IsAvailable, "Expected svll_core.dll >= v1.6.3 to be loaded.");
 
         const int width = 1280;
         const int height = 720;
@@ -216,7 +217,7 @@ public class V162ReleaseTests
             }
         }
 
-        // 2. Verify HTTP /api/heartbeat reflection carries v1.6.2 + NodeID + AegisMesh engine cleanly
+        // 2. Verify HTTP /api/heartbeat reflection carries v1.6.3 + NodeID + AegisMesh engine cleanly
         using var portProbe = new TcpListener(IPAddress.Loopback, 0);
         portProbe.Start();
         int httpPort = ((IPEndPoint)portProbe.LocalEndpoint).Port;
@@ -261,7 +262,7 @@ public class V162ReleaseTests
 
         Assert.NotNull(capturedBody);
         using var parsed = JsonDocument.Parse(capturedBody!);
-        Assert.Equal("1.6.2", parsed.RootElement.GetProperty("AppVersion").GetString());
+        Assert.Equal("1.6.3", parsed.RootElement.GetProperty("AppVersion").GetString());
         Assert.Equal("NEON/2.0", parsed.RootElement.GetProperty("AgentEngine").GetString());
         Assert.Equal("AegisMesh", parsed.RootElement.GetProperty("RemoteEngine").GetString());
         Assert.Equal(96, parsed.RootElement.GetProperty("MeshNodeId").GetString()!.Length);
@@ -289,7 +290,56 @@ public class V162ReleaseTests
             Assert.False(hasBom, $"{relPath} MUST be UTF-8 without BOM for Windows PowerShell 5.1 compatibility.");
 
             string text = Encoding.UTF8.GetString(raw);
-            Assert.Contains("1.6.2", text);
+            Assert.Contains("1.6.3", text);
         }
+
+        string userScript = File.ReadAllText(Path.Combine(repoRoot, "install-user.ps1"));
+        Assert.Contains("$setupArgs = \"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS\"", userScript);
+        Assert.DoesNotContain("Wait-Process -Timeout 300", userScript);
+        Assert.Contains("https://github.com/shipwithkunal/svll-it-workstation/releases/download/v", userScript);
+        Assert.Contains("https://dt-asta.tail1b7972.ts.net:8443", userScript);
+    }
+
+    [Fact]
+    public void Hub1ToHub6_UserParity_ExcludesSniffnetAndRemovesHub2LanShares()
+    {
+        string repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        string mainWindowCs = File.ReadAllText(Path.Combine(repoRoot, "src", "MainWindow.cs"));
+
+        int start = mainWindowCs.IndexOf("private readonly List<HubInfo> _hubs", StringComparison.Ordinal);
+        int end = mainWindowCs.IndexOf("Id = \"Hub_Security\"", start, StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "Could not locate Hub 1-6 block in MainWindow.cs.");
+
+        string hubs1To6 = mainWindowCs.Substring(start, end - start);
+
+        // Hub 1 keeps Sniffnet Admin-only
+        Assert.Contains("#if BUILD_ADMIN", hubs1To6);
+        Assert.Contains("SniffnetLiveMonitor", hubs1To6);
+
+        // Hub 2 removes LanShares completely while keeping Bandwidth Hog Hunter (SocketInspector) unlocked
+        Assert.DoesNotContain("\"LanShares\"", hubs1To6);
+        Assert.Contains("\"SocketInspector\"", hubs1To6);
+
+        // Hubs 3, 4, 6 tools unlocked in User Edition (outside BUILD_ADMIN guards)
+        foreach (string tag in new[]
+        {
+            "WinUtilTweaks", "WinFeatures", "ConfigManager",
+            "Services", "EventLog", "AssetPassport",
+            "ProvisioningWizard", "Library", "UsbDepot", "AppUninstaller", "Users"
+        })
+        {
+            Assert.Contains($"\"{tag}\"", hubs1To6);
+        }
+
+        // Only Hub 1 Sniffnet SubTool remains inside #if BUILD_ADMIN among Hubs 1-6
+        string withoutSniffnetGuard = Regex.Replace(
+            hubs1To6,
+            @"#if BUILD_ADMIN\s*\r?\n\s*\(""SniffnetLiveMonitor""[^\r\n]*\r?\n\s*#endif",
+            "");
+        int remainingSubToolIf = Regex.Matches(
+            withoutSniffnetGuard,
+            @"SubTools\s*=\s*new\(\)\s*\{[^}]*#if BUILD_ADMIN",
+            RegexOptions.Singleline).Count;
+        Assert.Equal(0, remainingSubToolIf);
     }
 }

@@ -5,7 +5,7 @@
 ; =========================================================================
 
 #define MyAppName "SVLL IT Workstation (Admin Edition)"
-#define MyAppVersion "1.6.2"
+#define MyAppVersion "1.6.3"
 #define MyAppPublisher "Shree Vasu Logistics Limited"
 #define MyAppURL "https://svll.in"
 #define MyAppExeName "SVLL-IT-Workstation-Admin.exe"
@@ -22,7 +22,7 @@ DefaultDirName={autopf}\ShreeVasuLogistics\ITWorkstationAdmin
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=SVLL-IT-Workstation-Admin-v1.6.2-Setup
+OutputBaseFilename=SVLL-IT-Workstation-Admin-v1.6.3-Setup
 SetupIconFile=app_logo.ico
 Compression=lzma2/normal
 SolidCompression=yes
@@ -243,6 +243,8 @@ begin
   if CurStep = ssInstall then
   begin
     AppDir := ExpandConstant('{app}');
+    Exec('taskkill.exe', '/F /IM "SVLL-IT-Workstation-Admin.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill.exe', '/F /IM "SVLL-IT-Workstation.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     // Stop background scheduled tasks & services gracefully before replacing files
     Exec('schtasks.exe', '/End /TN "SVLL-NEON-Tray"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('schtasks.exe', '/Delete /TN "SVLL-NEON-Tray" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -269,7 +271,7 @@ begin
     Exec('netsh.exe', 'advfirewall firewall add rule name="SVLL IT Workstation App" dir=in action=allow program="' + ExpandConstant('{app}\{#MyAppExeName}') + '" enable=yes profile=any', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
     // Security policy: prevent remote takeover of Admin workstations via Mesh Agent
-    Exec('net.exe', 'stop "Mesh Agent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('sc.exe', 'stop "Mesh Agent"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('sc.exe', 'config "Mesh Agent" start= disabled', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
     // Ensure no stale duplicate per-user desktop shortcut overrides the Program Files shortcut

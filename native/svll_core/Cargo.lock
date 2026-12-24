@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "svll_core"
-version = "1.6.2"
+version = "1.6.3"
 dependencies = [
  "jpeg-encoder",
  "windows",

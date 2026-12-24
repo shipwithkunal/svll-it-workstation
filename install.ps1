@@ -1,40 +1,118 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
-# Target: SVLL IT Support Workstation (User Edition v1.6.2)
+# Target: SVLL IT Support Workstation (User Edition v1.6.3)
 # Developed by: Kunal Turkar
-# Compatible with Windows 10/11 & Windows Server (x64)
+# Works both inside HQ/Branch LAN and on any external internet network.
 # =========================================================================
 
 $ErrorActionPreference = "Continue"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$ServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "http://192.168.10.222:5000" }
+$LanRelayUrl = "http://192.168.10.222:5000"
+$WanRelayUrl = "https://dt-asta.tail1b7972.ts.net:8443"
+$GitHubRawScript = "https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1"
+$GitHubReleaseTag = "v1.6.3"
 
-# 1. Require Administrator Elevation
+$ExplicitServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "" }
+
+# 1. Require Administrator Elevation (use GitHub Raw universal fallback so elevation works off-LAN too)
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "[!] Elevation required. Requesting Administrator permissions..." -ForegroundColor Yellow
-    $scriptUrl = if ($ServerUrl) { "$ServerUrl/u" } else { "http://192.168.10.222:5000/u" }
-    $elevateCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (irm '$scriptUrl') | iex"
+    $primaryUrl = if ($ExplicitServerUrl) { "$($ExplicitServerUrl.TrimEnd('/'))/u" } else { "$WanRelayUrl/u" }
+    $elevateCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+        "try { irm '$primaryUrl' -TimeoutSec 6 | iex } catch { irm '$GitHubRawScript' -TimeoutSec 12 | iex }"
     Start-Process powershell.exe -ArgumentList @("-NoProfile", "-NoExit", "-Command", $elevateCmd) -Verb RunAs
     exit 0
+}
+
+function Invoke-FastRest([string]$Uri, [int]$TimeoutMs = 2000) {
+    try {
+        $req = [System.Net.HttpWebRequest]::Create($Uri)
+        $req.Method = "GET"
+        $req.Timeout = $TimeoutMs
+        $req.ReadWriteTimeout = $TimeoutMs
+        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $resp = $req.GetResponse()
+        try {
+            $sr = New-Object System.IO.StreamReader($resp.GetResponseStream())
+            $txt = $sr.ReadToEnd()
+            $sr.Close()
+            if ($txt) { return ($txt | ConvertFrom-Json) }
+        }
+        finally {
+            $resp.Close()
+        }
+    }
+    catch { }
+    return $null
+}
+
+function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutMs = 8000, [int]$ReadTimeoutMs = 45000) {
+    try {
+        $req = [System.Net.HttpWebRequest]::Create($Uri)
+        $req.Method = "GET"
+        $req.AllowAutoRedirect = $true
+        $req.MaximumAutomaticRedirections = 10
+        $req.Timeout = $ConnectTimeoutMs
+        $req.ReadWriteTimeout = $ReadTimeoutMs
+        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $resp = $req.GetResponse()
+        try {
+            $inStream = $resp.GetResponseStream()
+            $outStream = [System.IO.File]::Create($OutFile)
+            try {
+                $buf = New-Object byte[] 65536
+                while (($read = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
+                    $outStream.Write($buf, 0, $read)
+                }
+            }
+            finally {
+                $outStream.Close()
+            }
+            return (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 20000000)
+        }
+        finally {
+            $resp.Close()
+        }
+    }
+    catch {
+        if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
+        return $false
+    }
 }
 
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -ForegroundColor Cyan
-Write-Host "   Version: User Edition v1.6.2 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: User Edition v1.6.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
-# 2. Dynamic Server Discovery
-if (-not $ServerUrl) {
-    $ServerUrl = "http://192.168.10.222:5000"
-}
-$ServerUrl = $ServerUrl.TrimEnd('/')
-Write-Host "[+] Connecting to SVLL Gateway Server: $ServerUrl" -ForegroundColor Green
+# 2. Fast Multi-Network Discovery (LAN + Pan-India Tailscale WAN + GitHub)
+Write-Host "[+] Probing network endpoints (LAN & Internet/WAN)..." -ForegroundColor Cyan
+$lanMeta = Invoke-FastRest "$LanRelayUrl/api/version" 1500
+$wanMeta = Invoke-FastRest "$WanRelayUrl/api/version" 3000
+$customMeta = if ($ExplicitServerUrl) { Invoke-FastRest "$($ExplicitServerUrl.TrimEnd('/'))/api/version" 3000 } else { $null }
 
-# 3. Preserve Application Data Directory & Configure Relay Settings
+$lanAlive = ($null -ne $lanMeta)
+$wanAlive = ($null -ne $wanMeta)
+
+if ($ExplicitServerUrl) {
+    $ServerUrl = $ExplicitServerUrl.TrimEnd('/')
+}
+elseif ($lanAlive) {
+    $ServerUrl = $LanRelayUrl
+}
+else {
+    $ServerUrl = $WanRelayUrl
+}
+
+$verMeta = if ($customMeta) { $customMeta } elseif ($lanMeta) { $lanMeta } else { $wanMeta }
+$netMode = if ($lanAlive) { "Office LAN + WAN Fallback" } elseif ($wanAlive) { "External Internet (Tailscale WAN + GitHub)" } else { "GitHub Direct CDN (Relay Offline)" }
+Write-Host "[+] Network Mode: $netMode | Active Gateway: $ServerUrl" -ForegroundColor Green
+
+# 3. Configure Relay Settings (prefer WAN gateway when outside LAN so laptop roams seamlessly)
 $programDataDir = "C:\ProgramData\SVLL-IT-Workstation"
 $cfgPath = Join-Path $programDataDir "admin_security.json"
 if (-not (Test-Path $programDataDir)) {
@@ -46,109 +124,120 @@ if (Test-Path $cfgPath) {
     try { $existingConfig = Get-Content $cfgPath -Raw | ConvertFrom-Json } catch { }
 }
 
+$configuredRelay = if ($ExplicitServerUrl) { $ServerUrl } else { $WanRelayUrl }
 $secConfig = @{
     PasswordHash         = if ($existingConfig -and $existingConfig.PasswordHash) { $existingConfig.PasswordHash } else { "" }
     PasswordSalt         = if ($existingConfig -and $existingConfig.PasswordSalt) { $existingConfig.PasswordSalt } else { "" }
     LastPasswordChange   = if ($existingConfig -and $existingConfig.LastPasswordChange) { $existingConfig.LastPasswordChange } else { (Get-Date).ToString("o") }
     SharedFleetDirectory = if ($existingConfig -and $existingConfig.SharedFleetDirectory) { $existingConfig.SharedFleetDirectory } else { "" }
-    RelayServerUrl       = $ServerUrl
+    RelayServerUrl       = $configuredRelay
 } | ConvertTo-Json -Depth 5
 
 Set-Content -Path $cfgPath -Value $secConfig -Force
-Write-Host "[+] Pre-configured server connection in system profile." -ForegroundColor Green
+Write-Host "[+] Pre-configured roaming-ready Relay profile ($configuredRelay)." -ForegroundColor Green
 
-# 4. Clean up legacy RustDesk service only if actually present on host
+# 4. Clean up legacy RustDesk service only if present
 try {
     if (Get-Service -Name "RustDesk" -ErrorAction SilentlyContinue) {
-        Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue
+        sc.exe stop RustDesk *>$null
         sc.exe delete RustDesk *>$null
     }
 }
 catch { }
 
-# 5. Query latest available version dynamically and perform clean in-place upgrade
+# 5. Build smart download list (skip dead LAN URLs when outside LAN so download starts immediately)
 Write-Host "`n[+] Preparing SVLL Workstation User Edition upgrade..." -ForegroundColor Cyan
-$verMeta = $null
-try { $verMeta = Invoke-RestMethod -Uri "$ServerUrl/api/version" -TimeoutSec 4 -ErrorAction SilentlyContinue } catch { }
-$targetVer = "1.6.2"
+$targetVer = "1.6.3"
 try {
-    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.2" }
+    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.3" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }
 
-$downloadCandidates = @()
-if ($verMeta -and $verMeta.userFileName) {
-    $downloadCandidates += "$ServerUrl/downloads/$($verMeta.userFileName)"
+$downloadCandidates = [System.Collections.Generic.List[string]]::new()
+if ($ExplicitServerUrl) {
+    $b = $ExplicitServerUrl.TrimEnd('/')
+    if ($customMeta -and $customMeta.userFileName) { $downloadCandidates.Add("$b/downloads/$($customMeta.userFileName)") }
+    $downloadCandidates.Add("$b/downloads/SVLL-IT-Workstation-User-v$targetVer-Setup.exe")
+    $downloadCandidates.Add("$b/download/user")
 }
-$downloadCandidates += @(
-    "$ServerUrl/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-User-Setup.exe",
-    "$ServerUrl/downloads/SVLL-IT-Workstation-v1.6.2-FullOffline-User-Setup.exe",
-    "$ServerUrl/download/user",
-    "$ServerUrl/user.exe",
-    "$ServerUrl/d/u",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
-    "http://192.168.10.222:5000/downloads/SVLL-IT-Workstation-User-Setup.exe",
-    "https://dt-asta.tail1b7972.ts.net:8443/downloads/SVLL-IT-Workstation-User-v1.6.2-Setup.exe",
-    "https://dt-asta.tail1b7972.ts.net:8443/download/user"
-)
+if ($lanAlive) {
+    if ($lanMeta -and $lanMeta.userFileName) { $downloadCandidates.Add("$LanRelayUrl/downloads/$($lanMeta.userFileName)") }
+    $downloadCandidates.Add("$LanRelayUrl/downloads/SVLL-IT-Workstation-User-v$targetVer-Setup.exe")
+    $downloadCandidates.Add("$LanRelayUrl/download/user")
+}
+# Public any-network sources (GitHub Release + Tailscale Funnel WAN)
+$downloadCandidates.Add("https://github.com/shipwithkunal/svll-it-workstation/releases/download/v$targetVer/SVLL-IT-Workstation-User-v$targetVer-Setup.exe")
+$downloadCandidates.Add("https://github.com/shipwithkunal/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-Setup.exe")
+if ($wanAlive -or -not $lanAlive) {
+    $downloadCandidates.Add("$WanRelayUrl/downloads/SVLL-IT-Workstation-User-v$targetVer-Setup.exe")
+    $downloadCandidates.Add("$WanRelayUrl/download/user")
+}
+$downloadCandidates = @($downloadCandidates | Select-Object -Unique)
+
 $tempExe = Join-Path $env:TEMP "SVLL-IT-Workstation-User-Latest-Setup.exe"
 Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
-Write-Host "[1/3] Downloading latest SVLL Workstation User v$targetVer..." -ForegroundColor Yellow
+Write-Host "[1/3] Downloading SVLL Workstation User v$targetVer..." -ForegroundColor Yellow
 $downloadSuccess = $false
 foreach ($u in $downloadCandidates) {
-    try {
-        Write-Host "    Connecting to: $u..." -ForegroundColor Yellow
-        $wc = New-Object System.Net.WebClient
-        $wc.DownloadFile($u, $tempExe)
-        if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 50000000) {
-            $downloadSuccess = $true
-            Write-Host "    Download completed successfully ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
-            break
-        }
+    Write-Host "    Trying: $u" -ForegroundColor Yellow
+    if (Download-FileFast -Uri $u -OutFile $tempExe) {
+        $downloadSuccess = $true
+        Write-Host "    Download completed ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
+        break
     }
-    catch {
-        try {
-            Invoke-WebRequest -Uri $u -OutFile $tempExe -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop
-            if ((Test-Path $tempExe) -and (Get-Item $tempExe).Length -gt 50000000) {
-                $downloadSuccess = $true
-                Write-Host "    Download completed via WebRequest ($([Math]::Round((Get-Item $tempExe).Length / 1MB, 2)) MB)." -ForegroundColor Green
-                break
-            }
-        }
-        catch {
-            Write-Warning "    Download attempt failed from $u"
-        }
-    }
+    Write-Warning "    Unavailable or timed out: $u"
 }
 
 if (-not $downloadSuccess) {
-    Write-Error "Failed to download User Setup from all available endpoints. Check network or server status."
+    Write-Error "Failed to download User Setup from LAN, GitHub Releases, or Tailscale WAN. Check internet connectivity."
     exit 1
 }
 
-Write-Host "[2/3] Performing in-place upgrade silently..." -ForegroundColor Yellow
+Write-Host "[2/3] Performing clean in-place upgrade silently..." -ForegroundColor Yellow
 foreach ($tn in @("SVLL-NEON-Tray", "SVLL-MeshAgent", "SVLL-MeshAgent-Boot")) {
     schtasks.exe /End /TN $tn *>$null
     schtasks.exe /Delete /TN $tn /F *>$null
 }
-try {
-    if (Get-Service -Name "SvllAgent" -ErrorAction SilentlyContinue) {
-        Stop-Service -Name "SvllAgent" -Force -ErrorAction SilentlyContinue
+# Stop running workstation processes and services non-blockingly so Inno Setup never stalls on locks
+Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+foreach ($svcName in @("SvllAgent", "NeonAgent", "Mesh Agent")) {
+    try {
+        if (Get-Service -Name $svcName -ErrorAction SilentlyContinue) {
+            sc.exe stop "$svcName" *>$null
+        }
     }
-    if (Get-Service -Name "NeonAgent" -ErrorAction SilentlyContinue) {
-        Stop-Service -Name "NeonAgent" -Force -ErrorAction SilentlyContinue
-    }
+    catch { }
 }
-catch { }
-$proc = Start-Process -FilePath $tempExe -ArgumentList "/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -PassThru
-$proc | Wait-Process -Timeout 300 -ErrorAction SilentlyContinue
-if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne $null) {
+$stopWaitSw = [System.Diagnostics.Stopwatch]::StartNew()
+while ($stopWaitSw.Elapsed.TotalSeconds -lt 5) {
+    $busy = $false
+    foreach ($svcName in @("NeonAgent", "SvllAgent")) {
+        $s = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+        if ($s -and $s.Status -eq "Running") { $busy = $true }
+    }
+    if (-not $busy) { break }
+    Start-Sleep -Milliseconds 400
+}
+Get-Process -Name "SVLL-IT-Workstation*" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+# Run Inno Setup cleanly without /RESTARTAPPLICATIONS and poll HasExited (never hang on PS Wait-Process pipeline)
+$setupArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS"
+$proc = Start-Process -FilePath $tempExe -ArgumentList $setupArgs -PassThru
+$installSw = [System.Diagnostics.Stopwatch]::StartNew()
+while (-not $proc.HasExited -and $installSw.Elapsed.TotalSeconds -lt 120) {
+    Start-Sleep -Seconds 2
+}
+if (-not $proc.HasExited) {
+    Write-Warning "Setup exceeded 120s wait window; terminating stalled installer handle and verifying installed binaries..."
+    try { $proc.Kill() } catch { }
+}
+elseif ($proc.ExitCode -ne 0 -and $null -ne $proc.ExitCode) {
     Write-Warning "Setup returned non-zero exit code: $($proc.ExitCode)"
 }
-Start-Sleep -Seconds 2
+
+Start-Sleep -Seconds 1
 Remove-Item $tempExe -Force -ErrorAction SilentlyContinue
 Get-ChildItem -Path $env:TEMP -Filter "SVLL-IT-Workstation*Setup*.exe" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 $userDownloads = Join-Path $env:USERPROFILE "Downloads"
@@ -164,6 +253,7 @@ if (-not (Test-Path $installedExe)) {
 
 if (-not (Test-Path $installedExe)) {
     Write-Error "[!] FATAL: Installation binary was not found at $installedExe after setup execution."
+    exit 1
 }
 
 # 6. Ensure Unattended NEON Service, MeshCentral WAN Binding & Single Desktop Shortcut
@@ -172,7 +262,11 @@ Write-Host "`n[3/3] Verifying NEON Service, MeshCentral Remote Access & Shortcut
 if (Test-Path $installedExe) {
     try {
         $uproc = Start-Process -FilePath $installedExe -ArgumentList "--install-unattended" -PassThru -WindowStyle Hidden
-        $uproc | Wait-Process -Timeout 45 -ErrorAction SilentlyContinue
+        $uSw = [System.Diagnostics.Stopwatch]::StartNew()
+        while (-not $uproc.HasExited -and $uSw.Elapsed.TotalSeconds -lt 30) {
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $uproc.HasExited) { try { $uproc.Kill() } catch { } }
         Write-Host "[+] NEON Service & unattended remote policy synchronized." -ForegroundColor Green
     }
     catch { }
@@ -182,9 +276,9 @@ $meshSvcInstalled = $false
 try {
     $svc = Get-Service -Name "Mesh Agent" -ErrorAction SilentlyContinue
     if ($svc) {
-        if ($svc.Status -ne "Running") { Start-Service -Name "Mesh Agent" -ErrorAction SilentlyContinue }
+        if ($svc.Status -ne "Running") { sc.exe start "Mesh Agent" *>$null }
         $meshSvcInstalled = $true
-        Write-Host "[+] MeshCentral Agent Windows Service active ($($svc.Status))." -ForegroundColor Green
+        Write-Host "[+] MeshCentral Agent Windows Service registered ($($svc.Status))." -ForegroundColor Green
     }
 }
 catch { }
@@ -193,8 +287,12 @@ if (-not $meshSvcInstalled) {
     $localMesh = Join-Path (Split-Path -Parent $installedExe) "tools\MeshService64.exe"
     if (Test-Path $localMesh) {
         $mproc = Start-Process -FilePath $localMesh -ArgumentList "-fullinstall" -PassThru -WindowStyle Hidden
-        $mproc | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
-        net.exe start "Mesh Agent" *>$null
+        $mSw = [System.Diagnostics.Stopwatch]::StartNew()
+        while (-not $mproc.HasExited -and $mSw.Elapsed.TotalSeconds -lt 25) {
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $mproc.HasExited) { try { $mproc.Kill() } catch { } }
+        sc.exe start "Mesh Agent" *>$null
         Write-Host "[+] MeshCentral Agent registered from local tools directory." -ForegroundColor Green
     }
 }
@@ -281,7 +379,7 @@ $heartbeatPayload = @{
     DiskFreePercent       = 50.0
     OsVersion             = [Environment]::OSVersion.VersionString
     OsBuild               = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -ErrorAction SilentlyContinue).CurrentBuildNumber
-    AppVersion            = "1.6.2"
+    AppVersion            = "1.6.3"
     AgentEngine           = "NEON/2.0"
     MonitorCount          = 1
     LastSeen              = (Get-Date).ToUniversalTime().ToString("o")
@@ -291,19 +389,26 @@ $heartbeatPayload = @{
     MeshNodeId            = $meshNodeId
 } | ConvertTo-Json
 
-$hbHeaders = @{
-    "X-SVLL-Key"   = "SVLL-RELAY-KEY-2026-KUNAL"
-    "Content-Type" = "application/json"
-}
-foreach ($hbBase in @($ServerUrl, "https://dt-asta.tail1b7972.ts.net:8443", "http://192.168.10.222:5000") | Select-Object -Unique) {
-    if (-not $hbBase) { continue }
-    try {
-        $null = Invoke-RestMethod -Uri "$($hbBase.TrimEnd('/'))/api/heartbeat" -Method Post -Body $heartbeatPayload -Headers $hbHeaders -TimeoutSec 6 -ErrorAction Stop
-        Write-Host "[+] Workstation telemetry successfully reflected to $hbBase!" -ForegroundColor Green
-        break
+try {
+    $hbHeaders = @{
+        "X-SVLL-Key"   = "SVLL-RELAY-KEY-2026-KUNAL"
+        "Content-Type" = "application/json"
     }
-    catch { }
+    $hbTargets = @()
+    if ($ExplicitServerUrl) { $hbTargets += $ExplicitServerUrl }
+    if ($lanAlive) { $hbTargets += $LanRelayUrl }
+    $hbTargets += $WanRelayUrl
+    foreach ($hbBase in ($hbTargets | Select-Object -Unique)) {
+        if (-not $hbBase) { continue }
+        try {
+            $null = Invoke-RestMethod -Uri "$($hbBase.TrimEnd('/'))/api/heartbeat" -Method Post -Body $heartbeatPayload -Headers $hbHeaders -TimeoutSec 4 -ErrorAction Stop
+            Write-Host "[+] Workstation telemetry reflected to $hbBase!" -ForegroundColor Green
+            break
+        }
+        catch { }
+    }
 }
+catch { }
 
 # 8. Launch SVLL IT Workstation (User Edition)
 if (Test-Path $installedExe) {
@@ -321,16 +426,16 @@ try {
 catch { }
 
 Write-Host "`n=========================================================================" -ForegroundColor Green
-Write-Host "   [+] INSTALLATION & AUTO-REGISTRATION COMPLETE!" -ForegroundColor Green
+Write-Host "   [+] INSTALLATION & AUTO-REGISTRATION COMPLETE (v1.6.3)!" -ForegroundColor Green
 Write-Host "=========================================================================" -ForegroundColor Green
 Write-Host "   Hostname:       $env:COMPUTERNAME" -ForegroundColor White
 Write-Host "   IP Address:     $ip" -ForegroundColor White
 Write-Host "   MAC Address:    $mac" -ForegroundColor White
 Write-Host "   Serial Number:  $serial" -ForegroundColor White
-Write-Host "   Relay Server:   $ServerUrl" -ForegroundColor Cyan
+Write-Host "   Relay Server:   $configuredRelay" -ForegroundColor Cyan
 Write-Host "   [+] Remote Access: Inbuilt NEON Agent Background Daemon Active" -ForegroundColor Green
 if ($meshSvcRunning) {
-    Write-Host "   [+] MeshCentral:   Mesh Agent Service Running (Synced to 8086)" -ForegroundColor Green
+    Write-Host "   [+] MeshCentral:   Mesh Agent Service Running (Synced to WAN/LAN)" -ForegroundColor Green
 }
 else {
     Write-Host "   [+] MeshCentral:   Mesh Agent Configured (Auto-Syncing)" -ForegroundColor Yellow

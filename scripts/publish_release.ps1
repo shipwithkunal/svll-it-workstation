@@ -62,7 +62,7 @@ if (-not $token) {
     throw "GitHub token could not be retrieved from environment or git credential manager."
 }
 
-$repo = "kunal-dev-stack/svll-it-workstation"
+$repo = "shipwithkunal/svll-it-workstation"
 $headers = @{
     "Authorization" = "token " + $token
     "User-Agent"    = "SVLL-Release-Script"

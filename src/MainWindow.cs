@@ -196,18 +196,15 @@ public partial class MainWindow : Window
             Id = "Hub_Network",
             Section = "CORE OPERATIONS",
             Title = "Network & Wi-Fi Support",
-            Subtitle = "IP Refresh, DNS Switching, Subnets & Wi-Fi Tools",
+            Subtitle = "IP Refresh, DNS Switching, Subnets, Socket Hunter & Wi-Fi",
             Glyph = "\uE968",
             SubTools = new()
             {
                 ("NetshSuite", "IPConfig & Netsh", "📋"),
                 ("Network", "Network & DNS Profiles", "🌐"),
                 ("SubnetScanner", "Subnet IP Scanner", "🔍"),
-#if BUILD_ADMIN
                 ("SocketInspector", "Bandwidth Hog Hunter", "📡"),
-#endif
-                ("Wifi", "Wi-Fi Diagnostics", "📶"),
-                ("LanShares", "LAN File Shares", "📂")
+                ("Wifi", "Wi-Fi Diagnostics", "📶")
             }
         },
         new HubInfo
@@ -215,7 +212,7 @@ public partial class MainWindow : Window
             Id = "Hub_Optimization",
             Section = "CORE OPERATIONS",
             Title = "PC Speed & Cleanup",
-            Subtitle = "RAM Booster, Temp Purge, Storage TRIM & Updates",
+            Subtitle = "RAM Booster, Temp Purge, Storage TRIM, Tweaks & Updates",
             Glyph = "\uE74C",
             SubTools = new()
             {
@@ -223,11 +220,9 @@ public partial class MainWindow : Window
                 ("Cleanup", "Disk & Temp Purge", "🧹"),
                 ("Disk", "Storage & TRIM", "💾"),
                 ("WinUpdateConfig", "Windows Updates", "🔄"),
-#if BUILD_ADMIN
                 ("WinUtilTweaks", "WinUtil Tweaks", "⚙️"),
                 ("WinFeatures", "Windows Features", "🧩"),
                 ("ConfigManager", "Baseline Profiles", "📋")
-#endif
             }
         },
         new HubInfo
@@ -238,8 +233,8 @@ public partial class MainWindow : Window
             Title = "Fleet Diagnostics & Support",
             Subtitle = "OS Repairs, S.M.A.R.T. Health, Task Manager & Logs",
 #else
-            Title = "Self-Service Repair & Printers",
-            Subtitle = "Printer Reset, PC Health, OS Repair & IT Support",
+            Title = "Self-Service Repair & Diagnostics",
+            Subtitle = "Printers, PC Health, OS Repair, Services, Logs & Asset QR",
 #endif
             Glyph = "\uE90F",
             SubTools = new()
@@ -250,12 +245,10 @@ public partial class MainWindow : Window
                 ("StorageSmart", "Drive Health Check", "💾"),
                 ("RemoteClient", "IT Remote Assistance", "🛟"),
                 ("SupportBundle", "Create Support Zip", "📦"),
-#if BUILD_ADMIN
                 ("TaskManager", "Argus Task Manager Pro", "👁️"),
                 ("Services", "Windows Services", "⚙️"),
                 ("EventLog", "Event Log Analyzer", "⚠️"),
                 ("AssetPassport", "Asset Passport & QR", "🛡️")
-#endif
             }
         },
         new HubInfo
@@ -282,8 +275,8 @@ public partial class MainWindow : Window
             Title = "Command Playbook & Deployment",
             Subtitle = "37 Dual-Syntax Fixes, USB Depot, Driver Finder & WinGet",
 #else
-            Title = "Daily Help & Apps",
-            Subtitle = "Daily Problem Guides, Approved Apps & File Share",
+            Title = "Command Playbook, Help & Deployment",
+            Subtitle = "Daily Guides, Setup Wizard, Playbook, USB Depot & Apps",
 #endif
             Glyph = "\uE82D",
             SubTools = new()
@@ -292,13 +285,11 @@ public partial class MainWindow : Window
                 ("FastFileShare", "Fast LAN File Share", "⚡"),
                 ("WinGetSoftware", "Approved Software Store", "📦"),
                 ("About", "Updates & About", "ℹ️"),
-#if BUILD_ADMIN
                 ("ProvisioningWizard", "New PC Setup Wizard", "🚀"),
                 ("Library", "IT Command Playbook", "📖"),
                 ("UsbDepot", "USB Depot & Driver Finder", "🔌"),
                 ("AppUninstaller", "App Uninstaller & Force Purge", "🗑️"),
                 ("Users", "Local Users & Vault", "👤")
-#endif
             }
         },
 #if BUILD_ADMIN
@@ -1364,11 +1355,15 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(1)
         };
 
-#if BUILD_ADMIN
         var itemSetup = new MenuItem { Header = "🚀  Zero-Touch New PC Setup Wizard", FontWeight = FontWeights.SemiBold };
         itemSetup.Click += (s, e) => NavigateTo("ProvisioningWizard");
         quickMenu.Items.Add(itemSetup);
 
+        var itemSocket = new MenuItem { Header = "📡  Bandwidth Hog & Socket Hunter", FontWeight = FontWeights.SemiBold };
+        itemSocket.Click += (s, e) => NavigateTo("SocketInspector");
+        quickMenu.Items.Add(itemSocket);
+
+#if BUILD_ADMIN
         var itemProcessShield = new MenuItem { Header = "🛡️  Zero-Trust Process & Ransomware Shield", FontWeight = FontWeights.SemiBold };
         itemProcessShield.Click += (s, e) => NavigateTo("ProcessShield");
         quickMenu.Items.Add(itemProcessShield);
@@ -1380,10 +1375,6 @@ public partial class MainWindow : Window
         var itemDlp = new MenuItem { Header = "🔒  USB Endpoint DLP & Device Guardian", FontWeight = FontWeights.SemiBold };
         itemDlp.Click += (s, e) => NavigateTo("UsbDlpGuardian");
         quickMenu.Items.Add(itemDlp);
-
-        var itemSocket = new MenuItem { Header = "📡  Bandwidth Hog & Socket Hunter", FontWeight = FontWeights.SemiBold };
-        itemSocket.Click += (s, e) => NavigateTo("SocketInspector");
-        quickMenu.Items.Add(itemSocket);
 #endif
 
         var itemSmart = new MenuItem { Header = "💾  Drive Health Check", FontWeight = FontWeights.SemiBold };

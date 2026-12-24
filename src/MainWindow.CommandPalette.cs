@@ -511,6 +511,7 @@ public partial class MainWindow
             new() { Title = "Drive Health Check (S.M.A.R.T.)", Subtitle = "Check SSD / HDD health and available storage space", Category = "STORAGE", Icon = "💾", TargetTag = "StorageSmart", ProblemKeywords = "smart disk failure ssd health wear", SolutionGuidance = "Verify NVMe/SATA wear levels & bad sectors." },
             new() { Title = "Executive Telemetry Dashboard", Subtitle = "Live CPU, RAM, disk, health status and quick problem solvers", Category = "MONITORING", Icon = "📊", TargetTag = "Dashboard", ProblemKeywords = "home overview status", SolutionGuidance = "View system vitals & 1-click remediation tiles." },
             new() { Title = "Argus Task Manager & System Monitor", Subtitle = "Apps/Tree/List processes, per-core CPU, handle leaks, TCP/UDP sockets, file locks & 30d history", Category = "MONITORING", Icon = "👁️", TargetTag = "TaskManager", ProblemKeywords = "argus task manager processes memory hog leak handle file lock connection port service startup kill app", SolutionGuidance = "Open Argus Task Manager to inspect CPU/GPU/Memory curves, detect handle leaks, close sockets, or unlock locked files." },
+            new() { Title = "Bandwidth Hog & Socket Hunter", Subtitle = "Inspect active TCP ports & bandwidth-heavy processes", ProblemKeywords = "bandwidth slow network socket port connection download hog", SolutionGuidance = "Identify which process is saturating office bandwidth.", RecommendedToolLabel = "Open Socket Hunter ➔", Category = "NETWORK", Icon = "📡", TargetTag = "SocketInspector" },
 #if BUILD_ADMIN
             new()
             {
@@ -523,7 +524,6 @@ public partial class MainWindow
                 Icon = "📡",
                 TargetTag = "PingMonitor"
             },
-            new() { Title = "Bandwidth Hog & Socket Hunter", Subtitle = "Inspect active TCP ports & bandwidth-heavy processes", ProblemKeywords = "bandwidth slow network socket port connection download hog", SolutionGuidance = "Identify which process is saturating office bandwidth.", RecommendedToolLabel = "Open Socket Hunter ➔", Category = "NETWORK", Icon = "📡", TargetTag = "SocketInspector" },
             new()
             {
                 Title = "Sniffnet Live Packet Monitor, 3-ISP & 24/7 Selective Ping (Hub 1)",
@@ -564,7 +564,6 @@ public partial class MainWindow
             new() { Title = "Network & DNS Profiles Switcher", Subtitle = "Switch between automatic DHCP and DNS speed presets", Category = "NETWORK", Icon = "🌐", TargetTag = "Network", ProblemKeywords = "ip address static dhcp gateway dns switch", SolutionGuidance = "Apply branch IP or Google/Cloudflare DNS preset." },
             new() { Title = "Subnet IP Scanner", Subtitle = "Scan local subnet to check online devices", Category = "NETWORK", Icon = "🔍", TargetTag = "SubnetScanner", ProblemKeywords = "find device ip mac lan scan", SolutionGuidance = "Scan active IPs across local subnet." },
             new() { Title = "Wi-Fi Diagnostics", Subtitle = "Inspect Wi-Fi signal strength and saved wireless profiles", Category = "NETWORK", Icon = "📶", TargetTag = "Wifi", ProblemKeywords = "wireless password ssid signal weak", SolutionGuidance = "Inspect Wi-Fi signal strength & saved profiles." },
-            new() { Title = "LAN File Shares", Subtitle = "View accessible shared folders on the local network", Category = "NETWORK", Icon = "📂", TargetTag = "LanShares", ProblemKeywords = "smb shared folder drive map access", SolutionGuidance = "Browse or repair SMB LAN shared folders." },
             new() { Title = "Disk Cleanup & Temp File Purge", Subtitle = "Safely clear temporary files and empty Recycle Bin", Category = "OPTIMIZATION", Icon = "🧹", TargetTag = "Cleanup" },
             new() { Title = "Storage Drive Optimization & TRIM", Subtitle = "Optimize SSD/HDD performance", Category = "OPTIMIZATION", Icon = "💾", TargetTag = "Disk" },
             new() { Title = "Windows Update Check & Settings", Subtitle = "Manage Windows update schedule and check status", Category = "OPTIMIZATION", Icon = "🔄", TargetTag = "WinUpdateConfig", ProblemKeywords = "windows update stuck reboot patch", SolutionGuidance = "Inspect or pause pending Windows Updates." },
@@ -588,17 +587,18 @@ public partial class MainWindow
             new() { Title = "Active Socket & Network Port Threat Hunter", Subtitle = "Map active TCP connections, reverse shells & block remote IPs", Category = "SECURITY", Icon = "📡", TargetTag = "SocketInspector" },
             new() { Title = "Emergency Incident Forensics & Triage Collector", Subtitle = "1-click forensic package: processes, sockets, event logs, autoruns", Category = "SECURITY", Icon = "📦", TargetTag = "ForensicsCollector" },
             new() { Title = "SSL/TLS & Corporate Domain Health Inspector", Subtitle = "Live certificate expiry, TLS protocol and latency for svll.in & APIs", Category = "SECURITY", Icon = "🌐", TargetTag = "CertHealthInspector" },
+#endif
             new() { Title = "WinUtil Enterprise Debloat & Tweaks", Subtitle = "Remove consumer bloat and disable telemetry", Category = "OPTIMIZATION", Icon = "⚙️", TargetTag = "WinUtilTweaks" },
             new() { Title = "Windows Optional Features Manager", Subtitle = "Enable/disable Hyper-V, WSL, Sandbox and legacy components", Category = "OPTIMIZATION", Icon = "🧩", TargetTag = "WinFeatures" },
             new() { Title = "Baseline Profile Configuration Manager", Subtitle = "Save and import standardized workstation baseline settings", Category = "OPTIMIZATION", Icon = "📋", TargetTag = "ConfigManager" },
             new() { Title = "Services & Process Controller", Subtitle = "Inspect running services and startup programs", Category = "DIAGNOSTICS", Icon = "⚙️", TargetTag = "Services" },
             new() { Title = "Windows Event Log Analyzer", Subtitle = "Inspect System and Application critical errors and crash logs", Category = "DIAGNOSTICS", Icon = "⚠️", TargetTag = "EventLog" },
             new() { Title = "Hardware Asset Passport & QR Code", Subtitle = "View motherboard, BIOS, MAC addresses and export QR passport", Category = "DIAGNOSTICS", Icon = "🛡️", TargetTag = "AssetPassport" },
+            new() { Title = "Zero-Touch New PC Setup Wizard", Subtitle = "Guided 1-click workstation setup & baseline provisioning", Category = "DEPLOYMENT", Icon = "🚀", TargetTag = "ProvisioningWizard" },
             new() { Title = "37 IT Dual-Syntax Command Playbook", Subtitle = "PowerShell & CMD recipes for 37 common enterprise fixes", Category = "PLAYBOOK", Icon = "📖", TargetTag = "Library" },
             new() { Title = "Offline USB Software & Driver Depot", Subtitle = "Auto-scan USB drives for software packages and WHQL drivers", Category = "DEPLOYMENT", Icon = "🔌", TargetTag = "UsbDepot" },
             new() { Title = "App Uninstaller & Nuclear Force Purge", Subtitle = "Bypass uninstall passwords, take ownership and wipe stubborn apps", ProblemKeywords = "uninstall remove stubborn program locked delete app", SolutionGuidance = "Force-uninstall locked apps safely with App Uninstaller.", RecommendedToolLabel = "Open Uninstaller ➔", Category = "DEPLOYMENT", Icon = "🗑️", TargetTag = "AppUninstaller" },
             new() { Title = "Local Users & Windows Vault Manager", Subtitle = "Audit local user accounts, reset passwords and query credential vault", Category = "SECURITY", Icon = "👤", TargetTag = "Users" },
-#endif
             new() { Title = "Fleet Device Management & Admin Console", Subtitle = "Password protected — live fleet monitor and 1-click AegisMesh remote control", ProblemKeywords = "remote desktop fleet admin monitor control pc", SolutionGuidance = "Connect via 60 FPS Remote Desktop or inspect branch PCs in Fleet Command Center.", RecommendedToolLabel = "Open Fleet Console ➔", Category = "ADMIN", Icon = "👑", TargetTag = "AdminCommandCenter" },
             new() { Title = "CCTV & NVR Camera Surveillance Monitor", Subtitle = "Password protected — live multi-view camera feeds across 46 NVRs/DVRs", ProblemKeywords = "cctv camera nvr dvr playback recording offline stream", SolutionGuidance = "Inspect live NVR feeds or run diagnostics in CCTV Video Wall.", RecommendedToolLabel = "Open CCTV Wall ➔", Category = "ADMIN", Icon = "📹", TargetTag = "CctvNvrMonitor" },
             new() { Title = "Deep OS & System Repair Studio", Subtitle = "Password protected — DISM scan/restore, SFC scannow, Windows Update cache purge", Category = "ADMIN", Icon = "🩺", TargetTag = "AdminSystemRepairs" },

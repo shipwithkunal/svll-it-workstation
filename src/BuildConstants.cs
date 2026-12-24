@@ -12,15 +12,15 @@ public static class BuildConstants
     public const string BuildEdition = "Admin Command Center";
     public const string BuildEditionBadge = "👑 ADMIN NOC COMMAND CENTER";
     public const string BuildEditionColor = "#166534"; // dark green
-    public const string AppVersion = "1.6.2";
-    public const string BuildVersion = "1.6.2";
+    public const string AppVersion = "1.6.3";
+    public const string BuildVersion = "1.6.3";
 #else
     public const bool IsAdminBuild = false;
     public const string BuildEdition = "User Support Edition";
     public const string BuildEditionBadge = "🔵 USER WORKSTATION";
     public const string BuildEditionColor = "#1A4BB2"; // SVLL blue
-    public const string AppVersion = "1.6.2";
-    public const string BuildVersion = "1.6.2";
+    public const string AppVersion = "1.6.3";
+    public const string BuildVersion = "1.6.3";
 #endif
     public const string RelayApiKey = "SVLL-RELAY-KEY-2026-KUNAL";  // shared secret, same in both builds
 
