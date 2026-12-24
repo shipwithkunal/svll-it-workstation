@@ -14,21 +14,25 @@
 ## Screenshots
 
 ### Executive IT Operations Hub (Light & Dark Material 3)
+
 | Light Mode | Obsidian Dark Mode |
 | :---: | :---: |
 | ![Executive Dashboard — Light Mode](docs/screenshots/01-dashboard-overview.png) | ![Executive Dashboard — Dark Mode](docs/screenshots/06-dark-mode-dashboard.png) |
 
 ### Core Built-In Modules
+
 | Argus Task Manager & Hardware Telemetry | Sniffnet Live Traffic & 3-ISP Monitor |
 | :---: | :---: |
 | ![Argus Task Manager](docs/screenshots/02-argus-task-manager.png) | ![Sniffnet Live Monitor](docs/screenshots/03-sniffnet-network-monitor.png) |
 
 ### Remote Fleet & Web Operations Portals
+
 | SVLL Fleet & NEON Agent Relay Panel (`:5000` / `:8443`) | SVLL IT Fleet Support Web Portal (`:8086` / `:443`) |
 | :---: | :---: |
 | ![SVLL Fleet Relay Web Console](docs/screenshots/04-relay-web-console.png) | ![SVLL IT Fleet Support Portal](docs/screenshots/05-meshcentral-portal.png) |
 
 ### Visual Overview & Architecture Deck
+
 ![SVLL IT Workstation — Overview & Architecture](presentation/SVLL-Page1-Overview.jpg)
 ![SVLL IT Workstation — Complete Tool & Module Details](presentation/SVLL-Page2-Details.jpg)
 
@@ -74,30 +78,47 @@
 Run in an **elevated Windows PowerShell** prompt (works **both inside HQ LAN and on any external internet network** — auto-detects fastest route):
 
 ### User Workstation Edition (Employees & Branches)
-- **Universal PowerShell 1-Liner (Short Link — Any Network):**
+
+- **Live Any-Network PowerShell 1-Liner (`v1.6.3`, Relay/WAN + LAN auto):**
+
   ```powershell
-  irm https://tinyurl.com/22joqbub | iex
+  irm https://tinyurl.com/svll-user-ps163 | iex
   ```
-- **Universal Direct EXE Download (v1.6.3 — Any Network):** https://tinyurl.com/26ela66s
-- **GitHub Raw Script:**
+
+  *(Existing alias `irm https://tinyurl.com/fleet-user | iex` also points live to `v1.6.3`)*
+
+- **GitHub PowerShell 1-Liner (Universal Alias):**
+
   ```powershell
-  irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex
+  irm https://tinyurl.com/svll-gh-user163 | iex
   ```
+
+- **Direct `.exe` Download (`v1.6.3`, Relay WAN/LAN):** <https://tinyurl.com/svll-user-exe163>
+- **Direct `.exe` Download (`v1.6.3`, GitHub Release):** <https://tinyurl.com/svll-gh-userexe>
 
 ### Admin Command Center Edition (IT Engineers & NOC)
-- **Universal PowerShell 1-Liner (Short Link — Any Network):**
+
+- **Live Any-Network PowerShell 1-Liner (`v1.6.3`, Relay/WAN + LAN auto):**
+
   ```powershell
-  irm https://tinyurl.com/26z2fwqo | iex
-  ```
-- **Universal Direct EXE Download (v1.6.3 — Any Network):** https://tinyurl.com/294qt4sn
-- **GitHub Raw Script:**
-  ```powershell
-  irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex
+  irm https://tinyurl.com/svll-admin-ps163 | iex
   ```
 
+  *(Existing alias `irm https://tinyurl.com/fleet-admin | iex` also points live to `v1.6.3`)*
+
+- **GitHub PowerShell 1-Liner (Universal Alias):**
+
+  ```powershell
+  irm https://tinyurl.com/svll-gh-admin163 | iex
+  ```
+
+- **Direct `.exe` Download (`v1.6.3`, Relay WAN/LAN):** <https://tinyurl.com/svll-admin-exe163>
+- **Direct `.exe` Download (`v1.6.3`, GitHub Release):** <https://tinyurl.com/svll-gh-adminexe>
+
 ### Remote Access Web Portals (Works Both On-LAN & Off-LAN)
-- **Remote Desktop & Fleet Portal (MeshCentral HTTPS):** https://tinyurl.com/2az3pyx2 (`https://dt-asta.tail1b7972.ts.net`)
-- **SVLL Fleet Relay & Install Panel (HTTPS):** https://tinyurl.com/27e7frun (`https://dt-asta.tail1b7972.ts.net:8443`)
+
+- **Remote Desktop & Fleet Portal (MeshCentral HTTPS):** <https://tinyurl.com/svll-remote-web> *(also <https://tinyurl.com/remote-fleet>)*
+- **SVLL Fleet Relay & Install Panel (HTTPS):** <https://tinyurl.com/svll-relay-web>
 
 ---
 
@@ -134,12 +155,14 @@ flowchart TD
 ## Building from Source & Running Tests
 
 ### Prerequisites
+
 - Windows 10/11 or Windows Server (`x64`)
 - **.NET 9.0 SDK** (`dotnet --version` >= 9.0)
 - **Rust Toolchain** (`rustup` with `stable-x86_64-pc-windows-gnu`)
 - **Inno Setup 6** (`ISCC.exe`)
 
 ### 1. Build Native Rust Core (`svll_core.dll`)
+
 ```powershell
 cd native\svll_core
 cargo build --release --target x86_64-pc-windows-gnu
@@ -147,16 +170,19 @@ Copy-Item target\x86_64-pc-windows-gnu\release\svll_core.dll ..\..\src\svll_core
 ```
 
 ### 2. Running Tests
+
 ```powershell
 dotnet test tests\SVLL-IT-Workstation.Tests\SVLL-IT-Workstation.Tests.csproj
 ```
 
 ### 3. Build Dual Editions & Signed Installers
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File ".\scripts\make_project.ps1"
 ```
 
 Outputs in `release\`:
+
 - `SVLL-IT-Workstation-Admin-v1.6.3-Setup.exe`
 - `SVLL-IT-Workstation-User-v1.6.3-Setup.exe`
 - `CHECKSUMS.txt`
@@ -164,10 +190,12 @@ Outputs in `release\`:
 ---
 
 ## Security & Credentials
+
 - **Config Storage**: `C:\ProgramData\SVLL-IT-Workstation\admin_security.json`
 - **Audit Logs**: `%APPDATA%\SVLL_IT_Workstation\device_action_history.log`
 
 ---
 
 ## Developer & Attribution
+
 Developed and maintained by **Kunal Turkar** (`shipwithkunal` / `kunal.dev.stack@gmail.com`) for **Shree Vasu Logistics Limited (SVLL)**.
