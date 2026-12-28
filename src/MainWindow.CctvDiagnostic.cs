@@ -330,9 +330,9 @@ public partial class MainWindow
             Padding = new Thickness(12, 0, 12, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
-            Foreground = SvllBlue,
-            BorderBrush = SvllBlue,
+            Background = BgCard,
+            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
+            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
             ToolTip = "Fast parallel audit across all 46 NVRs and channels",
@@ -347,7 +347,7 @@ public partial class MainWindow
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = SvllRed,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -365,7 +365,7 @@ public partial class MainWindow
             Padding = new Thickness(12, 0, 12, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -434,7 +434,7 @@ public partial class MainWindow
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -451,7 +451,7 @@ public partial class MainWindow
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -472,7 +472,7 @@ public partial class MainWindow
     {
         var bar = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
@@ -562,7 +562,8 @@ public partial class MainWindow
             Height = 22,
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
@@ -700,7 +701,7 @@ public partial class MainWindow
     {
         var row = new Border
         {
-            Background = Brushes.White,
+            Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
@@ -964,7 +965,7 @@ public partial class MainWindow
     {
         var border = new Border
         {
-            Background = Brushes.White,
+            Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
@@ -1046,7 +1047,7 @@ public partial class MainWindow
         // Col 4: Status Indicator
         var badge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
@@ -1059,7 +1060,7 @@ public partial class MainWindow
             Text = "⚪ READY FOR AUDIT",
             FontSize = 9.5,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
+            Foreground = TextSubtle
         };
         Grid.SetColumn(badge, 4);
         grid.Children.Add(badge);
@@ -1074,9 +1075,9 @@ public partial class MainWindow
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
-            Foreground = SvllBlue,
-            BorderBrush = SvllBlue,
+            Background = BgCard,
+            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
+            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0),
@@ -1094,7 +1095,7 @@ public partial class MainWindow
             Height = 24,
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1196,7 +1197,7 @@ public partial class MainWindow
             Height = 26,
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = (faultyHubCount > 0) ? SvllRed : TextSubtle,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1213,7 +1214,7 @@ public partial class MainWindow
             Height = 26,
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1232,7 +1233,8 @@ public partial class MainWindow
             Content = "👁 Expand All Channels",
             Height = 24,
             FontSize = 10,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(8, 0, 8, 0),
@@ -1250,7 +1252,8 @@ public partial class MainWindow
             Content = "📁 Collapse All",
             Height = 24,
             FontSize = 10,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(8, 0, 8, 0),
@@ -1290,7 +1293,7 @@ public partial class MainWindow
 
         var cardBorder = new Border
         {
-            Background = Brushes.White,
+            Background = BgCard,
             BorderBrush = hasFaults ? new SolidColorBrush(Color.FromRgb(248, 113, 113)) : BorderMuted,
             BorderThickness = new Thickness(hasFaults ? 1.5 : 1),
             CornerRadius = new CornerRadius(8),
@@ -1371,9 +1374,9 @@ public partial class MainWindow
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
-            Foreground = SvllBlue,
-            BorderBrush = SvllBlue,
+            Background = BgCard,
+            Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
+            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
@@ -1391,7 +1394,7 @@ public partial class MainWindow
             Height = 24,
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1648,7 +1651,7 @@ public partial class MainWindow
     {
         var rowBorder = new Border
         {
-            Background = Brushes.White,
+            Background = BgCard,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 6, 0, 6)
@@ -1844,7 +1847,7 @@ public partial class MainWindow
             Padding = new Thickness(6, 0, 6, 0),
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = BgCard,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),

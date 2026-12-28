@@ -1,5 +1,8 @@
 #![allow(non_snake_case)]
 
+mod tools_engine;
+pub use tools_engine::*;
+
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use std::collections::HashMap;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
@@ -23,7 +26,7 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
-const SVLL_CORE_VERSION: u32 = 0x0001_0602;
+const SVLL_CORE_VERSION: u32 = 0x0001_0604;
 
 struct DxgiSession {
     monitor_index: i32,

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -226,7 +226,34 @@ public partial class MainWindow
         {
             try
             {
-                // Execute PowerShell Get-NetTCPConnection
+                if (SvllNativeCore.TryGetTcpSockets(out var nativeSockets))
+                {
+                    foreach (var ns in nativeSockets)
+                    {
+                        string procName = string.IsNullOrWhiteSpace(ns.ProcessName) ? $"PID {ns.Pid}" : ns.ProcessName;
+                        string state = string.Equals(ns.State, "LISTEN", StringComparison.OrdinalIgnoreCase)
+                            ? "Listen"
+                            : ns.State;
+                        string hint = state.Equals("Listen", StringComparison.OrdinalIgnoreCase)
+                            ? "Listening Port"
+                            : (ns.RemotePort == 443 || ns.RemotePort == 80 ? "Web/Cloud Traffic" : "Active Tunnel");
+
+                        _allTcpConnections.Add(new TcpConnectionItem
+                        {
+                            LocalAddress = ns.LocalAddress,
+                            LocalPort = ns.LocalPort,
+                            RemoteAddress = ns.RemoteAddress,
+                            RemotePort = ns.RemotePort,
+                            State = state,
+                            ProcessId = unchecked((int)ns.Pid),
+                            ProcessName = procName,
+                            BandwidthHint = hint
+                        });
+                    }
+                    return;
+                }
+
+                // Fallback: Execute PowerShell Get-NetTCPConnection
                 string script = "Get-NetTCPConnection | Select-Object -Property LocalAddress,LocalPort,RemoteAddress,RemotePort,State,OwningProcess | ConvertTo-Csv -NoTypeInformation";
                 string csv = ExecutePowerShellScript(script);
 

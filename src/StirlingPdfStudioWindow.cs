@@ -1366,7 +1366,7 @@ public class StirlingPdfStudioWindow : Window
         };
         foreach (var c in candidates)
         {
-            if (File.Exists(c))
+            if (File.Exists(c) && new FileInfo(c).Length > 2_000_000)
             {
                 try
                 {
@@ -1381,6 +1381,10 @@ public class StirlingPdfStudioWindow : Window
                 }
             }
         }
-        MessageBox.Show("Native Stirling-PDF.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+        LogPdf("Stirling-PDF Studio is active natively in-app (475 MB external Java bundle excluded for lighter fast installs).");
+        if (MessageBox.Show("All Stirling-PDF tools (Merge, Split, Watermark, Compress, Page Reorder, Convert) are built natively into this fast window!\n\nTo keep workstation installs ultra-lightweight, the external 475 MB Java desktop bundle is optional. Open the official Stirling-PDF GitHub releases page if you need the standalone external binary?", "Built-In Native Engine Active", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+        {
+            try { Process.Start(new ProcessStartInfo("https://github.com/Stirling-Tools/Stirling-PDF/releases") { UseShellExecute = true }); } catch { }
+        }
     }
 }

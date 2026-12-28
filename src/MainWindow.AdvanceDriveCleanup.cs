@@ -1142,11 +1142,19 @@ public partial class MainWindow
                 {
                     try
                     {
-                        var di = new DirectoryInfo(target);
-                        foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+                        if (SvllNativeCore.TryScanStorage(target, uint.MaxValue, 6, out var nativeScan) && nativeScan != null)
                         {
-                            catBytes += fi.Length;
-                            catFiles++;
+                            catBytes += unchecked((long)nativeScan.TotalBytes);
+                            catFiles += unchecked((int)nativeScan.FileCount);
+                        }
+                        else
+                        {
+                            var di = new DirectoryInfo(target);
+                            foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+                            {
+                                catBytes += fi.Length;
+                                catFiles++;
+                            }
                         }
                     }
                     catch { }
@@ -1177,6 +1185,27 @@ public partial class MainWindow
             if (!Directory.Exists(p)) continue;
             try
             {
+                if (SvllNativeCore.TryScanStorage(p, 100, 5, out var nativeLarge) && nativeLarge != null)
+                {
+                    foreach (var lf in nativeLarge.LargeFiles)
+                    {
+                        found.Add(new LargeStorageFileItem
+                        {
+                            FilePath = lf.FullPath,
+                            FileName = lf.FileName,
+                            FileSizeBytes = unchecked((long)lf.SizeBytes),
+                            LastModified = lf.ModifiedEpoch > 0
+                                ? DateTimeOffset.FromUnixTimeSeconds((long)lf.ModifiedEpoch).LocalDateTime
+                                : DateTime.Now,
+                            Extension = (lf.Extension ?? "").ToUpperInvariant(),
+                            IsSelected = false
+                        });
+                        if (found.Count >= 80) break;
+                    }
+                    if (found.Count >= 80) break;
+                    continue;
+                }
+
                 var di = new DirectoryInfo(p);
                 foreach (var fi in di.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 5 }))
                 {
@@ -1272,9 +1301,14 @@ public partial class MainWindow
                 }
 
                 long catFreed = 0;
-                foreach (var path in cat.TargetPaths)
+                var existingPaths = cat.TargetPaths.Where(Directory.Exists).ToList();
+                if (existingPaths.Count > 0 && SvllNativeCore.TryPurgePaths(existingPaths, out var purgeRes) && purgeRes != null)
                 {
-                    if (Directory.Exists(path))
+                    catFreed = unchecked((long)purgeRes.FreedBytes);
+                }
+                else
+                {
+                    foreach (var path in existingPaths)
                     {
                         try
                         {

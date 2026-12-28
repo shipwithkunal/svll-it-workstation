@@ -959,20 +959,28 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 2. Trim Process Working Sets across accessible processes
+            // 2. Trim Process Working Sets across accessible processes (Native Rust Engine first)
             if (trimWorkingSets)
             {
-                int currentPid = Process.GetCurrentProcess().Id;
-                foreach (var p in Process.GetProcesses())
+                if (SvllNativeCore.TryTrimWorkingSets(out var nativeTrim) && nativeTrim != null)
                 {
-                    try
+                    trimmedCount = (int)nativeTrim.TrimmedCount;
+                    Dispatcher.Invoke(() => Log($"[TURBO BOOST][RUST] Trimmed {nativeTrim.TrimmedCount} working sets in native pass (RAM {nativeTrim.RamBeforePct}% -> {nativeTrim.RamAfterPct}%)."));
+                }
+                else
+                {
+                    int currentPid = Process.GetCurrentProcess().Id;
+                    foreach (var p in Process.GetProcesses())
                     {
-                        if (p.Id == currentPid) continue;
-                        EmptyWorkingSet(p.Handle);
-                        SetProcessWorkingSetSize(p.Handle, (IntPtr)(-1), (IntPtr)(-1));
-                        trimmedCount++;
+                        try
+                        {
+                            if (p.Id == currentPid) continue;
+                            EmptyWorkingSet(p.Handle);
+                            SetProcessWorkingSetSize(p.Handle, (IntPtr)(-1), (IntPtr)(-1));
+                            trimmedCount++;
+                        }
+                        catch { }
                     }
-                    catch { }
                 }
 
                 // Trim self
@@ -992,7 +1000,11 @@ public partial class MainWindow : Window
             // 3. Purge Temporary Session Files & Empty Recycle Bin
             if (cleanTemps)
             {
-                try { CleanDirectory(System.IO.Path.GetTempPath()); } catch { }
+                string tempRoot = System.IO.Path.GetTempPath();
+                if (!SvllNativeCore.TryPurgePaths(new[] { tempRoot }, out _))
+                {
+                    try { CleanDirectory(tempRoot); } catch { }
+                }
                 try { SHEmptyRecycleBin(IntPtr.Zero, null!, 7); } catch { }
             }
         });
@@ -2807,6 +2819,184 @@ public partial class MainWindow : Window
         sp.Children.Add(headerGrid);
         sp.Children.Add(content);
         card.Content = sp;
+        return card;
+    }
+
+    private static Border CreateSectionSubheaderBar(string title, string badgeText, string subtitle)
+    {
+        var bar = new Border
+        {
+            Background = BgCardAlt,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 4, 0, 10)
+        };
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var left = new StackPanel();
+        left.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = SvllBlue });
+        left.Children.Add(new TextBlock { Text = subtitle, FontSize = 11, Foreground = TextSubtle, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap });
+        Grid.SetColumn(left, 0);
+        row.Children.Add(left);
+
+        var badge = new Border
+        {
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)),
+            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(59, 130, 246)) : new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        badge.Child = new TextBlock
+        {
+            Text = badgeText,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = IsDarkMode ? Brushes.White : SvllBlue
+        };
+        Grid.SetColumn(badge, 1);
+        row.Children.Add(badge);
+
+        bar.Child = row;
+        return bar;
+    }
+
+    private Border CreateEnterpriseActionCard(
+        string icon,
+        string name,
+        string badgeText,
+        string desc,
+        Func<Task> action,
+        string btnLabel = "Execute",
+        ButtonTone tone = ButtonTone.M3Filled,
+        TextBlock? liveMetricLabel = null)
+    {
+        var card = new Border
+        {
+            Background = BgCard,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14),
+            Margin = new Thickness(0, 0, 10, 10)
+        };
+
+        var layout = new Grid();
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header + pill
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Description
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer action + status
+
+        // Row 0: Icon + Title + Category Pill
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var pillBg = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
+        var pill = new Border
+        {
+            Background = pillBg,
+            BorderBrush = BorderMuted,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(7, 2, 7, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = badgeText, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = TextSubtle }
+        };
+        DockPanel.SetDock(pill, Dock.Right);
+        top.Children.Add(pill);
+
+        var titleStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        titleStack.Children.Add(new TextBlock { Text = icon, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+        titleStack.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 12.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = TextDark,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        top.Children.Add(titleStack);
+        Grid.SetRow(top, 0);
+        layout.Children.Add(top);
+
+        // Row 1: Description + Optional Live Metric line
+        var body = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        body.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = 11,
+            Foreground = TextSubtle,
+            TextWrapping = TextWrapping.Wrap,
+            LineHeight = 16
+        });
+        if (liveMetricLabel != null)
+        {
+            liveMetricLabel.Margin = new Thickness(0, 6, 0, 0);
+            body.Children.Add(liveMetricLabel);
+        }
+        Grid.SetRow(body, 1);
+        layout.Children.Add(body);
+
+        // Row 2: Action Button + Execution Status
+        var footer = new DockPanel();
+        var lblState = new TextBlock
+        {
+            Text = "Ready",
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextSubtle,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        DockPanel.SetDock(lblState, Dock.Left);
+        footer.Children.Add(lblState);
+
+        var btn = new Wpf.Ui.Controls.Button
+        {
+            Content = btnLabel,
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Cursor = Cursors.Hand
+        };
+        SvllThemeEngine.ApplySemanticButtonTint(btn, tone, IsDarkMode);
+        DockPanel.SetDock(btn, Dock.Right);
+
+        btn.Click += async (s, e) =>
+        {
+            btn.IsEnabled = false;
+            var origContent = btn.Content;
+            btn.Content = "⏳ Running...";
+            lblState.Text = "Executing...";
+            lblState.Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(96, 165, 250)) : SvllBlue;
+            try
+            {
+                await action();
+                lblState.Text = $"✔ Done ({DateTime.Now:HH:mm:ss})";
+                lblState.Foreground = new SolidColorBrush(Color.FromRgb(22, 163, 74));
+            }
+            catch (Exception ex)
+            {
+                lblState.Text = "⚠ Error";
+                lblState.Foreground = SvllRed;
+                Log($"[ERROR] {name}: {ex.Message}");
+            }
+            finally
+            {
+                btn.Content = origContent;
+                btn.IsEnabled = true;
+            }
+        };
+
+        footer.Children.Add(btn);
+        Grid.SetRow(footer, 2);
+        layout.Children.Add(footer);
+
+        card.Child = layout;
         return card;
     }
 

@@ -1153,7 +1153,7 @@ public class PrismDownloaderWindow : Window
         };
         foreach (var c in candidates)
         {
-            if (File.Exists(c))
+            if (File.Exists(c) && new FileInfo(c).Length > 2_000_000)
             {
                 try
                 {
@@ -1168,6 +1168,10 @@ public class PrismDownloaderWindow : Window
                 }
             }
         }
-        MessageBox.Show("Native prism.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+        LogPrism("SVLL Multi-Thread Prism Engine is active natively in-app.");
+        if (MessageBox.Show("All multi-threaded chunked downloads & resume controls are running natively in this lightweight SVLL Prism Studio!\n\nOpen the upstream Prism GitHub releases page?", "Built-In Native Engine Active", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+        {
+            try { Process.Start(new ProcessStartInfo("https://github.com/FortoGraphy/prism-download-manager/releases") { UseShellExecute = true }); } catch { }
+        }
     }
 }

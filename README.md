@@ -1,13 +1,23 @@
-# SVLL IT Support Workstation (v1.6.3)
+# SVLL IT Support Workstation (v1.6.4)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-blue.svg)](https://microsoft.com)
 [![Framework](https://img.shields.io/badge/Framework-.NET%209.0%20WPF%20%2B%20Rust-purple.svg)](https://dotnet.microsoft.com)
 [![Tests](https://img.shields.io/badge/Tests-100%2F100%20Passing-brightgreen.svg)](#running-tests)
-[![Release](https://img.shields.io/badge/Release-v1.6.3-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.3)
+[![Release](https://img.shields.io/badge/Release-v1.6.4-success.svg)](https://github.com/shipwithkunal/svll-it-workstation/releases/tag/v1.6.4)
 [![Editions](https://img.shields.io/badge/Editions-User%20%7C%20Admin-blueviolet.svg)](#)
 
 > **Enterprise IT Operations, Fleet Telemetry, NEON Agent Remote Desktop (Rust DXGI/SIMD Accelerated) & Zero-Touch Self-Healing Platform**  
 > Developed for **Shree Vasu Logistics Limited (SVLL)** by **Kunal Turkar** (`shipwithkunal`).
+
+---
+
+## What's New in v1.6.4
+
+- **Rust Native Tool Engines (`svll_core.dll`)**: Accelerated USB Depot folder scanning, `/24` & host-batch Win32 ICMP Ping (`IcmpSendEcho`), native TCP Socket Table (`GetExtendedTcpTable`), Process Threat + SHA-256 hashing (`ToolHelp` + `sha2`), Turbo Boost Working-Set trimming (`EmptyWorkingSet`), and parallel Storage Analysis & Purge inside Rust.
+- **CCTV Lag & Responsiveness Fix**: Moved `LibVLC` initialization off the UI thread (`EnsureLibVlcInitializedAsync`), paginated the 46-NVR sidebar to 14 cards/page with instant search, pre-probed NVR connectivity in Rust batches, and fixed white-on-white toolbar buttons.
+- **USB Depot Rewrite & Customization**: Fixed the Browse Folder double-scan race, defaulted strictly to **Selected Folder Only** (`Include Subfolders` opt-in), and added Individual File Picker, Extension Filters, Queue Reordering (`Move Up/Down`), inline switch presets, and saved JSON Queue Profiles.
+- **Enterprise Figma Hub UI & Button Contrast Fix**: Upgraded 35+ line-by-line tool command rows across Hubs into interactive 2/3-column Enterprise Action Card Grids (`CreateEnterpriseActionCard`) with live reclaimable sizes and enforced readable foreground/background contrast globally in `SvllThemeEngine.cs`.
+- **Lean Dual Packaging (~85% Smaller User Setup)**: Eliminated 970+ MB of redundant third-party source repos & duplicate external runtimes while preserving 100% of Hub 1–10 built-in native WPF tools (`Filee`, `Stirling-PDF`, `Prism`, `Roomy`, `Secret Knowledge Vault`).
 
 ---
 

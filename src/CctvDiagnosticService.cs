@@ -139,8 +139,55 @@ public static class CctvDiagnosticService
         int totalExpectedChannels = devices.Sum(d => Math.Max(1, d.ChannelCount));
         report.TotalChannels = totalExpectedChannels;
 
-        // Pre-probe all NVR RTSP ports in one native Rust parallel TCP batch
-        await Task.Run(() => NvrStreamHelper.WarmRtspProbeCacheBatch(devices, 750), ct);
+        // Pre-probe all unique NVR hosts & ports concurrently via native Rust ICMP + TCP batch
+        var uniqueHosts = devices
+            .Select(d => d.CleanHost?.Trim() ?? "")
+            .Where(h => !string.IsNullOrEmpty(h))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var icmpLookup = new Dictionary<string, (bool ok, long rtt)>(StringComparer.OrdinalIgnoreCase);
+        var httpLookup = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var rtspLookup = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        await Task.Run(() =>
+        {
+            NvrStreamHelper.WarmRtspProbeCacheBatch(devices, 550);
+
+            if (uniqueHosts.Count > 0 && SvllNativeCore.TryProbeHostsIcmp(uniqueHosts, 450, out var icmpList))
+            {
+                foreach (var item in icmpList)
+                {
+                    icmpLookup[item.Host] = (item.Reachable, item.LatencyMs);
+                }
+            }
+
+            var httpPairs = devices
+                .Select(d => $"{d.CleanHost}:{(d.HttpPort > 0 ? d.HttpPort : 80)}")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (httpPairs.Length > 0)
+            {
+                bool[]? httpRes = SvllNativeCore.TryProbeTcpBatch(httpPairs, 550);
+                if (httpRes != null && httpRes.Length == httpPairs.Length)
+                {
+                    for (int i = 0; i < httpPairs.Length; i++) httpLookup[httpPairs[i]] = httpRes[i];
+                }
+            }
+
+            var rtspPairs = devices
+                .Select(d => $"{d.CleanHost}:{(d.RtspPort > 0 ? d.RtspPort : 554)}")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (rtspPairs.Length > 0)
+            {
+                bool[]? rtspRes = SvllNativeCore.TryProbeTcpBatch(rtspPairs, 550);
+                if (rtspRes != null && rtspRes.Length == rtspPairs.Length)
+                {
+                    for (int i = 0; i < rtspPairs.Length; i++) rtspLookup[rtspPairs[i]] = rtspRes[i];
+                }
+            }
+        }, ct);
 
         var allItems = new ConcurrentBag<CameraDiagnosticItem>();
         int processedChannels = 0;
@@ -156,8 +203,29 @@ public static class CctvDiagnosticService
 
                 int channelsToAudit = Math.Max(1, device.ChannelCount);
 
-                // 1. Single reachability test per NVR (ICMP Ping + RTSP 554 + HTTP 80 + SDK ports)
-                var nvrResult = await NvrStreamHelper.TestConnectivityAsync(device);
+                // 1. Resolve pre-probed ICMP + HTTP + RTSP or fall back to single TestConnectivityAsync
+                NvrTestResult nvrResult;
+                string hostKey = device.CleanHost?.Trim() ?? "";
+                string httpKey = $"{device.CleanHost}:{(device.HttpPort > 0 ? device.HttpPort : 80)}";
+                string rtspKey = $"{device.CleanHost}:{(device.RtspPort > 0 ? device.RtspPort : 554)}";
+
+                if (icmpLookup.TryGetValue(hostKey, out var icmpHit)
+                    && httpLookup.TryGetValue(httpKey, out bool httpOpen)
+                    && rtspLookup.TryGetValue(rtspKey, out bool rtspOpen))
+                {
+                    nvrResult = new NvrTestResult
+                    {
+                        PingSuccess = icmpHit.ok,
+                        PingLatencyMs = icmpHit.rtt,
+                        HttpPortOpen = httpOpen,
+                        RtspPortOpen = rtspOpen
+                    };
+                }
+                else
+                {
+                    nvrResult = await NvrStreamHelper.TestConnectivityAsync(device);
+                }
+
                 device.IsOnline = nvrResult.OverallSuccess;
                 device.LatencyMs = nvrResult.PingLatencyMs;
                 device.LastChecked = DateTime.Now;
@@ -436,6 +504,66 @@ public static class CctvDiagnosticService
         var discovered = new List<DiscoveredCamera>();
         int total = endIp - startIp + 1;
         int current = 0;
+
+        // Fast-path: native Rust Win32 ICMP sweep across the entire /24 in <400ms
+        if (SvllNativeCore.IsToolsEngineAvailable && !ct.IsCancellationRequested)
+        {
+            var nativeLive = await Task.Run(() =>
+                SvllNativeCore.TryProbeIcmpSubnet(subnetBase, 350, out var hosts) ? hosts : null, ct);
+
+            if (nativeLive != null)
+            {
+                var inRange = nativeLive.Where(h =>
+                {
+                    var segs = h.Ip.Split('.');
+                    return segs.Length == 4 && int.TryParse(segs[3], out int last) && last >= startIp && last <= endIp;
+                }).ToList();
+
+                progress?.Report(50);
+
+                if (inRange.Count == 0)
+                {
+                    progress?.Report(100);
+                    return discovered;
+                }
+
+                // Batch TCP probes via Rust socket engine (554 + 80 + 8000)
+                var rtspFlags = SvllNativeCore.TryProbeTcpBatch(inRange.Select(h => $"{h.Ip}:554").ToArray(), 350);
+                var httpFlags = SvllNativeCore.TryProbeTcpBatch(inRange.Select(h => $"{h.Ip}:80").ToArray(), 350);
+                var hikFlags = SvllNativeCore.TryProbeTcpBatch(inRange.Select(h => $"{h.Ip}:8000").ToArray(), 350);
+                var dahuaFlags = SvllNativeCore.TryProbeTcpBatch(inRange.Select(h => $"{h.Ip}:37777").ToArray(), 350);
+
+                for (int idx = 0; idx < inRange.Count; idx++)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    bool rtspOpen = rtspFlags != null && idx < rtspFlags.Length && rtspFlags[idx];
+                    bool httpOpen = httpFlags != null && idx < httpFlags.Length && httpFlags[idx];
+                    bool altPortOpen = !rtspOpen && hikFlags != null && idx < hikFlags.Length && hikFlags[idx];
+                    bool dahuaOpen = dahuaFlags != null && idx < dahuaFlags.Length && dahuaFlags[idx];
+
+                    if (rtspOpen || httpOpen || altPortOpen || dahuaOpen)
+                    {
+                        string brand = "Generic ONVIF/RTSP";
+                        if (altPortOpen) brand = "Hikvision / HiLook (Port 8000)";
+                        else if (dahuaOpen) brand = "Dahua / CP PLUS (Port 37777)";
+
+                        discovered.Add(new DiscoveredCamera
+                        {
+                            IpAddress = inRange[idx].Ip,
+                            HttpPort = httpOpen ? 80 : (altPortOpen ? 8000 : 80),
+                            RtspPort = 554,
+                            HttpOpen = httpOpen,
+                            RtspOpen = rtspOpen,
+                            ProbableBrand = brand,
+                            LatencyMs = inRange[idx].LatencyMs
+                        });
+                    }
+                }
+
+                progress?.Report(100);
+                return discovered.OrderBy(d => d.IpAddress).ToList();
+            }
+        }
 
         var tasks = new List<Task>();
         var throttler = new SemaphoreSlim(25); // Concurrency cap

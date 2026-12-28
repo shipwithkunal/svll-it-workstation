@@ -11,8 +11,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$adminVer = "1.6.3"
-$userVer = "1.6.3"
+$adminVer = "1.6.4"
+$userVer = "1.6.4"
 $buildAdmin = ($Edition -eq "All" -or $Edition -eq "Admin")
 $buildUser = ($Edition -eq "All" -or $Edition -eq "User")
 
@@ -58,8 +58,12 @@ if (Test-Path (Join-Path $rustCoreDir "Cargo.toml")) {
         Write-Host "`n[1.5/5] Compiling Rust Native Engine (svll_core.dll)..." -ForegroundColor Yellow
         Push-Location $rustCoreDir
         try {
-            & cargo build --release --target x86_64-pc-windows-gnu
-            if ($LASTEXITCODE -ne 0) { throw "Rust svll_core build failed with exit code $LASTEXITCODE" }
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            & cargo build --release --target x86_64-pc-windows-gnu -j 2 2>&1 | ForEach-Object { "$_" }
+            $cargoExit = $LASTEXITCODE
+            $ErrorActionPreference = $prevEap
+            if ($cargoExit -ne 0) { throw "Rust svll_core build failed with exit code $cargoExit" }
             $builtDll = Join-Path $rustCoreDir "target\x86_64-pc-windows-gnu\release\svll_core.dll"
             if (Test-Path $builtDll) {
                 Copy-Item -Path $builtDll -Destination (Join-Path $srcDir "svll_core.dll") -Force
@@ -190,7 +194,7 @@ if (Test-Path $launcherProj) {
     }
 }
 
-# 3. Optimized Tool Bundling: Copy canonical tools from tools\repo_store and clean duplicate suites
+# 3. Optimized Tool Bundling: Stage lean runtime tools only (zero 970 MB duplicate source repos)
 $activePubDirs = @()
 $activeToolDirs = @()
 if ($buildAdmin) {
@@ -208,51 +212,47 @@ if ($buildUser) {
     $activeToolDirs += $userTools
 }
 
+# Ensure freshly compiled native Rust engine (svll_core.dll) sits next to both executables
+$rustDllSrc = Join-Path $srcDir "svll_core.dll"
+if (Test-Path $rustDllSrc) {
+    foreach ($pub in $activePubDirs) {
+        Copy-Item -Path $rustDllSrc -Destination (Join-Path $pub "svll_core.dll") -Force
+    }
+    Write-Host "[OK] Bundled Rust svll_core.dll into publish directories." -ForegroundColor Green
+}
+
 $repoStoreSrc = Join-Path $projectRoot "tools\repo_store"
 if (Test-Path $repoStoreSrc) {
-    $destRepoStores = @()
     foreach ($td in $activeToolDirs) {
         $destRepoStore = Join-Path $td "repo_store"
         New-Item -ItemType Directory -Path $destRepoStore -Force | Out-Null
-        Copy-Item -Path "$repoStoreSrc\*" -Destination $destRepoStore -Recurse -Force
-        $destRepoStores += $destRepoStore
-    }
 
-    # Clean non-runtime assets from repo_store copies to ensure lean package size
-    foreach ($targetRepoStore in $destRepoStores) {
-        Remove-Item (Join-Path $targetRepoStore "repo_store") -Recurse -Force -ErrorAction SilentlyContinue
-        # Remove any leftover MSI archives (unneeded at runtime)
-        Get-ChildItem -Path $targetRepoStore -Filter "*.msi" -Recurse -File -ErrorAction SilentlyContinue | Remove-Item -Force
-        # Remove build artifacts in roomy
-        Remove-Item (Join-Path $targetRepoStore "roomy\bin") -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item (Join-Path $targetRepoStore "roomy\obj") -Recurse -Force -ErrorAction SilentlyContinue
-        # Remove non-runtime assets in prism
-        Remove-Item (Join-Path $targetRepoStore "prism-download-manager\marketing") -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item (Join-Path $targetRepoStore "prism-download-manager\design") -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item (Join-Path $targetRepoStore "prism-download-manager\crates") -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item (Join-Path $targetRepoStore "prism-download-manager\site") -Recurse -Force -ErrorAction SilentlyContinue
-        # Remove non-runtime source trees in Stirling-PDF (the JAR has everything)
-        Remove-Item (Join-Path $targetRepoStore "Stirling-PDF\frontend") -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item (Join-Path $targetRepoStore "Stirling-PDF\app") -Recurse -Force -ErrorAction SilentlyContinue
-        # Remove duplicate StirlingPDF.exe (identical to Stirling-PDF.exe)
-        Remove-Item (Join-Path $targetRepoStore "Stirling-PDF\StirlingPDF.exe") -Force -ErrorAction SilentlyContinue
+        # Copy Repo Vault catalog.json + compact Secret Knowledge Markdown KB (excluding .git)
+        $catJson = Join-Path $repoStoreSrc "catalog.json"
+        if (Test-Path $catJson) { Copy-Item -Path $catJson -Destination (Join-Path $destRepoStore "catalog.json") -Force }
+
+        $kbSrc = Join-Path $repoStoreSrc "the-book-of-secret-knowledge"
+        if (Test-Path $kbSrc) {
+            $kbDest = Join-Path $destRepoStore "the-book-of-secret-knowledge"
+            Copy-Item -Path $kbSrc -Destination $kbDest -Recurse -Force
+            Remove-Item (Join-Path $kbDest ".git") -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $kbDest "SecretKnowledgeVault.exe") -Force -ErrorAction SilentlyContinue
+        }
     }
-    Write-Host "[OK] Optimized Repo Store catalog and tools copied." -ForegroundColor Green
+    Write-Host "[OK] Staged lean Repo Store catalog and Secret Knowledge Base (eliminated 970+ MB source/JRE duplicates)." -ForegroundColor Green
 }
 
-# Copy Roomy standalone binary (single file) to tools\Roomy
+# Copy Roomy standalone binary ONLY to Admin Edition (User uses native C# + Rust Roomy Cleanup tab cleanly)
 $roomySrc = Join-Path $projectRoot "tools\Roomy\Roomy.exe"
 if (-not (Test-Path $roomySrc)) { $roomySrc = Join-Path $projectRoot "tools\repo_store\roomy\Roomy.exe" }
-if (Test-Path $roomySrc) {
-    foreach ($td in $activeToolDirs) {
-        $rDir = Join-Path $td "Roomy"
-        if (-not (Test-Path $rDir)) { New-Item -ItemType Directory -Path $rDir -Force | Out-Null }
-        Copy-Item -Path $roomySrc -Destination (Join-Path $rDir "Roomy.exe") -Force
-    }
-    Write-Host "[OK] Bundled Roomy standalone executable." -ForegroundColor Green
+if ($buildAdmin -and (Test-Path $roomySrc)) {
+    $rDir = Join-Path (Join-Path $publishAdminDir "tools") "Roomy"
+    if (-not (Test-Path $rDir)) { New-Item -ItemType Directory -Path $rDir -Force | Out-Null }
+    Copy-Item -Path $roomySrc -Destination (Join-Path $rDir "Roomy.exe") -Force
+    Write-Host "[OK] Bundled Roomy standalone executable (Admin Edition only)." -ForegroundColor Green
 }
 
-# Copy forwarder stubs to tools\Filee, tools\Stirling-PDF, tools\prism-download-manager
+# Copy forwarder stubs to tools\Filee, tools\Stirling-PDF, tools\prism-download-manager, SecretKnowledge
 $launcherBin = Join-Path $projectRoot "tools\ToolLauncher\bin\publish\ToolLauncher.exe"
 if (Test-Path $launcherBin) {
     foreach ($td in $activeToolDirs) {

@@ -160,10 +160,12 @@ public static class SvllThemeEngine
     }
 
     private static int _inputPolishHooked;
+    private static int _buttonContrastHooked;
 
     private static void EnsureGlobalWindowTypographyHook()
     {
         EnsureGlobalInputBoxPolishHook();
+        EnsureGlobalButtonContrastHook();
 
         if (System.Threading.Interlocked.CompareExchange(ref _windowTypographyHooked, 1, 0) != 0)
             return;
@@ -180,6 +182,61 @@ public static class SvllThemeEngine
                         ConfigureWindowTypography(w);
                     }
                 }));
+        }
+        catch { }
+    }
+
+    private static void EnsureGlobalButtonContrastHook()
+    {
+        if (System.Threading.Interlocked.CompareExchange(ref _buttonContrastHooked, 1, 0) != 0)
+            return;
+
+        try
+        {
+            EventManager.RegisterClassHandler(
+                typeof(System.Windows.Controls.Primitives.ButtonBase),
+                FrameworkElement.LoadedEvent,
+                new RoutedEventHandler((sender, _) =>
+                {
+                    if (sender is System.Windows.Controls.Primitives.ButtonBase btn)
+                    {
+                        EnforceReadableButtonContrast(btn);
+                    }
+                }));
+        }
+        catch { }
+    }
+
+    private static void EnforceReadableButtonContrast(System.Windows.Controls.Primitives.ButtonBase btn)
+    {
+        try
+        {
+            if (btn.Background is not SolidColorBrush bgBrush) return;
+            Color bg = bgBrush.Color;
+            if (bg.A < 80) return;
+
+            double bgLum = 0.2126 * bg.R + 0.7152 * bg.G + 0.0722 * bg.B;
+            Color? fgColor = (btn.Foreground as SolidColorBrush)?.Color;
+            double fgLum = fgColor.HasValue
+                ? (0.2126 * fgColor.Value.R + 0.7152 * fgColor.Value.G + 0.0722 * fgColor.Value.B)
+                : (bgLum > 175 ? 255.0 : 0.0);
+
+            // Prevent unreadable light-on-light (e.g. white text on white/pale button)
+            if (bgLum >= 175.0 && (!fgColor.HasValue || fgLum >= 155.0))
+            {
+                btn.Foreground = CreateFrozenBrush(Color.FromRgb(15, 23, 42));
+            }
+            // Prevent unreadable dark-on-dark
+            else if (bgLum <= 105.0 && (!fgColor.HasValue || fgLum <= 130.0))
+            {
+                btn.Foreground = CreateFrozenBrush(Color.FromRgb(248, 250, 252));
+            }
+
+            if (btn is Wpf.Ui.Controls.Button uiBtn && bgLum >= 175.0)
+            {
+                uiBtn.MouseOverBackground = CreateFrozenBrush(Color.FromRgb(226, 232, 240));
+                uiBtn.PressedBackground = CreateFrozenBrush(Color.FromRgb(203, 213, 225));
+            }
         }
         catch { }
     }

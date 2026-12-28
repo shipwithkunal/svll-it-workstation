@@ -150,12 +150,19 @@ public partial class MainWindow
     private readonly Dictionary<int, (Border CellBorder, Grid FeedHost, Image VideoImg, VideoView? VlcView, TextBlock OsdTitle, TextBlock OsdStats, TextBlock OsdTime, Border StandbyOverlay, TextBlock StandbyMessage)> _cellUiCache = new();
     private readonly Dictionary<int, Button> _cellResetZoomBtns = new();
 
-    // CCTV Sidebar Search & Favorites State
+    // CCTV Sidebar Search, Pagination & Favorites State
     private bool _cctvShowOnlyFavorites = false;
     private DispatcherTimer? _cctvSearchDebounceTimer;
     private Button _btnFilterAllHubs = null!;
     private Button _btnFilterFavHubs = null!;
     private TextBlock _cctvNoSearchResultsMessage = null!;
+    private const int CctvSidebarPageSize = 14;
+    private int _cctvSidebarPage = 0;
+    private readonly List<NvrDevice> _allSidebarDevices = new();
+    private readonly Dictionary<string, NvrSidebarCardItem> _sidebarCardCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static Brush CctvSurfaceBrush => IsDarkMode ? BgCard : Brushes.White;
+    private static Brush CctvAltSurfaceBrush => IsDarkMode ? BgCardAlt : new SolidColorBrush(Color.FromRgb(241, 245, 249));
 
     private class NvrSidebarCardItem
     {
@@ -242,7 +249,6 @@ public partial class MainWindow
 
             isUnlockedViewShown = true;
             ResetCctvContainerVisualState();
-            InitializeLibVlcEngine();
 
             rootGrid.Children.Clear();
             var mainContainer = BuildCctvMainContainer();
@@ -255,6 +261,8 @@ public partial class MainWindow
                     if (_cctvLiveContent is FrameworkElement liveEl) liveEl.Visibility = _cctvCurrentMode == "LIVE" ? Visibility.Visible : Visibility.Collapsed;
                     rootGrid.InvalidateMeasure();
                     rootGrid.UpdateLayout();
+                    // Warm LibVLC off the UI thread so opening the surveillance view never freezes the desktop
+                    _ = EnsureLibVlcInitializedAsync();
                     if (_cctvCurrentMode == "LIVE" && IsCctvLiveWallHosted)
                     {
                         StartCctvMonitoring();
@@ -351,6 +359,8 @@ public partial class MainWindow
         _cctvDiagContent = null;
         _gridModeButtons.Clear();
         _sidebarCards.Clear();
+        _sidebarCardCache.Clear();
+        _allSidebarDevices.Clear();
         _cellUiCache.Clear();
         _cellResetZoomBtns.Clear();
         _playbackDateChips.Clear();
@@ -518,6 +528,33 @@ public partial class MainWindow
         }
     }
 
+    private static Task<LibVLC?>? _libVlcInitTask;
+    private static readonly object _libVlcTaskLock = new();
+
+    private static Task<LibVLC?> EnsureLibVlcInitializedAsync()
+    {
+        if (_globalLibVLC != null)
+        {
+            return Task.FromResult<LibVLC?>(_globalLibVLC);
+        }
+        lock (_libVlcTaskLock)
+        {
+            if (_globalLibVLC != null)
+            {
+                return Task.FromResult<LibVLC?>(_globalLibVLC);
+            }
+            if (_libVlcInitTask == null || _libVlcInitTask.IsFaulted || (_libVlcInitTask.IsCompleted && _globalLibVLC == null))
+            {
+                _libVlcInitTask = Task.Run(() =>
+                {
+                    InitializeLibVlcEngine();
+                    return _globalLibVLC;
+                });
+            }
+            return _libVlcInitTask;
+        }
+    }
+
     private UIElement BuildCctvMainContainer()
     {
         _cctvRootGrid = new Grid { Margin = new Thickness(10) };
@@ -589,8 +626,8 @@ public partial class MainWindow
             if (_cctvDiagContent != null) _cctvDiagContent.Visibility = Visibility.Collapsed;
 
             if (_btnModeLive != null) { _btnModeLive.Background = SvllBlue; _btnModeLive.Foreground = Brushes.White; }
-            if (_btnModePlayback != null) { _btnModePlayback.Background = Brushes.White; _btnModePlayback.Foreground = TextDark; }
-            if (_btnModeDiag != null) { _btnModeDiag.Background = Brushes.White; _btnModeDiag.Foreground = TextDark; }
+            if (_btnModePlayback != null) { _btnModePlayback.Background = CctvSurfaceBrush; _btnModePlayback.Foreground = TextDark; }
+            if (_btnModeDiag != null) { _btnModeDiag.Background = CctvSurfaceBrush; _btnModeDiag.Foreground = TextDark; }
 
             // Pause playback players & timer while on Live Wall
             try { _playbackMediaPlayer?.Pause(); } catch { }
@@ -617,9 +654,9 @@ public partial class MainWindow
             _cctvPlaybackContent.Visibility = Visibility.Visible;
             if (_cctvDiagContent != null) _cctvDiagContent.Visibility = Visibility.Collapsed;
 
-            if (_btnModeLive != null) { _btnModeLive.Background = Brushes.White; _btnModeLive.Foreground = TextDark; }
+            if (_btnModeLive != null) { _btnModeLive.Background = CctvSurfaceBrush; _btnModeLive.Foreground = TextDark; }
             if (_btnModePlayback != null) { _btnModePlayback.Background = SvllBlue; _btnModePlayback.Foreground = Brushes.White; }
-            if (_btnModeDiag != null) { _btnModeDiag.Background = Brushes.White; _btnModeDiag.Foreground = TextDark; }
+            if (_btnModeDiag != null) { _btnModeDiag.Background = CctvSurfaceBrush; _btnModeDiag.Foreground = TextDark; }
 
             StopCctvMonitoring(disposePlayers: false);
         }
@@ -637,8 +674,8 @@ public partial class MainWindow
             if (_cctvPlaybackContent != null) _cctvPlaybackContent.Visibility = Visibility.Collapsed;
             _cctvDiagContent.Visibility = Visibility.Visible;
 
-            if (_btnModeLive != null) { _btnModeLive.Background = Brushes.White; _btnModeLive.Foreground = TextDark; }
-            if (_btnModePlayback != null) { _btnModePlayback.Background = Brushes.White; _btnModePlayback.Foreground = TextDark; }
+            if (_btnModeLive != null) { _btnModeLive.Background = CctvSurfaceBrush; _btnModeLive.Foreground = TextDark; }
+            if (_btnModePlayback != null) { _btnModePlayback.Background = CctvSurfaceBrush; _btnModePlayback.Foreground = TextDark; }
             if (_btnModeDiag != null) { _btnModeDiag.Background = SvllBlue; _btnModeDiag.Foreground = Brushes.White; }
 
             StopCctvMonitoring(disposePlayers: false);
@@ -722,7 +759,7 @@ public partial class MainWindow
         }, "Register a new NVR/DVR device with encrypted credentials");
         rightTools.Children.Add(btnAddNvr);
 
-        var btnSnapAll = CctvHeaderButton("📸 Snap All", Brushes.White, TextDark, () =>
+        var btnSnapAll = CctvHeaderButton("📸 Snap All", CctvSurfaceBrush, TextDark, () =>
         {
             CaptureAllActiveSnapshots();
         }, "Capture instantaneous snapshots of all currently active camera feeds");
@@ -737,7 +774,7 @@ public partial class MainWindow
         // ─── Row 1: Dedicated Studio Mode Switcher (Permanently immune to overlapping) ─
         var modeRow = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = CctvAltSurfaceBrush,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
@@ -769,7 +806,7 @@ public partial class MainWindow
             Padding = new Thickness(16, 0, 16, 0),
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
@@ -784,7 +821,7 @@ public partial class MainWindow
             Padding = new Thickness(16, 0, 16, 0),
             FontSize = 11.5,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
@@ -1031,7 +1068,7 @@ public partial class MainWindow
             Padding = new Thickness(10, 0, 10, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1108,7 +1145,7 @@ public partial class MainWindow
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1126,7 +1163,7 @@ public partial class MainWindow
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1227,7 +1264,7 @@ public partial class MainWindow
             Margin = new Thickness(8, 0, 0, 0),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1262,15 +1299,15 @@ public partial class MainWindow
             _cctvSidebarCol.Width = new GridLength(0);
             _cctvSidebarBorder.Visibility = Visibility.Collapsed;
             _btnToggleSidebar.Content = "▶ Show Cameras";
-            _btnToggleSidebar.Background = new SolidColorBrush(Color.FromRgb(239, 246, 255));
-            _btnToggleSidebar.Foreground = SvllBlue;
+            _btnToggleSidebar.Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255));
+            _btnToggleSidebar.Foreground = IsDarkMode ? Brushes.White : SvllBlue;
         }
         else
         {
             _cctvSidebarCol.Width = new GridLength(320);
             _cctvSidebarBorder.Visibility = Visibility.Visible;
             _btnToggleSidebar.Content = "◀ Hide Sidebar";
-            _btnToggleSidebar.Background = Brushes.White;
+            _btnToggleSidebar.Background = CctvSurfaceBrush;
             _btnToggleSidebar.Foreground = TextDark;
         }
     }
@@ -1416,7 +1453,7 @@ public partial class MainWindow
             Height = 26,
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -1440,7 +1477,8 @@ public partial class MainWindow
             Padding = new Thickness(28, 0, 26, 0),
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
-            Background = Brushes.White
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark
         };
         searchHost.Children.Add(_cctvSearchBox);
 
@@ -1519,7 +1557,8 @@ public partial class MainWindow
             Content = "📤 Backup NVRs",
             Height = 26,
             FontSize = 11,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
@@ -1533,7 +1572,8 @@ public partial class MainWindow
             Content = "📥 Import NVRs",
             Height = 26,
             FontSize = 11,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
@@ -1573,7 +1613,7 @@ public partial class MainWindow
                 _btnFilterFavHubs.Foreground = Brushes.White;
                 _btnFilterFavHubs.BorderThickness = new Thickness(0);
 
-                _btnFilterAllHubs.Background = Brushes.White;
+                _btnFilterAllHubs.Background = CctvSurfaceBrush;
                 _btnFilterAllHubs.Foreground = TextDark;
                 _btnFilterAllHubs.BorderBrush = BorderMuted;
                 _btnFilterAllHubs.BorderThickness = new Thickness(1);
@@ -1584,12 +1624,13 @@ public partial class MainWindow
                 _btnFilterAllHubs.Foreground = Brushes.White;
                 _btnFilterAllHubs.BorderThickness = new Thickness(0);
 
-                _btnFilterFavHubs.Background = Brushes.White;
+                _btnFilterFavHubs.Background = CctvSurfaceBrush;
                 _btnFilterFavHubs.Foreground = TextDark;
                 _btnFilterFavHubs.BorderBrush = BorderMuted;
                 _btnFilterFavHubs.BorderThickness = new Thickness(1);
             }
         }
+        _cctvSidebarPage = 0;
         ApplyCctvSidebarFilter();
         int totalCams = GetAllAvailableCameras(_cctvShowOnlyFavorites).Count;
         int totalPages = Math.Max(1, (int)Math.Ceiling(totalCams / (double)_cctvGridSize));
@@ -1601,8 +1642,11 @@ public partial class MainWindow
         if (_cctvNvrTreePanel == null) return;
         _cctvNvrTreePanel.Children.Clear();
         _sidebarCards.Clear();
+        _sidebarCardCache.Clear();
+        _allSidebarDevices.Clear();
 
         var devices = NvrDeviceStorage.Instance.GetDevices();
+        _allSidebarDevices.AddRange(devices);
 
         int totalCh = 0;
         int favCount = 0;
@@ -1630,13 +1674,6 @@ public partial class MainWindow
             return;
         }
 
-        foreach (var device in devices)
-        {
-            var item = BuildNvrSidebarCard(device);
-            _sidebarCards.Add(item);
-            _cctvNvrTreePanel.Children.Add(item.Card);
-        }
-
         _cctvNoSearchResultsMessage = new TextBlock
         {
             Text = "🔍 No matching NVRs or cameras found.\nTry a different search term or switch to 'All Hubs'.",
@@ -1646,9 +1683,19 @@ public partial class MainWindow
             Margin = new Thickness(8, 16, 8, 16),
             Visibility = Visibility.Collapsed
         };
-        _cctvNvrTreePanel.Children.Add(_cctvNoSearchResultsMessage);
 
         ApplyCctvSidebarFilter();
+    }
+
+    private NvrSidebarCardItem GetOrCreateSidebarCard(NvrDevice device)
+    {
+        if (!_sidebarCardCache.TryGetValue(device.Id, out var cardItem))
+        {
+            cardItem = BuildNvrSidebarCard(device);
+            _sidebarCardCache[device.Id] = cardItem;
+            _sidebarCards.Add(cardItem);
+        }
+        return cardItem;
     }
 
     private void ApplyCctvSidebarFilter()
@@ -1657,62 +1704,140 @@ public partial class MainWindow
         string filter = _cctvSearchBox?.Text?.Trim().ToLower() ?? "";
         bool hasFilter = !string.IsNullOrWhiteSpace(filter);
 
-        int visibleCount = 0;
         int favCount = 0;
+        var matchedDevices = new List<(NvrDevice Device, bool AutoExpandChannels)>(_allSidebarDevices.Count);
 
-        foreach (var item in _sidebarCards)
+        foreach (var dev in _allSidebarDevices)
         {
-            if (item.Device.IsFavorite) favCount++;
-
-            if (_cctvShowOnlyFavorites && !item.Device.IsFavorite)
-            {
-                item.Card.Visibility = Visibility.Collapsed;
-                continue;
-            }
+            if (dev.IsFavorite) favCount++;
+            if (_cctvShowOnlyFavorites && !dev.IsFavorite) continue;
 
             if (!hasFilter)
             {
-                item.Card.Visibility = Visibility.Visible;
-                visibleCount++;
+                matchedDevices.Add((dev, false));
                 continue;
             }
 
-            bool nvrMatch = item.Device.Name.ToLower().Contains(filter) ||
-                            item.Device.Location.ToLower().Contains(filter) ||
-                            item.Device.SubLocation.ToLower().Contains(filter) ||
-                            item.Device.Host.ToLower().Contains(filter) ||
-                            item.Device.OwnerName.ToLower().Contains(filter);
+            bool nvrMatch = dev.Name.ToLower().Contains(filter) ||
+                            dev.Location.ToLower().Contains(filter) ||
+                            dev.SubLocation.ToLower().Contains(filter) ||
+                            dev.Host.ToLower().Contains(filter) ||
+                            dev.OwnerName.ToLower().Contains(filter);
 
-            bool chMatch = item.Device.Channels.Any(c => c.CustomName.ToLower().Contains(filter) ||
-                                                         $"ch {c.ChannelNumber}".Contains(filter) ||
-                                                         $"channel {c.ChannelNumber}".Contains(filter));
+            bool chMatch = dev.Channels.Any(c => c.CustomName.ToLower().Contains(filter) ||
+                                                 $"ch {c.ChannelNumber}".Contains(filter) ||
+                                                 $"channel {c.ChannelNumber}".Contains(filter));
 
             if (nvrMatch || chMatch)
             {
-                item.Card.Visibility = Visibility.Visible;
-                visibleCount++;
-                if (chMatch)
-                {
-                    item.Expander.IsExpanded = true;
-                    item.EnsureChannelsPopulated();
-                }
+                matchedDevices.Add((dev, chMatch));
             }
-            else
+        }
+
+        int totalPages = Math.Max(1, (int)Math.Ceiling(matchedDevices.Count / (double)CctvSidebarPageSize));
+        if (_cctvSidebarPage >= totalPages) _cctvSidebarPage = totalPages - 1;
+        if (_cctvSidebarPage < 0) _cctvSidebarPage = 0;
+
+        int startIdx = hasFilter ? 0 : (_cctvSidebarPage * CctvSidebarPageSize);
+        int sliceLen = hasFilter ? Math.Min(24, matchedDevices.Count) : Math.Min(CctvSidebarPageSize, Math.Max(0, matchedDevices.Count - startIdx));
+        int endIdx = startIdx + sliceLen;
+
+        _cctvNvrTreePanel.Children.Clear();
+
+        if (!hasFilter && matchedDevices.Count > CctvSidebarPageSize)
+        {
+            var pagerBorder = new Border
             {
-                item.Card.Visibility = Visibility.Collapsed;
+                Tag = "CCTV_PAGER",
+                Background = CctvAltSurfaceBrush,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 5, 8, 5),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            var pagerGrid = new Grid();
+            pagerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            pagerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            pagerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var btnPrev = new Button
+            {
+                Content = "◀ Prev",
+                Height = 22,
+                Padding = new Thickness(8, 0, 8, 0),
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Background = CctvSurfaceBrush,
+                Foreground = TextDark,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                IsEnabled = _cctvSidebarPage > 0,
+                Cursor = Cursors.Hand
+            };
+            btnPrev.Click += (_, _) => { _cctvSidebarPage = Math.Max(0, _cctvSidebarPage - 1); ApplyCctvSidebarFilter(); };
+            Grid.SetColumn(btnPrev, 0);
+            pagerGrid.Children.Add(btnPrev);
+
+            var lblInfo = new TextBlock
+            {
+                Text = $"Hubs {startIdx + 1}-{endIdx} of {matchedDevices.Count} (Pg {_cctvSidebarPage + 1}/{totalPages})",
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = TextSubtle,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(lblInfo, 1);
+            pagerGrid.Children.Add(lblInfo);
+
+            var btnNext = new Button
+            {
+                Content = "Next ▶",
+                Height = 22,
+                Padding = new Thickness(8, 0, 8, 0),
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Background = CctvSurfaceBrush,
+                Foreground = TextDark,
+                BorderBrush = BorderMuted,
+                BorderThickness = new Thickness(1),
+                IsEnabled = _cctvSidebarPage < totalPages - 1,
+                Cursor = Cursors.Hand
+            };
+            btnNext.Click += (_, _) => { _cctvSidebarPage = Math.Min(totalPages - 1, _cctvSidebarPage + 1); ApplyCctvSidebarFilter(); };
+            Grid.SetColumn(btnNext, 2);
+            pagerGrid.Children.Add(btnNext);
+
+            pagerBorder.Child = pagerGrid;
+            _cctvNvrTreePanel.Children.Add(pagerBorder);
+        }
+
+        // Lazy-instantiate and render ONLY the current page's NVR cards (14 max instead of 46 synchronous cards)
+        for (int i = startIdx; i < endIdx; i++)
+        {
+            var (dev, autoExpand) = matchedDevices[i];
+            var cardItem = GetOrCreateSidebarCard(dev);
+            cardItem.Card.Visibility = Visibility.Visible;
+            if (autoExpand)
+            {
+                cardItem.Expander.IsExpanded = true;
+                cardItem.EnsureChannelsPopulated();
             }
+            _cctvNvrTreePanel.Children.Add(cardItem.Card);
         }
 
         if (_btnFilterFavHubs != null) _btnFilterFavHubs.Content = $"⭐ Favorites ({favCount})";
 
         if (_cctvNoSearchResultsMessage != null)
         {
-            if (visibleCount == 0)
+            if (matchedDevices.Count == 0)
             {
                 _cctvNoSearchResultsMessage.Text = _cctvShowOnlyFavorites
                     ? "⭐ No favorite NVRs selected yet.\nClick the ☆ star on any NVR card to mark it as favorite."
                     : $"🔍 No NVRs or cameras matching '{_cctvSearchBox?.Text}'.\nTry searching by campus, IP, or channel name.";
                 _cctvNoSearchResultsMessage.Visibility = Visibility.Visible;
+                _cctvNvrTreePanel.Children.Add(_cctvNoSearchResultsMessage);
             }
             else
             {
@@ -1738,21 +1863,21 @@ public partial class MainWindow
 
         if (isPrimary)
         {
-            btn.Background = new SolidColorBrush(Color.FromRgb(238, 242, 255)); // Indigo-50
-            btn.Foreground = new SolidColorBrush(Color.FromRgb(67, 56, 202));   // Indigo-700
-            btn.BorderBrush = new SolidColorBrush(Color.FromRgb(199, 210, 254)); // Indigo-200
+            btn.Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(49, 46, 129)) : new SolidColorBrush(Color.FromRgb(238, 242, 255));
+            btn.Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(199, 210, 254)) : new SolidColorBrush(Color.FromRgb(67, 56, 202));
+            btn.BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(99, 102, 241)) : new SolidColorBrush(Color.FromRgb(199, 210, 254));
         }
         else if (isDanger)
         {
-            btn.Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)); // Red-50
-            btn.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));   // Red-700
-            btn.BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202)); // Red-200
+            btn.Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(127, 29, 29)) : new SolidColorBrush(Color.FromRgb(254, 242, 242));
+            btn.Foreground = IsDarkMode ? new SolidColorBrush(Color.FromRgb(254, 202, 202)) : new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            btn.BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(220, 38, 38)) : new SolidColorBrush(Color.FromRgb(254, 202, 202));
         }
         else
         {
-            btn.Background = Brushes.White;
-            btn.Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105));   // Slate-600
-            btn.BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)); // Slate-200
+            btn.Background = CctvSurfaceBrush;
+            btn.Foreground = IsDarkMode ? TextDark : new SolidColorBrush(Color.FromRgb(51, 65, 85));
+            btn.BorderBrush = BorderMuted;
         }
 
         btn.Click += (s, e) =>
@@ -2106,7 +2231,8 @@ public partial class MainWindow
             Height = 24,
             FontSize = 10.5,
             Margin = new Thickness(2, 0, 0, 0),
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             ToolTip = tooltip,
@@ -2126,7 +2252,7 @@ public partial class MainWindow
             Margin = new Thickness(2, 0, 2, 0),
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -3869,9 +3995,11 @@ public partial class MainWindow
                 }
                 if (token.IsCancellationRequested) return;
 
-                // 3. Host is online! Lazy-create LibVLC VideoView + MediaPlayer ONLY now
-                if (_cctvUseSmoothStreaming && _globalLibVLC != null)
+                // 3. Host is online! Lazy-initialize LibVLC off the UI thread before creating VideoView + MediaPlayer
+                if (_cctvUseSmoothStreaming)
                 {
+                    var readyLibVlc = _globalLibVLC ?? await EnsureLibVlcInitializedAsync();
+                    if (readyLibVlc == null || token.IsCancellationRequested) return;
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (token.IsCancellationRequested || !IsCctvLiveWallHosted || _cctvCurrentMode != "LIVE") return;
@@ -4404,7 +4532,8 @@ public partial class MainWindow
             Width = 26,
             Height = 28,
             FontSize = 10,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             ToolTip = "Switch to previous camera channel (|◀)",
@@ -4426,7 +4555,8 @@ public partial class MainWindow
             Width = 26,
             Height = 28,
             FontSize = 10,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             ToolTip = "Switch to next camera channel (▶|)",
@@ -4476,7 +4606,8 @@ public partial class MainWindow
             Padding = new Thickness(8, 0, 8, 0),
             FontSize = 10.5,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Margin = new Thickness(6, 0, 0, 0),
@@ -4536,7 +4667,8 @@ public partial class MainWindow
             Content = "📂 Local Video",
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 6, 0),
@@ -4551,7 +4683,8 @@ public partial class MainWindow
             Content = "🌐 Web Console",
             Height = 28,
             Padding = new Thickness(10, 0, 10, 0),
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             ToolTip = "Open NVR's browser playback portal",
@@ -4797,11 +4930,12 @@ public partial class MainWindow
             }
         };
 
-        if (_globalLibVLC != null)
+        void AttachPlaybackVlcObjects(LibVLC libVlc)
         {
+            if (_playbackVideoView != null && _playbackMediaPlayer != null) return;
             try
             {
-                _playbackMediaPlayer = new MediaPlayer(_globalLibVLC);
+                _playbackMediaPlayer = new MediaPlayer(libVlc);
                 _playbackVideoView = new VideoView
                 {
                     MediaPlayer = _playbackMediaPlayer,
@@ -4812,9 +4946,27 @@ public partial class MainWindow
                 {
                     try { _playbackVideoView.MediaPlayer = _playbackMediaPlayer; } catch { }
                 };
-                videoSurfaceHost.Children.Add(_playbackVideoView);
+                videoSurfaceHost.Children.Insert(0, _playbackVideoView);
             }
             catch { }
+        }
+
+        if (_globalLibVLC != null)
+        {
+            AttachPlaybackVlcObjects(_globalLibVLC);
+        }
+        else
+        {
+            _ = EnsureLibVlcInitializedAsync().ContinueWith(t =>
+            {
+                if (t.Result != null)
+                {
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        if (_cctvPlaybackContent != null) AttachPlaybackVlcObjects(t.Result);
+                    });
+                }
+            }, TaskScheduler.Default);
         }
 
         // Native WPF MediaElement Fallback
@@ -5038,7 +5190,7 @@ public partial class MainWindow
                 Height = 25,
                 FontSize = 10,
                 FontWeight = (daysAgo == 0) ? FontWeights.Bold : FontWeights.Normal,
-                Background = (daysAgo == 0) ? SvllBlue : Brushes.White,
+                Background = (daysAgo == 0) ? SvllBlue : CctvSurfaceBrush,
                 Foreground = (daysAgo == 0) ? Brushes.White : TextDark,
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
@@ -5420,7 +5572,8 @@ public partial class MainWindow
             FontSize = 10,
             Padding = new Thickness(8, 0, 8, 0),
             Margin = new Thickness(0, 0, 4, 0),
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
@@ -5444,7 +5597,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(10, 0, 10, 0),
             Margin = new Thickness(0, 0, 4, 0),
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand
@@ -5462,7 +5616,7 @@ public partial class MainWindow
             FontSize = 10.5,
             Padding = new Thickness(6, 0, 6, 0),
             Margin = new Thickness(0, 0, 3, 0),
-            Background = (Math.Abs(_currentPlaybackRate - rate) < 0.01f) ? SvllBlue : Brushes.White,
+            Background = (Math.Abs(_currentPlaybackRate - rate) < 0.01f) ? SvllBlue : CctvSurfaceBrush,
             Foreground = (Math.Abs(_currentPlaybackRate - rate) < 0.01f) ? Brushes.White : TextDark,
             FontWeight = (Math.Abs(_currentPlaybackRate - rate) < 0.01f) ? FontWeights.Bold : FontWeights.Normal,
             BorderBrush = BorderMuted,
@@ -5481,7 +5635,7 @@ public partial class MainWindow
         foreach (var kvp in _playbackSpeedButtons)
         {
             bool isSel = Math.Abs(kvp.Key - rate) < 0.01f;
-            kvp.Value.Background = isSel ? SvllBlue : Brushes.White;
+            kvp.Value.Background = isSel ? SvllBlue : CctvSurfaceBrush;
             kvp.Value.Foreground = isSel ? Brushes.White : TextDark;
             kvp.Value.FontWeight = isSel ? FontWeights.Bold : FontWeights.Normal;
         }
@@ -5617,8 +5771,37 @@ public partial class MainWindow
         UpdateExactTimestampDisplay(_playbackBaseSeconds);
     }
 
-    private void PlayStreamInStudio(string streamUrl, string descriptor)
+    private async void PlayStreamInStudio(string streamUrl, string descriptor)
     {
+        if (_globalLibVLC == null)
+        {
+            if (_lblPlaybackStatus != null) _lblPlaybackStatus.Text = "Initializing hardware video decoder engine...";
+            await EnsureLibVlcInitializedAsync();
+        }
+        if (_globalLibVLC != null && _playbackMediaPlayer == null && _playbackVideoHost != null)
+        {
+            try
+            {
+                var newPlayer = new MediaPlayer(_globalLibVLC);
+                var newView = new VideoView
+                {
+                    MediaPlayer = newPlayer,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch
+                };
+                newView.Loaded += (s, e) =>
+                {
+                    try { newView.MediaPlayer = newPlayer; } catch { }
+                };
+                _playbackMediaPlayer = newPlayer;
+                _playbackVideoView = newView;
+                if (_playbackVideoHost.Children.Count > 0 && _playbackVideoHost.Children[0] is Grid surfaceHost)
+                {
+                    surfaceHost.Children.Insert(0, newView);
+                }
+            }
+            catch { }
+        }
         if (_globalLibVLC == null || _playbackMediaPlayer == null)
         {
             if (_fallbackPlaybackMediaElement != null && (streamUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) || streamUrl.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || streamUrl.EndsWith(".avi", StringComparison.OrdinalIgnoreCase) || streamUrl.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase)))
@@ -5652,22 +5835,25 @@ public partial class MainWindow
 
             try { if (_playbackMediaPlayer.NativeReference != IntPtr.Zero) _playbackMediaPlayer.Stop(); } catch { }
 
-            if (_playbackVideoView != null)
+            var localVideoView = _playbackVideoView;
+            var localMediaPlayer = _playbackMediaPlayer;
+            if (localVideoView != null && localMediaPlayer != null)
             {
                 try
                 {
-                    _playbackVideoView.ApplyTemplate();
-                    _playbackVideoView.UpdateLayout();
-                    _playbackVideoView.MediaPlayer = _playbackMediaPlayer;
+                    localVideoView.ApplyTemplate();
+                    localVideoView.UpdateLayout();
+                    localVideoView.MediaPlayer = localMediaPlayer;
                 }
                 catch { }
             }
 
-            if (_playbackVideoView == null ||
-                !_playbackVideoView.IsLoaded ||
-                !_playbackVideoView.IsVisible ||
-                PresentationSource.FromVisual(_playbackVideoView) == null ||
-                _playbackMediaPlayer.Hwnd == IntPtr.Zero)
+            if (localVideoView == null ||
+                localMediaPlayer == null ||
+                !localVideoView.IsLoaded ||
+                !localVideoView.IsVisible ||
+                PresentationSource.FromVisual(localVideoView) == null ||
+                localMediaPlayer.Hwnd == IntPtr.Zero)
             {
                 _lblPlaybackStatus.Text = "Playback surface not ready — open Playback view first.";
                 return;
@@ -6126,7 +6312,7 @@ public partial class MainWindow
                 Margin = new Thickness(0, 0, 6, 0),
                 FontSize = 10.5,
                 FontWeight = (d == durationSec) ? FontWeights.Bold : FontWeights.Normal,
-                Background = (d == durationSec) ? SvllBlue : Brushes.White,
+                Background = (d == durationSec) ? SvllBlue : CctvSurfaceBrush,
                 Foreground = (d == durationSec) ? Brushes.White : TextDark,
                 BorderBrush = BorderMuted,
                 BorderThickness = new Thickness(1),
@@ -6141,7 +6327,7 @@ public partial class MainWindow
                 {
                     bool isCur = (string)b.Content == lbl;
                     b.FontWeight = isCur ? FontWeights.Bold : FontWeights.Normal;
-                    b.Background = isCur ? SvllBlue : Brushes.White;
+                    b.Background = isCur ? SvllBlue : CctvSurfaceBrush;
                     b.Foreground = isCur ? Brushes.White : TextDark;
                 }
             };
@@ -6286,7 +6472,7 @@ public partial class MainWindow
             Height = 32,
             Padding = new Thickness(16, 0, 16, 0),
             FontSize = 11.5,
-            Background = Brushes.White,
+            Background = CctvSurfaceBrush,
             Foreground = TextDark,
             BorderBrush = BorderMuted,
             BorderThickness = new Thickness(1),
@@ -6364,9 +6550,10 @@ public partial class MainWindow
             }
         }
 
-        btnStart.Click += (s, e) =>
+        btnStart.Click += async (s, e) =>
         {
-            if (_globalLibVLC == null)
+            var readyVlc = _globalLibVLC ?? await EnsureLibVlcInitializedAsync();
+            if (readyVlc == null)
             {
                 MessageBox.Show("VLC video engine is not initialized. Please ensure workstation was launched properly.", "Video Engine Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
@@ -6391,8 +6578,8 @@ public partial class MainWindow
                 lblStatus.Text = $"Connecting to NVR stream buffer ({device.Host})...";
                 pbar.IsIndeterminate = true;
 
-                recordPlayer = new MediaPlayer(_globalLibVLC);
-                var media = new Media(_globalLibVLC, clipUrl, FromType.FromLocation);
+                recordPlayer = new MediaPlayer(readyVlc);
+                var media = new Media(readyVlc, clipUrl, FromType.FromLocation);
                 media.AddOption(":rtsp-tcp");
                 media.AddOption(":network-caching=1000");
                 media.AddOption($":sout=#std{{access=file,mux=mp4,dst='{vlcDst}'}}");

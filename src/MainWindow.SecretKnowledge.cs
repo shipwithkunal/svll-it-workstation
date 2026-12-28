@@ -446,7 +446,8 @@ public partial class MainWindow
                 FontSize = 10.5,
                 Padding = new Thickness(8, 3, 8, 3),
                 Margin = new Thickness(0, 0, 6, 0),
-                Background = Brushes.White,
+                Background = BgCard,
+                Foreground = TextDark,
                 BorderBrush = BorderMuted,
                 Cursor = Cursors.Hand
             };

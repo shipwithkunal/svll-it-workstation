@@ -215,6 +215,31 @@ public partial class MainWindow
 
     #region Tab 1: Offline USB Software & Driver Deployer
 
+    private CheckBox _chkIncludeSubfolders = null!;
+    private ComboBox _cmbExtFilter = null!;
+    private string _activeExtFilter = "ALL EXT";
+    private bool _suppressDriveSelectionChanged = false;
+    private CancellationTokenSource? _usbScanCts;
+    private long _usbScanSeq = 0;
+
+    private sealed class SavedUsbDepotPreset
+    {
+        public string ProfileName { get; set; } = "Custom SVLL Preset";
+        public string SavedAt { get; set; } = "";
+        public string RootPath { get; set; } = "";
+        public bool IncludeSubfolders { get; set; }
+        public List<SavedUsbDepotPresetEntry> Entries { get; set; } = new();
+    }
+
+    private sealed class SavedUsbDepotPresetEntry
+    {
+        public string FullPath { get; set; } = "";
+        public bool IsSelected { get; set; }
+        public string SilentCommand { get; set; } = "";
+        public string CategoryBadge { get; set; } = "";
+        public string CategoryColor { get; set; } = "";
+    }
+
     private Border BuildUsbDeployerSection()
     {
         var card = new Border
@@ -248,8 +273,10 @@ public partial class MainWindow
             Content = "🔄 Rescan Drives",
             FontSize = 11,
             Padding = new Thickness(10, 4, 10, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(6, 0, 0, 0)
         };
         DockPanel.SetDock(btnRescanDrives, Dock.Right);
@@ -262,8 +289,10 @@ public partial class MainWindow
             ToolTip = "Opens the selected USB depot directory in Windows Explorer",
             FontSize = 11,
             Padding = new Thickness(10, 4, 10, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(6, 0, 0, 0)
         };
         DockPanel.SetDock(btnOpenExplorer, Dock.Right);
@@ -285,13 +314,32 @@ public partial class MainWindow
         };
         driveDock.Children.Add(btnOpenExplorer);
 
+        var btnPickFiles = new Button
+        {
+            Content = "➕ Add Files...",
+            ToolTip = "Pick individual .exe, .msi, .inf, .ps1, .bat, or .reg files manually into your custom deployment queue",
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = BgCardAlt,
+            Foreground = TextDark,
+            BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(6, 0, 0, 0)
+        };
+        DockPanel.SetDock(btnPickFiles, Dock.Right);
+        btnPickFiles.Click += (s, e) => PickIndividualDepotFiles();
+        driveDock.Children.Add(btnPickFiles);
+
         var btnBrowseFolder = new Button
         {
             Content = "📁 Browse Folder...",
             FontSize = 11,
             Padding = new Thickness(10, 4, 10, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(6, 0, 0, 0)
         };
         DockPanel.SetDock(btnBrowseFolder, Dock.Right);
@@ -304,9 +352,10 @@ public partial class MainWindow
             ToolTip = "Creates recommended \\SVLL_Depot\\Software, \\Drivers, and sample deploy.json on the selected drive",
             FontSize = 11,
             Padding = new Thickness(10, 4, 10, 4),
-            Background = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
-            Foreground = SvllBlue,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(30, 58, 138)) : new SolidColorBrush(Color.FromRgb(239, 246, 255)),
+            Foreground = IsDarkMode ? Brushes.White : SvllBlue,
+            BorderBrush = IsDarkMode ? new SolidColorBrush(Color.FromRgb(59, 130, 246)) : new SolidColorBrush(Color.FromRgb(191, 219, 254)),
+            Cursor = Cursors.Hand,
             Margin = new Thickness(6, 0, 0, 0)
         };
         DockPanel.SetDock(btnSetupStructure, Dock.Right);
@@ -325,18 +374,37 @@ public partial class MainWindow
 
         root.Children.Add(driveDock);
 
-        // Path indicator if custom folder
+        // Path indicator + strict Selected Folder Only scope toggle
+        var scopeBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+
+        _chkIncludeSubfolders = new CheckBox
+        {
+            Content = "Include Subfolders",
+            IsChecked = false,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = TextDark,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0),
+            ToolTip = "Unchecked (Default): Displays and queues ONLY files directly inside the selected folder. Check to recurse up to 5 subfolders."
+        };
+        _chkIncludeSubfolders.Checked += async (s, e) => await ScanUsbDepotDirectoryAsync();
+        _chkIncludeSubfolders.Unchecked += async (s, e) => await ScanUsbDepotDirectoryAsync();
+        DockPanel.SetDock(_chkIncludeSubfolders, Dock.Right);
+        scopeBar.Children.Add(_chkIncludeSubfolders);
+
         _txtCustomFolderPath = new TextBox
         {
             FontSize = 11,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10),
+            Padding = new Thickness(8, 4, 8, 4),
             BorderBrush = BorderMuted,
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             IsReadOnly = true,
             Visibility = Visibility.Collapsed
         };
-        root.Children.Add(_txtCustomFolderPath);
+        scopeBar.Children.Add(_txtCustomFolderPath);
+        root.Children.Add(scopeBar);
 
         // 2. Depot Health & Capacity KPI Cards
         var metricGrid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 12) };
@@ -351,13 +419,14 @@ public partial class MainWindow
 
         var btnScanNow = new Button
         {
-            Content = "🔍 Scan USB for Software & Drivers",
+            Content = "🔍 Scan Selected Folder",
             FontWeight = FontWeights.Bold,
             FontSize = 11,
             Padding = new Thickness(12, 5, 12, 5),
             Background = SvllBlue,
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 8, 0)
         };
         btnScanNow.Click += async (s, e) => await ScanUsbDepotDirectoryAsync();
@@ -368,8 +437,10 @@ public partial class MainWindow
             Content = "☑️ All",
             FontSize = 10.5,
             Padding = new Thickness(7, 4, 7, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
         };
         btnSelectAll.Click += (s, e) => SetAllUsbItemsSelection(true);
@@ -380,8 +451,10 @@ public partial class MainWindow
             Content = "📦 Software",
             FontSize = 10.5,
             Padding = new Thickness(7, 4, 7, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
         };
         btnSelectSw.Click += (s, e) => SelectUsbItemsByCategory(UsbItemCategory.Software);
@@ -392,8 +465,10 @@ public partial class MainWindow
             Content = "🔧 Drivers",
             FontSize = 10.5,
             Padding = new Thickness(7, 4, 7, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 4, 0)
         };
         btnSelectDrv.Click += (s, e) => SelectUsbItemsByCategory(UsbItemCategory.Driver);
@@ -404,8 +479,10 @@ public partial class MainWindow
             Content = "⬜ None",
             FontSize = 10.5,
             Padding = new Thickness(7, 4, 7, 4),
-            Background = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+            Background = BgCardAlt,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
+            Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, 10, 0)
         };
         btnDeselectAll.Click += (s, e) => SetAllUsbItemsSelection(false);
@@ -417,6 +494,8 @@ public partial class MainWindow
             FontSize = 11,
             Height = 26,
             Padding = new Thickness(6, 2, 6, 2),
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             VerticalContentAlignment = VerticalAlignment.Center
         };
@@ -446,9 +525,10 @@ public partial class MainWindow
                 FontSize = 10,
                 Padding = new Thickness(8, 3, 8, 3),
                 Margin = new Thickness(2, 0, 2, 0),
-                Background = cat == "ALL" ? new SolidColorBrush(Color.FromRgb(219, 234, 254)) : new SolidColorBrush(Color.FromRgb(248, 250, 252)),
-                Foreground = cat == "ALL" ? SvllBlue : TextDark,
-                BorderBrush = BorderMuted
+                Background = cat == "ALL" ? SvllBlue : BgCardAlt,
+                Foreground = cat == "ALL" ? Brushes.White : TextDark,
+                BorderBrush = BorderMuted,
+                Cursor = Cursors.Hand
             };
             pBtn.Click += (s, e) =>
             {
@@ -458,8 +538,8 @@ public partial class MainWindow
                     if (child is Button b)
                     {
                         bool isSel = (string)b.Content == cat;
-                        b.Background = isSel ? new SolidColorBrush(Color.FromRgb(219, 234, 254)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
-                        b.Foreground = isSel ? SvllBlue : TextDark;
+                        b.Background = isSel ? SvllBlue : BgCardAlt;
+                        b.Foreground = isSel ? Brushes.White : TextDark;
                     }
                 }
                 ApplyUsbFilter();
@@ -469,6 +549,43 @@ public partial class MainWindow
         filterStrip.Children.Add(filterPillStack);
 
         root.Children.Add(filterStrip);
+
+        // 3B. Customization Toolbar: Extension Filter, Queue Ordering, Profiles
+        var customRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center };
+        customRow.Children.Add(new TextBlock { Text = "Ext:", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = TextSubtle, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+
+        _cmbExtFilter = new ComboBox { Height = 26, Width = 115, FontSize = 10.5, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        foreach (var extOpt in new[] { "ALL EXT", ".exe", ".msi", ".inf", ".ps1", ".bat/.cmd", ".reg" })
+            _cmbExtFilter.Items.Add(extOpt);
+        _cmbExtFilter.SelectedIndex = 0;
+        _cmbExtFilter.SelectionChanged += (s, e) =>
+        {
+            _activeExtFilter = _cmbExtFilter.SelectedItem?.ToString() ?? "ALL EXT";
+            ApplyUsbFilter();
+        };
+        customRow.Children.Add(_cmbExtFilter);
+
+        var btnMoveUp = new Button { Content = "⬆ Move Up", FontSize = 10.5, Height = 26, Padding = new Thickness(8, 0, 8, 0), Background = BgCardAlt, Foreground = TextDark, BorderBrush = BorderMuted, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0) };
+        btnMoveUp.Click += (s, e) => MoveSelectedUsbItem(-1);
+        customRow.Children.Add(btnMoveUp);
+
+        var btnMoveDown = new Button { Content = "⬇ Move Down", FontSize = 10.5, Height = 26, Padding = new Thickness(8, 0, 8, 0), Background = BgCardAlt, Foreground = TextDark, BorderBrush = BorderMuted, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0) };
+        btnMoveDown.Click += (s, e) => MoveSelectedUsbItem(1);
+        customRow.Children.Add(btnMoveDown);
+
+        var btnRemoveSel = new Button { Content = "🗑 Remove Item", FontSize = 10.5, Height = 26, Padding = new Thickness(8, 0, 8, 0), Background = BgCardAlt, Foreground = TextDark, BorderBrush = BorderMuted, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 10, 0) };
+        btnRemoveSel.Click += (s, e) => RemoveSelectedUsbItem();
+        customRow.Children.Add(btnRemoveSel);
+
+        var btnSavePreset = new Button { Content = "💾 Save Queue Preset", FontSize = 10.5, Height = 26, Padding = new Thickness(9, 0, 9, 0), Background = BgCardAlt, Foreground = TextDark, BorderBrush = BorderMuted, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0) };
+        btnSavePreset.Click += (s, e) => SaveCustomDepotPreset();
+        customRow.Children.Add(btnSavePreset);
+
+        var btnLoadPreset = new Button { Content = "📂 Load Preset", FontSize = 10.5, Height = 26, Padding = new Thickness(9, 0, 9, 0), Background = BgCardAlt, Foreground = TextDark, BorderBrush = BorderMuted, Cursor = Cursors.Hand };
+        btnLoadPreset.Click += (s, e) => LoadCustomDepotPreset();
+        customRow.Children.Add(btnLoadPreset);
+
+        root.Children.Add(customRow);
 
         // 4. Scanned Packages ListView
         _listUsbItems = new ListView
@@ -522,8 +639,9 @@ public partial class MainWindow
         cmdFactory.SetBinding(TextBox.TextProperty, new Binding("SilentCommand") { Mode = BindingMode.TwoWay });
         cmdFactory.SetValue(TextBox.FontSizeProperty, 10.5);
         cmdFactory.SetValue(TextBox.PaddingProperty, new Thickness(4, 1, 4, 1));
-        cmdFactory.SetValue(TextBox.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(226, 232, 240)));
-        cmdFactory.SetValue(TextBox.BackgroundProperty, new SolidColorBrush(Color.FromRgb(248, 250, 252)));
+        cmdFactory.SetValue(TextBox.BorderBrushProperty, BorderMuted);
+        cmdFactory.SetValue(TextBox.BackgroundProperty, BgCardAlt);
+        cmdFactory.SetValue(TextBox.ForegroundProperty, TextDark);
         cmdCol.CellTemplate = new DataTemplate { VisualTree = cmdFactory };
         gv.Columns.Add(cmdCol);
 
@@ -751,8 +869,8 @@ public partial class MainWindow
         // 1. OEM System Identification & Direct Assistant Card
         var oemCard = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(240, 249, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(186, 230, 253)),
+            Background = IsDarkMode ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(240, 249, 255)),
+            BorderBrush = IsDarkMode ? BorderMuted : new SolidColorBrush(Color.FromRgb(186, 230, 253)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(14, 10, 14, 10),
@@ -1112,10 +1230,11 @@ public partial class MainWindow
 
     private void RefreshUsbDrivesList()
     {
-        _cmbUsbDrives.Items.Clear();
-
+        _suppressDriveSelectionChanged = true;
         try
         {
+            _cmbUsbDrives.Items.Clear();
+
             var drives = DriveInfo.GetDrives().Where(d => d.IsReady).ToList();
             int selectedIndex = -1;
 
@@ -1155,10 +1274,17 @@ public partial class MainWindow
         {
             Log($"[USB DRIVE DETECT ERROR] {ex.Message}");
         }
+        finally
+        {
+            _suppressDriveSelectionChanged = false;
+        }
+
+        OnUsbDriveSelectionChanged();
     }
 
     private void OnUsbDriveSelectionChanged()
     {
+        if (_suppressDriveSelectionChanged) return;
         if (_cmbUsbDrives.SelectedItem is ComboBoxItem item && item.Tag is string rootPath && !string.IsNullOrEmpty(rootPath))
         {
             _txtCustomFolderPath.Text = rootPath;
@@ -1170,7 +1296,7 @@ public partial class MainWindow
 
             UpdateDepotMetrics();
 
-            // Auto scan this drive
+            // Auto scan ONLY the selected path cleanly
             _ = ScanUsbDepotDirectoryAsync();
         }
     }
@@ -1185,12 +1311,183 @@ public partial class MainWindow
             _txtCustomFolderPath.Text = chosenPath;
             _txtCustomFolderPath.Visibility = Visibility.Visible;
 
-            // Add or select in ComboBox
-            var cbItem = new ComboBoxItem { Content = $"📂 Custom: {chosenPath}", Tag = chosenPath };
-            _cmbUsbDrives.Items.Insert(0, cbItem);
-            _cmbUsbDrives.SelectedIndex = 0;
+            string modelFolder = string.IsNullOrEmpty(_detectedOemModel) ? "PC_Drivers" : SanitizeFileName(_detectedOemModel);
+            _txtExportTargetDir.Text = Path.Combine(chosenPath, "SVLL_Depot", "Drivers", modelFolder);
+
+            // Prevent double concurrent ScanUsbDepotDirectoryAsync triggered by SelectedIndex change
+            _suppressDriveSelectionChanged = true;
+            try
+            {
+                int existingIdx = -1;
+                for (int i = 0; i < _cmbUsbDrives.Items.Count; i++)
+                {
+                    if (_cmbUsbDrives.Items[i] is ComboBoxItem ci && ci.Tag is string tagPath &&
+                        string.Equals(tagPath.TrimEnd('\\'), chosenPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                    {
+                        existingIdx = i;
+                        break;
+                    }
+                }
+
+                if (existingIdx >= 0)
+                {
+                    _cmbUsbDrives.SelectedIndex = existingIdx;
+                }
+                else
+                {
+                    var cbItem = new ComboBoxItem { Content = $"📂 Custom: {chosenPath}", Tag = chosenPath };
+                    _cmbUsbDrives.Items.Insert(0, cbItem);
+                    _cmbUsbDrives.SelectedIndex = 0;
+                }
+            }
+            finally
+            {
+                _suppressDriveSelectionChanged = false;
+            }
 
             _ = ScanUsbDepotDirectoryAsync();
+        }
+    }
+
+    private void PickIndividualDepotFiles()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select Specific Installers, Drivers, or Scripts",
+            Multiselect = true,
+            Filter = "Installers, Drivers & Scripts|*.exe;*.msi;*.inf;*.ps1;*.bat;*.cmd;*.reg|All Files (*.*)|*.*"
+        };
+        if (dlg.ShowDialog() != true || dlg.FileNames.Length == 0) return;
+
+        string baseFolder = Path.GetDirectoryName(dlg.FileNames[0]) ?? "";
+        if (!string.IsNullOrEmpty(baseFolder))
+        {
+            _txtCustomFolderPath.Text = baseFolder;
+            _txtCustomFolderPath.Visibility = Visibility.Visible;
+        }
+
+        int added = 0;
+        foreach (string filePath in dlg.FileNames)
+        {
+            if (_allUsbItems.Any(x => string.Equals(x.FullPath, filePath, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            try
+            {
+                var fi = new FileInfo(filePath);
+                if (!fi.Exists) continue;
+                _allUsbItems.Add(CreateDepotItemFromFile(fi, baseFolder));
+                added++;
+            }
+            catch { }
+        }
+
+        ApplyUsbFilter();
+        UpdateDepotMetrics();
+        _lblUsbBatchStatus.Text = added > 0
+            ? $"Added {added} custom file(s) to queue ({_allUsbItems.Count} total)."
+            : "Selected files are already in queue.";
+    }
+
+    private void MoveSelectedUsbItem(int delta)
+    {
+        if (_listUsbItems.SelectedItem is not UsbDepotItem item) return;
+        int oldIdx = _allUsbItems.IndexOf(item);
+        if (oldIdx < 0) return;
+        int newIdx = Math.Clamp(oldIdx + delta, 0, _allUsbItems.Count - 1);
+        if (newIdx == oldIdx) return;
+
+        _allUsbItems.RemoveAt(oldIdx);
+        _allUsbItems.Insert(newIdx, item);
+        ApplyUsbFilter();
+        _listUsbItems.SelectedItem = item;
+    }
+
+    private void RemoveSelectedUsbItem()
+    {
+        if (_listUsbItems.SelectedItem is not UsbDepotItem item) return;
+        _allUsbItems.Remove(item);
+        ApplyUsbFilter();
+        UpdateDepotMetrics();
+    }
+
+    private static string GetUsbPresetsFilePath()
+    {
+        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SVLL_IT_Workstation");
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "usb_depot_profiles.json");
+    }
+
+    private void SaveCustomDepotPreset()
+    {
+        if (_allUsbItems.Count == 0)
+        {
+            MessageBox.Show("Scan a folder or add files before saving a queue preset.", "Preset", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            var preset = new SavedUsbDepotPreset
+            {
+                ProfileName = $"Depot Preset ({DateTime.Now:MMM dd HH:mm})",
+                SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                RootPath = _txtCustomFolderPath?.Text?.Trim() ?? "",
+                IncludeSubfolders = _chkIncludeSubfolders?.IsChecked == true,
+                Entries = _allUsbItems.Select(x => new SavedUsbDepotPresetEntry
+                {
+                    FullPath = x.FullPath,
+                    IsSelected = x.IsSelected,
+                    SilentCommand = x.SilentCommand,
+                    CategoryBadge = x.CategoryBadge,
+                    CategoryColor = x.CategoryColor
+                }).ToList()
+            };
+            File.WriteAllText(GetUsbPresetsFilePath(), JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }));
+            MessageBox.Show($"Saved custom USB Depot queue preset ({preset.Entries.Count} items, order & switches preserved).", "Preset Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Failed saving preset: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void LoadCustomDepotPreset()
+    {
+        try
+        {
+            string pPath = GetUsbPresetsFilePath();
+            if (!File.Exists(pPath))
+            {
+                MessageBox.Show("No saved USB Depot queue preset found yet. Configure a queue and click 'Save Queue Preset'.", "No Preset", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var preset = JsonSerializer.Deserialize<SavedUsbDepotPreset>(File.ReadAllText(pPath));
+            if (preset == null || preset.Entries.Count == 0) return;
+
+            _allUsbItems.Clear();
+            string baseDir = preset.RootPath ?? "";
+            foreach (var e in preset.Entries)
+            {
+                if (!File.Exists(e.FullPath)) continue;
+                var item = CreateDepotItemFromFile(new FileInfo(e.FullPath), string.IsNullOrEmpty(baseDir) ? (Path.GetDirectoryName(e.FullPath) ?? "") : baseDir);
+                item.IsSelected = e.IsSelected;
+                if (!string.IsNullOrWhiteSpace(e.SilentCommand)) item.SilentCommand = e.SilentCommand;
+                if (!string.IsNullOrWhiteSpace(e.CategoryBadge)) item.CategoryBadge = e.CategoryBadge;
+                if (!string.IsNullOrWhiteSpace(e.CategoryColor)) item.CategoryColor = e.CategoryColor;
+                _allUsbItems.Add(item);
+            }
+
+            if (!string.IsNullOrEmpty(baseDir))
+            {
+                _txtCustomFolderPath.Text = baseDir;
+                _txtCustomFolderPath.Visibility = Visibility.Visible;
+            }
+            ApplyUsbFilter();
+            UpdateDepotMetrics();
+            _lblUsbBatchStatus.Text = $"Loaded preset '{preset.ProfileName}' with {_allUsbItems.Count} existing item(s).";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Failed loading preset: {ex.Message}", "Load Error", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -1263,46 +1560,108 @@ public partial class MainWindow
 
     private async Task ScanUsbDepotDirectoryAsync()
     {
-        string rootPath = _txtCustomFolderPath.Text.Trim();
+        string rootPath = _txtCustomFolderPath?.Text?.Trim() ?? "";
         if (string.IsNullOrEmpty(rootPath) || !Directory.Exists(rootPath)) return;
+
+        bool includeSubfolders = _chkIncludeSubfolders?.IsChecked == true;
+        int maxDepth = includeSubfolders ? 5 : 0;
+
+        _usbScanCts?.Cancel();
+        _usbScanCts = new CancellationTokenSource();
+        var token = _usbScanCts.Token;
+        long scanSeq = Interlocked.Increment(ref _usbScanSeq);
 
         _progUsbBatch.Visibility = Visibility.Visible;
         _progUsbBatch.IsIndeterminate = true;
-        _lblUsbBatchStatus.Text = $"Scanning '{rootPath}' for software packages, drivers, and scripts...";
+        _lblUsbBatchStatus.Text = includeSubfolders
+            ? $"Scanning '{rootPath}' (and subfolders) for software, drivers & scripts..."
+            : $"Scanning '{rootPath}' (selected folder only)...";
 
-        _allUsbItems.Clear();
-
-        await Task.Run(() =>
+        var scanned = await Task.Run(() =>
         {
+            var results = new List<UsbDepotItem>();
             try
             {
+                if (token.IsCancellationRequested) return results;
+
+                if (SvllNativeCore.TryScanUsbDepot(rootPath, includeSubfolders, ".msi;.exe;.inf;.ps1;.bat;.cmd;.reg", out var nativeEntries))
+                {
+                    foreach (var ne in nativeEntries)
+                    {
+                        if (token.IsCancellationRequested) break;
+                        var item = CreateDepotItemFromNativeEntry(ne, rootPath);
+                        results.Add(item);
+                    }
+                    return results;
+                }
+
                 var dirInfo = new DirectoryInfo(rootPath);
                 var searchExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ".msi", ".exe", ".inf", ".ps1", ".bat", ".cmd"
+                    ".msi", ".exe", ".inf", ".ps1", ".bat", ".cmd", ".reg"
                 };
 
-                // Directories to skip
                 var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
                     "$RECYCLE.BIN", "System Volume Information", ".git", ".vs", "Windows", "Program Files", "Program Files (x86)"
                 };
 
-                ScanDirectoryRecursive(dirInfo, rootPath, searchExtensions, skipDirs, _allUsbItems, 0, 5);
+                ScanDirectoryRecursive(dirInfo, rootPath, searchExtensions, skipDirs, results, 0, maxDepth);
             }
             catch (Exception ex)
             {
                 Dispatcher.Invoke(() => Log($"[USB SCAN ERROR] {ex.Message}"));
             }
-        });
+            return results;
+        }, token);
+
+        if (token.IsCancellationRequested || scanSeq != Volatile.Read(ref _usbScanSeq))
+        {
+            return;
+        }
+
+        _allUsbItems.Clear();
+        _allUsbItems.AddRange(scanned);
 
         _progUsbBatch.IsIndeterminate = false;
         _progUsbBatch.Visibility = Visibility.Collapsed;
 
         ApplyUsbFilter();
         UpdateDepotMetrics();
-        _lblUsbBatchStatus.Text = $"Scan complete. Found {_allUsbItems.Count} package(s) on depot.";
-        Log($"[USB DEPOT] Scanned {rootPath}: found {_allUsbItems.Count} deployable packages.");
+        string scopeDesc = includeSubfolders ? "including subfolders" : "selected folder only";
+        _lblUsbBatchStatus.Text = $"Scan complete ({scopeDesc}). Showing {_allUsbItems.Count} package(s) from selected folder.";
+        Log($"[USB DEPOT] Scanned {rootPath} ({scopeDesc}): found {_allUsbItems.Count} deployable packages.");
+    }
+
+    private UsbDepotItem CreateDepotItemFromNativeEntry(SvllNativeCore.NativeDepotEntry ne, string rootPath)
+    {
+        var fi = new FileInfo(ne.FullPath);
+        var item = CreateDepotItemFromFile(fi, rootPath);
+        if (string.Equals(ne.Extension, ".exe", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(ne.InstallerHint))
+        {
+            switch (ne.InstallerHint)
+            {
+                case "inno":
+                    item.SilentCommand = $"\"{ne.FullPath}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-";
+                    item.InstallerType = "Inno Setup";
+                    item.CategoryBadge = "[INNO]";
+                    item.CategoryColor = "#0284C7";
+                    break;
+                case "nsis":
+                    item.SilentCommand = $"\"{ne.FullPath}\" /S";
+                    item.InstallerType = "NSIS Setup";
+                    item.CategoryBadge = "[NSIS]";
+                    item.CategoryColor = "#06B6D4";
+                    break;
+                case "installshield":
+                    item.SilentCommand = $"\"{ne.FullPath}\" /s /v\"/qn /norestart\"";
+                    item.InstallerType = "InstallShield";
+                    item.CategoryBadge = "[ISHIELD]";
+                    item.CategoryColor = "#8B5CF6";
+                    break;
+            }
+        }
+        return item;
     }
 
     private void ScanDirectoryRecursive(DirectoryInfo dir, string rootPath, HashSet<string> validExts, HashSet<string> skipDirs, List<UsbDepotItem> items, int depth, int maxDepth)
@@ -1416,6 +1775,15 @@ public partial class MainWindow
                 item.InstallerType = "Batch Automation Script";
                 item.SilentCommand = $"cmd.exe /c call \"{f.FullName}\"";
                 item.InteractiveCommand = $"cmd.exe /k call \"{f.FullName}\"";
+                break;
+
+            case ".reg":
+                item.Category = UsbItemCategory.Script;
+                item.CategoryBadge = "[REG]";
+                item.CategoryColor = "#0D9488"; // Teal
+                item.InstallerType = "Windows Registry Merge";
+                item.SilentCommand = $"reg.exe import \"{f.FullName}\"";
+                item.InteractiveCommand = $"regedit.exe \"{f.FullName}\"";
                 break;
 
             case ".exe":
@@ -1557,6 +1925,7 @@ public partial class MainWindow
     private void ApplyUsbFilter()
     {
         string query = _txtUsbSearch?.Text?.Trim().ToLowerInvariant() ?? "";
+        string extFilter = _activeExtFilter ?? "ALL EXT";
 
         var filtered = _allUsbItems.Where(it =>
         {
@@ -1564,6 +1933,20 @@ public partial class MainWindow
             if (_activeUsbFilter == "SOFTWARE" && it.Category != UsbItemCategory.Software) return false;
             if (_activeUsbFilter == "DRIVERS" && it.Category != UsbItemCategory.Driver) return false;
             if (_activeUsbFilter == "SCRIPTS" && it.Category != UsbItemCategory.Script) return false;
+
+            // Extension filter
+            if (extFilter != "ALL EXT")
+            {
+                string ext = (it.Extension ?? "").ToLowerInvariant();
+                if (extFilter == ".bat/.cmd")
+                {
+                    if (ext != ".bat" && ext != ".cmd") return false;
+                }
+                else if (ext != extFilter)
+                {
+                    return false;
+                }
+            }
 
             // Search query
             if (!string.IsNullOrEmpty(query))

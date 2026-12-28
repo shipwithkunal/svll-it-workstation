@@ -876,7 +876,7 @@ public class FileeOrganizerWindow : Window
         };
         foreach (var c in candidates)
         {
-            if (File.Exists(c))
+            if (File.Exists(c) && new FileInfo(c).Length > 2_000_000)
             {
                 try
                 {
@@ -891,6 +891,10 @@ public class FileeOrganizerWindow : Window
                 }
             }
         }
-        MessageBox.Show("Native Filee.exe not found in tools directory.", "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+        LogFilee("SVLL Filee Organizer & Converter runs natively in-app with Rust storage acceleration.");
+        if (MessageBox.Show("All Filee local image conversion, duplicate scan, and smart organization tools run natively inside this fast window!\n\nOpen the upstream Filee GitHub page?", "Built-In Native Engine Active", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+        {
+            try { Process.Start(new ProcessStartInfo("https://github.com/KnifeLemon/Filee/releases") { UseShellExecute = true }); } catch { }
+        }
     }
 }

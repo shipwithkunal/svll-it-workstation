@@ -41,33 +41,25 @@ public partial class MainWindow
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "WINDOWS OS DEBLOAT & SYSTEM OPTIMIZATIONS",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 6)
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "Applies enterprise debloat policies, disables intrusive background telemetry services, removes consumer UWP provisioned bloat, and enables power-user desktop tweaks.",
-            FontSize = 11,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "WINDOWS OS DEBLOAT & SYSTEM OPTIMIZATIONS",
+            "4 ENTERPRISE TWEAKS",
+            "Applies enterprise debloat policies, disables intrusive background telemetry services, removes consumer UWP provisioned bloat, and enables power-user desktop tweaks."));
 
-        sp.Children.Add(CreateToolRow("Apply Essential Fleet Tweaks", "Disables telemetry, Bing web search in Start, enables file extensions in Explorer, and enables 'End Task' right-click on the taskbar.",
-            async () => await ApplyEssentialTweaksAsync(), "Apply Tweaks"));
-
-        sp.Children.Add(CreateToolRow("Remove Consumer UWP Bloatware", "Purges non-essential provisioned AppX packages (Xbox, Solitaire, Feedback Hub, Zune, Bing News, Cortana) across all user profiles.",
-            async () => await RemoveUwpBloatwareAsync(), "Purge Bloatware"));
-
-        sp.Children.Add(CreateToolRow("Launch Chris Titus Tech Windows Utility (CTT)", "Launches the official community-standard WinUtil suite via PowerShell execution.",
-            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"irm https://christitus.com/win | iex\""), "Launch CTT"));
-
-        sp.Children.Add(CreateToolRow("Launch Microsoft Activation Scripts (MAS)", "Launches the open-source Windows & Office HWID KMS activation script.",
-            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"irm https://get.activated.win | iex\""), "Launch MAS"));
+        var tweakGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
+        tweakGrid.Children.Add(CreateEnterpriseActionCard("⚙️", "Apply Essential Fleet Tweaks", "GROUP POLICY",
+            "Disables telemetry, Bing web search in Start, enables file extensions in Explorer, and enables 'End Task' right-click on the taskbar.",
+            async () => await ApplyEssentialTweaksAsync(), "Apply Tweaks", ButtonTone.M3Filled));
+        tweakGrid.Children.Add(CreateEnterpriseActionCard("🧹", "Remove Consumer UWP Bloatware", "APPX PURGE",
+            "Purges non-essential provisioned AppX packages (Xbox, Solitaire, Feedback Hub, Zune, Bing News, Cortana) across all user profiles.",
+            async () => await RemoveUwpBloatwareAsync(), "Purge Bloatware", ButtonTone.M3DangerTonal));
+        tweakGrid.Children.Add(CreateEnterpriseActionCard("🧰", "Launch Chris Titus Tech Windows Utility (CTT)", "WINUTIL",
+            "Launches the official community-standard WinUtil suite via PowerShell execution.",
+            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"irm https://christitus.com/win | iex\""), "Launch CTT", ButtonTone.M3Tonal));
+        tweakGrid.Children.Add(CreateEnterpriseActionCard("🔑", "Launch Microsoft Activation Scripts (MAS)", "ACTIVATION",
+            "Launches the open-source Windows & Office HWID KMS activation script.",
+            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"irm https://get.activated.win | iex\""), "Launch MAS", ButtonTone.M3Outlined));
+        sp.Children.Add(tweakGrid);
 
         card.Child = sp;
         root.Children.Add(card);
@@ -801,40 +793,33 @@ foreach ($b in $bloat) {
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "ENTERPRISE WINDOWS UPDATE POLICIES",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 6)
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "Configure fleet update strategies to prevent unexpected reboots during warehouse operations or enforce critical security patches.",
-            FontSize = 11,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "ENTERPRISE WINDOWS UPDATE POLICIES",
+            "3 POLICY PROFILES",
+            "Configure fleet update strategies to prevent unexpected reboots during warehouse operations or enforce critical security patches."));
 
-        sp.Children.Add(CreateToolRow("Apply Recommended Corporate Update Profile", "Applies scheduled updates, delays feature upgrades for 30 days to ensure stability, and sets active hours to 7 AM - 9 PM.",
+        var wuGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) };
+        wuGrid.Children.Add(CreateEnterpriseActionCard("🏢", "Apply Recommended Corporate Update Profile", "RECOMMENDED",
+            "Applies scheduled updates, delays feature upgrades for 30 days to ensure stability, and sets active hours to 7 AM - 9 PM.",
             async () =>
             {
                 await ExecuteAsync("reg.exe", "add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU\" /v AUOptions /t REG_DWORD /d 3 /f");
                 await ExecuteAsync("reg.exe", "add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU\" /v ScheduledInstallDay /t REG_DWORD /d 0 /f");
                 Log("[UPDATE] Applied Recommended corporate update profile.");
-            }, "Apply Recommended"));
+            }, "Apply Recommended", ButtonTone.M3Filled));
 
-        sp.Children.Add(CreateToolRow("Apply Factory Default Update Policy", "Removes custom group policies and restores standard consumer Windows Update automation.",
+        wuGrid.Children.Add(CreateEnterpriseActionCard("↩️", "Apply Factory Default Update Policy", "DEFAULT",
+            "Removes custom group policies and restores standard consumer Windows Update automation.",
             async () =>
             {
                 await ExecuteAsync("reg.exe", "delete \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\" /f");
                 await ExecuteAsync("sc.exe", "config wuauserv start= auto");
                 await ExecuteAsync("sc.exe", "start wuauserv");
                 Log("[UPDATE] Restored default Windows Update policy.");
-            }, "Restore Default"));
+            }, "Restore Default", ButtonTone.M3Tonal));
 
-        sp.Children.Add(CreateToolRow("Block / Disable Windows Update Service", "Disables the Windows Update service (wuauserv) and Delivery Optimization to stop background bandwidth consumption.",
+        wuGrid.Children.Add(CreateEnterpriseActionCard("🛑", "Block / Disable Windows Update Service", "LOCKDOWN",
+            "Disables the Windows Update service (wuauserv) and Delivery Optimization to stop background bandwidth consumption.",
             async () =>
             {
                 await ExecuteAsync("sc.exe", "stop wuauserv");
@@ -842,7 +827,8 @@ foreach ($b in $bloat) {
                 await ExecuteAsync("sc.exe", "stop dosvc");
                 await ExecuteAsync("sc.exe", "config dosvc start= disabled");
                 Log("[UPDATE] Windows Update service stopped and disabled.");
-            }, "Block Updates"));
+            }, "Block Updates", ButtonTone.M3DangerTonal));
+        sp.Children.Add(wuGrid);
 
         card.Child = sp;
         root.Children.Add(card);
@@ -1552,35 +1538,28 @@ foreach ($b in $bloat) {
         };
         var granularStack = new StackPanel();
 
-        granularStack.Children.Add(new TextBlock
-        {
-            Text = "INDIVIDUAL RESOURCE ACTIONS",
-            FontSize = 12,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 10)
-        });
+        granularStack.Children.Add(CreateSectionSubheaderBar(
+            "INDIVIDUAL RESOURCE ACTIONS",
+            "4 GRANULAR ENGINE CARDS",
+            "Target individual CPU, working-set RAM, bloatware cleanup, and shell restart actions on demand."));
 
-        granularStack.Children.Add(CreateToolRow(
-            "Trim Application Working Sets (Flush RAM Only)",
+        var granularGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
+        granularGrid.Children.Add(CreateEnterpriseActionCard("🧠", "Trim Application Working Sets (Flush RAM Only)", "RUST NATIVE",
             "Sweeps every accessible process and releases unused standby memory allocations back to physical RAM.",
             async () => await ExecuteTurboBoostAsync(trimWorkingSets: true, terminateBloat: false, optimizeCpu: false, cleanTemps: false),
-            "Trim Memory"));
+            "Trim Memory", ButtonTone.M3Filled));
 
-        granularStack.Children.Add(CreateToolRow(
-            "Terminate Non-Essential Bloatware Tasks Only",
+        granularGrid.Children.Add(CreateEnterpriseActionCard("🗑️", "Terminate Non-Essential Bloatware Tasks Only", "PROCESS CLEAN",
             "Forcefully terminates safe-to-kill background updaters, diagnostics runners, and consumer telemetry tasks.",
             async () => await ExecuteTurboBoostAsync(trimWorkingSets: false, terminateBloat: true, optimizeCpu: false, cleanTemps: false),
-            "Kill Bloat"));
+            "Kill Bloat", ButtonTone.M3DangerTonal));
 
-        granularStack.Children.Add(CreateToolRow(
-            "Unlock & Activate Ultimate Performance CPU Plan",
+        granularGrid.Children.Add(CreateEnterpriseActionCard("⚡", "Unlock & Activate Ultimate Performance CPU Plan", "POWERCFG",
             "Sets processor minimum/maximum frequency to 100% and unparks CPU cores to eliminate workload micro-stuttering.",
             async () => await ExecuteTurboBoostAsync(trimWorkingSets: false, terminateBloat: false, optimizeCpu: true, cleanTemps: false),
-            "Set Power Plan"));
+            "Set Power Plan", ButtonTone.M3Tonal));
 
-        granularStack.Children.Add(CreateToolRow(
-            "Restart Windows Explorer Shell",
+        granularGrid.Children.Add(CreateEnterpriseActionCard("🔄", "Restart Windows Explorer Shell", "DESKTOP SHELL",
             "Terminates hung or memory-leaking explorer.exe instances and cleanly restarts the desktop taskbar shell.",
             async () =>
             {
@@ -1590,7 +1569,8 @@ foreach ($b in $bloat) {
                 Process.Start("explorer.exe");
                 Log("[TURBO BOOST] Windows Explorer relaunched cleanly.");
             },
-            "Restart Shell"));
+            "Restart Shell", ButtonTone.M3Outlined));
+        granularStack.Children.Add(granularGrid);
 
         granularCard.Child = granularStack;
         root.Children.Add(granularCard);

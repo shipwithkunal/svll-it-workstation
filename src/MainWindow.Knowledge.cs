@@ -785,8 +785,8 @@ public partial class MainWindow
             card.MouseDown += (s, e) => onSelect(currentItem);
             if (!isSelected)
             {
-                card.MouseEnter += (s, e) => card.Background = new SolidColorBrush(Color.FromRgb(248, 250, 252));
-                card.MouseLeave += (s, e) => card.Background = Brushes.White;
+                card.MouseEnter += (s, e) => card.Background = BgCardAlt;
+                card.MouseLeave += (s, e) => card.Background = BgCard;
             }
 
             container.Children.Add(card);
@@ -1058,56 +1058,71 @@ public partial class MainWindow
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "DISK CLEANUP & SYSTEM TEMP PURGE",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 6)
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "Purge accumulated junk files, temporary build caches, Windows prefetch, and empty the Recycle Bin.",
-            FontSize = 11,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "DISK CLEANUP & SYSTEM TEMP PURGE (RUST ACCELERATED)",
+            "5 CLEANUP TOOLS",
+            "Purge accumulated junk files, temporary build caches, Windows prefetch, and empty the Recycle Bin using native Rust traversal."));
 
-        sp.Children.Add(CreateToolRow("Purge User Temporary Files (%TEMP%)", "Deletes temporary session files accumulated in the current user AppData\\Local\\Temp directory.",
+        var lblUserTempSize = new TextBlock { Text = "📊 Scanning %TEMP%...", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = SvllBlue };
+        var lblSysTempSize = new TextBlock { Text = "📊 Scanning C:\\Windows\\Temp...", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = SvllBlue };
+        var lblPrefetchSize = new TextBlock { Text = "📊 Scanning C:\\Windows\\Prefetch...", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = SvllBlue };
+
+        var cleanGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
+        cleanGrid.Children.Add(CreateEnterpriseActionCard("🗂️", "Purge User Temporary Files (%TEMP%)", "USER CACHE",
+            "Deletes temporary session files accumulated in the current user AppData\\Local\\Temp directory.",
             () => Task.Run(() =>
             {
-                Log("\n[CLEANUP] Cleaning User Temp directory...");
+                Log("\n[CLEANUP] Cleaning User Temp directory (Rust Engine)...");
                 CleanDirectory(Path.GetTempPath());
                 Log("[CLEANUP] User Temp cleanup finished.");
-            }), "Clean %TEMP%"));
+                Dispatcher.Invoke(() => lblUserTempSize.Text = "✔ Reclaimed: Temp cache purged");
+            }), "Clean %TEMP%", ButtonTone.M3Filled, lblUserTempSize));
 
-        sp.Children.Add(CreateToolRow("Purge Windows System Temp (C:\\Windows\\Temp)", "Cleans system-wide installers and temporary files created by background services.",
+        cleanGrid.Children.Add(CreateEnterpriseActionCard("🧹", "Purge Windows System Temp (C:\\Windows\\Temp)", "SYSTEM TEMP",
+            "Cleans system-wide installers and temporary files created by background services.",
             () => Task.Run(() =>
             {
-                Log("\n[CLEANUP] Cleaning Windows System Temp directory...");
+                Log("\n[CLEANUP] Cleaning Windows System Temp directory (Rust Engine)...");
                 CleanDirectory(@"C:\Windows\Temp");
                 Log("[CLEANUP] System Temp cleanup finished.");
-            }), "Clean System Temp"));
+                Dispatcher.Invoke(() => lblSysTempSize.Text = "✔ Reclaimed: System temp purged");
+            }), "Clean System Temp", ButtonTone.M3Tonal, lblSysTempSize));
 
-        sp.Children.Add(CreateToolRow("Purge Windows Prefetch", "Deletes obsolete application prefetch execution records in C:\\Windows\\Prefetch.",
+        cleanGrid.Children.Add(CreateEnterpriseActionCard("⚡", "Purge Windows Prefetch", "PREFETCH",
+            "Deletes obsolete application prefetch execution records in C:\\Windows\\Prefetch.",
             () => Task.Run(() =>
             {
                 Log("\n[CLEANUP] Cleaning Windows Prefetch directory...");
                 CleanDirectory(@"C:\Windows\Prefetch");
                 Log("[CLEANUP] Prefetch cleanup finished.");
-            }), "Clean Prefetch"));
+                Dispatcher.Invoke(() => lblPrefetchSize.Text = "✔ Reclaimed: Prefetch records cleared");
+            }), "Clean Prefetch", ButtonTone.M3Tonal, lblPrefetchSize));
 
-        sp.Children.Add(CreateToolRow("Empty Windows Recycle Bin", "Permanently empties all deleted files across all physical drive Recycle Bins.",
+        cleanGrid.Children.Add(CreateEnterpriseActionCard("🗑️", "Empty Windows Recycle Bin", "ALL DRIVES",
+            "Permanently empties all deleted files across all physical drive Recycle Bins.",
             () => Task.Run(() =>
             {
                 Log("\n[CLEANUP] Emptying Windows Recycle Bin...");
                 SHEmptyRecycleBin(IntPtr.Zero, null!, 7);
                 Log("[CLEANUP] Recycle Bin emptied.");
-            }), "Empty Bin"));
+            }), "Empty Bin", ButtonTone.M3DangerTonal));
 
-        sp.Children.Add(CreateToolRow("Launch Cleanmgr GUI", "Opens native Windows Disk Cleanup utility for deep system volume analysis.",
-            () => Task.Run(() => OpenTool("cleanmgr.exe")), "Open Cleanmgr"));
+        cleanGrid.Children.Add(CreateEnterpriseActionCard("🪟", "Launch Cleanmgr GUI", "WINDOWS TOOL",
+            "Opens native Windows Disk Cleanup utility for deep system volume analysis.",
+            () => Task.Run(() => OpenTool("cleanmgr.exe")), "Open Cleanmgr", ButtonTone.M3Outlined));
+        sp.Children.Add(cleanGrid);
+
+        // Live Rust pre-scan so tech sees exact reclaimable size immediately
+        _ = Task.Run(() =>
+        {
+            string FormatMb(ulong bytes) => bytes >= 1073741824UL ? $"{bytes / 1073741824.0:0.2} GB" : $"{bytes / 1048576.0:0.1} MB";
+            if (SvllNativeCore.TryScanStorage(Path.GetTempPath(), uint.MaxValue, 4, out var s1) && s1 != null)
+                Dispatcher.Invoke(() => lblUserTempSize.Text = $"📊 Reclaimable: {FormatMb(s1.TotalBytes)} ({s1.FileCount:N0} files)");
+            if (SvllNativeCore.TryScanStorage(@"C:\Windows\Temp", uint.MaxValue, 4, out var s2) && s2 != null)
+                Dispatcher.Invoke(() => lblSysTempSize.Text = $"📊 Reclaimable: {FormatMb(s2.TotalBytes)} ({s2.FileCount:N0} files)");
+            if (SvllNativeCore.TryScanStorage(@"C:\Windows\Prefetch", uint.MaxValue, 2, out var s3) && s3 != null)
+                Dispatcher.Invoke(() => lblPrefetchSize.Text = $"📊 Reclaimable: {FormatMb(s3.TotalBytes)} ({s3.FileCount:N0} files)");
+        });
 
         card.Child = sp;
         root.Children.Add(card);
@@ -1121,6 +1136,7 @@ public partial class MainWindow
         try
         {
             if (!Directory.Exists(path)) return;
+            if (SvllNativeCore.TryPurgePaths(new[] { path }, out _)) return;
             var dir = new DirectoryInfo(path);
             foreach (var f in dir.GetFiles())
             {

@@ -159,7 +159,8 @@ public partial class MainWindow
             Content = "🔄 Refresh Scan",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -236,7 +237,8 @@ public partial class MainWindow
         {
             Height = 360,
             BorderThickness = new Thickness(0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             FontSize = 11
         };
 
@@ -333,20 +335,27 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
-        btnHash.Click += (s, e) =>
+        btnHash.Click += async (s, e) =>
         {
             if (_listProcessShield.SelectedItem is ProcessThreatItem item && File.Exists(item.Path))
             {
                 try
                 {
-                    using var sha = SHA256.Create();
-                    using var stream = File.OpenRead(item.Path);
-                    byte[] hash = sha.ComputeHash(stream);
-                    string hashStr = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+                    string targetPath = item.Path;
+                    string hashStr = await Task.Run(() =>
+                    {
+                        if (SvllNativeCore.TryComputeSha256(targetPath, out var rustHash) && !string.IsNullOrEmpty(rustHash))
+                            return rustHash;
+                        using var sha = SHA256.Create();
+                        using var stream = File.OpenRead(targetPath);
+                        byte[] hash = sha.ComputeHash(stream);
+                        return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+                    });
                     Clipboard.SetText(hashStr);
                     MessageBox.Show($"Executable SHA-256:\n{hashStr}\n\n(Copied to clipboard)", "Hash Calculated", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
@@ -363,7 +372,8 @@ public partial class MainWindow
             Content = "🌐 VirusTotal Threat Lookup",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -397,6 +407,65 @@ public partial class MainWindow
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData).ToLowerInvariant();
 
             var list = new List<ProcessThreatItem>();
+
+            if (SvllNativeCore.TryScanProcesses(hashSuspicious: true, out var nativeProcs) && nativeProcs.Count > 0)
+            {
+                foreach (var np in nativeProcs)
+                {
+                    string procShort = np.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                        ? np.Name[..^4]
+                        : np.Name;
+                    string path = np.ExePath ?? "";
+                    string lowerPath = path.ToLowerInvariant();
+                    string risk = "Normal";
+                    string reason = "Standard Windows / Trusted Binary";
+                    string shaSuffix = string.IsNullOrEmpty(np.Sha256) ? "" : $" [SHA256:{np.Sha256[..Math.Min(12, np.Sha256.Length)]}...]";
+
+                    if (!string.IsNullOrEmpty(lowerPath))
+                    {
+                        if (lowerPath.StartsWith(tempDir))
+                        {
+                            risk = "🚨 THREAT";
+                            reason = "Running from %TEMP% directory" + shaSuffix;
+                        }
+                        else if (lowerPath.StartsWith(appData) || lowerPath.StartsWith(localAppData))
+                        {
+                            if (!lowerPath.Contains("svll") && !lowerPath.Contains("antigravity"))
+                            {
+                                risk = "⚠️ SUSPICIOUS";
+                                reason = "User profile AppData binary execution" + shaSuffix;
+                            }
+                        }
+                        else if (lowerPath.Contains("downloads"))
+                        {
+                            risk = "⚠️ SUSPICIOUS";
+                            reason = "Executed directly from Downloads folder" + shaSuffix;
+                        }
+                        else if (procShort.Equals("cmd", StringComparison.OrdinalIgnoreCase) || procShort.Equals("powershell", StringComparison.OrdinalIgnoreCase))
+                        {
+                            risk = "⚠️ SUSPICIOUS";
+                            reason = "Active scripting interpreter host";
+                        }
+                    }
+
+                    list.Add(new ProcessThreatItem
+                    {
+                        Id = unchecked((int)np.Pid),
+                        Name = procShort,
+                        Path = path,
+                        WorkingSetMb = np.MemoryMb,
+                        RiskLevel = risk,
+                        RiskReason = reason
+                    });
+                }
+
+                Dispatcher.Invoke(() =>
+                {
+                    _allProcessThreats.AddRange(list.OrderByDescending(x => x.RiskLevel.StartsWith("🚨")).ThenByDescending(x => x.RiskLevel.StartsWith("⚠️")).ThenByDescending(x => x.WorkingSetMb));
+                    FilterProcessList();
+                });
+                return;
+            }
 
             foreach (var p in Process.GetProcesses())
             {
@@ -628,7 +697,8 @@ public partial class MainWindow
             Content = "🔄 Re-Audit",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -991,7 +1061,8 @@ public partial class MainWindow
             Content = "🔄 Enumerate USB Drives",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center
@@ -1126,7 +1197,8 @@ public partial class MainWindow
             Height = 200,
             BorderThickness = new Thickness(1),
             BorderBrush = BorderMuted,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             FontSize = 11
         };
 
@@ -1309,7 +1381,8 @@ public partial class MainWindow
             Content = "🔄 Refresh Sockets",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand,
             VerticalAlignment = VerticalAlignment.Center
@@ -1373,7 +1446,8 @@ public partial class MainWindow
         {
             Height = 360,
             BorderThickness = new Thickness(0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             FontSize = 11
         };
 
@@ -1438,7 +1512,8 @@ public partial class MainWindow
             Content = "🛑 Block Foreign IP in Windows Firewall",
             FontSize = 11,
             Padding = new Thickness(12, 6, 12, 6),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -2321,7 +2396,8 @@ public partial class MainWindow
         {
             Height = 320,
             BorderThickness = new Thickness(0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             FontSize = 11
         };
 

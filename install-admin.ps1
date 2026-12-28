@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Admin Workstation Automated Installer
-# Target: SVLL IT Support Workstation (Admin Edition v1.6.3)
+# Target: SVLL IT Support Workstation (Admin Edition v1.6.4)
 # Developed by: Kunal Turkar
 # Works both inside HQ/Branch LAN and on any external internet network.
 # =========================================================================
@@ -32,7 +32,7 @@ function Invoke-FastRest([string]$Uri, [int]$TimeoutMs = 2000) {
         $req.Method = "GET"
         $req.Timeout = $TimeoutMs
         $req.ReadWriteTimeout = $TimeoutMs
-        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $req.UserAgent = "SVLL-Installer/1.6.4"
         $resp = $req.GetResponse()
         try {
             $sr = New-Object System.IO.StreamReader($resp.GetResponseStream())
@@ -56,7 +56,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
         $req.MaximumAutomaticRedirections = 10
         $req.Timeout = $ConnectTimeoutMs
         $req.ReadWriteTimeout = $ReadTimeoutMs
-        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $req.UserAgent = "SVLL-Installer/1.6.4"
         $resp = $req.GetResponse()
         try {
             $inStream = $resp.GetResponseStream()
@@ -70,7 +70,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
             finally {
                 $outStream.Close()
             }
-            return (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 20000000)
+            return (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 15000000)
         }
         finally {
             $resp.Close()
@@ -85,7 +85,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - ADMIN CONSOLE DEPLOYMENT" -ForegroundColor Cyan
-Write-Host "   Version: Admin Edition v1.6.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: Admin Edition v1.6.4 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Fast Multi-Network Discovery (LAN + Pan-India Tailscale WAN + GitHub)
@@ -137,9 +137,9 @@ Write-Host "[+] Configured Admin Security & roaming-ready Relay profile ($config
 
 # 4. Build smart download list (skip dead LAN URLs when outside LAN)
 Write-Host "`n[+] Preparing SVLL Workstation Admin Edition upgrade..." -ForegroundColor Cyan
-$targetVer = "1.6.3"
+$targetVer = "1.6.4"
 try {
-    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.3" }
+    $metaVer = if ($verMeta -and $verMeta.adminVersion) { [string]$verMeta.adminVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.4" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }

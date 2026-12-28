@@ -402,25 +402,44 @@ public static class NvrStreamHelper
             return result;
         }
 
-        // 1. ICMP Ping Test
-        try
-        {
-            using var ping = new Ping();
-            var reply = await ping.SendPingAsync(host, 1500);
-            if (reply.Status == IPStatus.Success)
-            {
-                result.PingSuccess = true;
-                result.PingLatencyMs = reply.RoundtripTime;
-            }
-        }
-        catch { }
-
-        // 2. TCP Port Tests (HTTP Port & RTSP Port)
+        // 1. ICMP Ping Test + TCP Port Tests (Native Rust fast-path)
         int httpPort = device.HttpPort > 0 ? device.HttpPort : 80;
         int rtspPort = device.RtspPort > 0 ? device.RtspPort : 554;
 
-        result.HttpPortOpen = await CheckTcpPortAsync(host, httpPort, 2000);
-        result.RtspPortOpen = await CheckTcpPortAsync(host, rtspPort, 2000);
+        if (SvllNativeCore.TryProbeHostsIcmp(new[] { host }, 900, out var icmpList) && icmpList.Count == 1)
+        {
+            result.PingSuccess = icmpList[0].Reachable;
+            result.PingLatencyMs = icmpList[0].LatencyMs;
+            bool[]? tcpFlags = SvllNativeCore.TryProbeTcpBatch(new[] { $"{host}:{httpPort}", $"{host}:{rtspPort}" }, 900);
+            if (tcpFlags != null && tcpFlags.Length == 2)
+            {
+                result.HttpPortOpen = tcpFlags[0];
+                result.RtspPortOpen = tcpFlags[1];
+            }
+            else
+            {
+                result.HttpPortOpen = await CheckTcpPortAsync(host, httpPort, 1500);
+                result.RtspPortOpen = await CheckTcpPortAsync(host, rtspPort, 1500);
+            }
+        }
+        else
+        {
+            try
+            {
+                using var ping = new Ping();
+                var reply = await ping.SendPingAsync(host, 1500);
+                if (reply.Status == IPStatus.Success)
+                {
+                    result.PingSuccess = true;
+                    result.PingLatencyMs = reply.RoundtripTime;
+                }
+            }
+            catch { }
+
+            // 2. TCP Port Tests (HTTP Port & RTSP Port)
+            result.HttpPortOpen = await CheckTcpPortAsync(host, httpPort, 2000);
+            result.RtspPortOpen = await CheckTcpPortAsync(host, rtspPort, 2000);
+        }
 
         // 3. HTTP Auth & Snapshot Test
         try

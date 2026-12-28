@@ -89,8 +89,8 @@ public class ProfileEditorDialog : Window
 		_txtBranch = AddField(stackPanel2, "Branch / Department Tag (e.g. Warehouse 1, Accounts):");
 		Border border = new Border
 		{
-			Background = Brushes.White,
-			BorderBrush = BorderMuted,
+			Background = MainWindow.BgCard,
+			BorderBrush = MainWindow.BorderMuted,
 			BorderThickness = new Thickness(1.0),
 			CornerRadius = new CornerRadius(6.0),
 			Padding = new Thickness(10.0),

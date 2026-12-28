@@ -1496,23 +1496,37 @@ public partial class MainWindow
             double intervalSec = _watchdogPollIntervalSeconds;
             DateTime sweepTimeLocal = DateTime.Now;
 
-            var probeTasks = targetsSnapshot.Select(target => Task.Run(async () =>
+            List<(ContinuousPingTarget target, bool ok, long rtt, string reason)> results;
+            if (SvllNativeCore.TryProbeHostsIcmp(targetsSnapshot.Select(t => t.Host), (uint)timeoutMs, out var nativeProbes)
+                && nativeProbes.Count == targetsSnapshot.Count)
             {
-                try
+                results = new List<(ContinuousPingTarget, bool, long, string)>(targetsSnapshot.Count);
+                for (int idx = 0; idx < targetsSnapshot.Count; idx++)
                 {
-                    using var p = new Ping();
-                    var reply = await p.SendPingAsync(target.Host, timeoutMs, WatchdogPingPayload, WatchdogPingOptions);
-                    if (reply.Status == IPStatus.Success)
-                        return (target, ok: true, rtt: reply.RoundtripTime, reason: "Success");
-                    return (target, ok: false, rtt: -1L, reason: reply.Status.ToString());
+                    var probe = nativeProbes[idx];
+                    results.Add((targetsSnapshot[idx], probe.Reachable, probe.LatencyMs, probe.Reachable ? "Success" : "TimedOut"));
                 }
-                catch (Exception ex)
+            }
+            else
+            {
+                var probeTasks = targetsSnapshot.Select(target => Task.Run(async () =>
                 {
-                    return (target, ok: false, rtt: -1L, reason: ex.InnerException?.Message ?? ex.Message);
-                }
-            })).ToList();
+                    try
+                    {
+                        using var p = new Ping();
+                        var reply = await p.SendPingAsync(target.Host, timeoutMs, WatchdogPingPayload, WatchdogPingOptions);
+                        if (reply.Status == IPStatus.Success)
+                            return (target, ok: true, rtt: reply.RoundtripTime, reason: "Success");
+                        return (target, ok: false, rtt: -1L, reason: reply.Status.ToString());
+                    }
+                    catch (Exception ex)
+                    {
+                        return (target, ok: false, rtt: -1L, reason: ex.InnerException?.Message ?? ex.Message);
+                    }
+                })).ToList();
 
-            var results = await Task.WhenAll(probeTasks);
+                results = (await Task.WhenAll(probeTasks)).ToList();
+            }
 
             bool hasConfirmedOutage = false;
             bool incidentsChanged = false;

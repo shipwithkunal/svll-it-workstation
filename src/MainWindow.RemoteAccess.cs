@@ -852,7 +852,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -1003,7 +1004,8 @@ public partial class MainWindow
         {
             Content = "📁 Direct C$ Share",
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(6, 0, 0, 0),
@@ -1023,7 +1025,8 @@ public partial class MainWindow
         {
             Content = "📡 PowerShell Shell",
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(6, 0, 0, 0),
@@ -1042,7 +1045,8 @@ public partial class MainWindow
         {
             Content = "⚙️ Manage",
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(6, 0, 0, 0),
@@ -1061,7 +1065,8 @@ public partial class MainWindow
         {
             Content = "⚡ Ping",
             FontSize = 11,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(6, 0, 0, 0),

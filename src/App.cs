@@ -104,14 +104,12 @@ public class App : Application
                         {
                             string[] stirlingCandidates = new[]
                             {
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Stirling-PDF", "Stirling-PDF.exe"),
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Stirling-PDF", "StirlingPDF.exe"),
                                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "Stirling-PDF", "Stirling-PDF.exe"),
-                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Stirling-PDF\Stirling-PDF.exe"
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\repo_store\Stirling-PDF\Stirling-PDF.exe"
                             };
                             foreach (var sc in stirlingCandidates)
                             {
-                                if (System.IO.File.Exists(sc))
+                                if (System.IO.File.Exists(sc) && new System.IO.FileInfo(sc).Length > 2_000_000)
                                 {
                                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(sc) });
                                     return;
@@ -124,14 +122,12 @@ public class App : Application
                         {
                             string[] prismCandidates = new[]
                             {
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "prism-download-manager", "prism.exe"),
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "prism-download-manager", "PrismDownloader.exe"),
                                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "prism-download-manager", "prism.exe"),
-                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\prism-download-manager\prism.exe"
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\repo_store\prism-download-manager\prism.exe"
                             };
                             foreach (var pc in prismCandidates)
                             {
-                                if (System.IO.File.Exists(pc))
+                                if (System.IO.File.Exists(pc) && new System.IO.FileInfo(pc).Length > 2_000_000)
                                 {
                                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(pc) });
                                     return;
@@ -149,13 +145,12 @@ public class App : Application
                         {
                             string[] fileeCandidates = new[]
                             {
-                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "Filee", "Filee.exe"),
                                 System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tools", "repo_store", "Filee", "Filee.exe"),
-                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\Filee\Filee.exe"
+                                @"D:\SVLL-WORKSTATION\svll-it-workstation\tools\repo_store\Filee\Filee.exe"
                             };
                             foreach (var fc in fileeCandidates)
                             {
-                                if (System.IO.File.Exists(fc))
+                                if (System.IO.File.Exists(fc) && new System.IO.FileInfo(fc).Length > 2_000_000)
                                 {
                                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(fc) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(fc) });
                                     return;

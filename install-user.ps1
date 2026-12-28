@@ -1,6 +1,6 @@
 # =========================================================================
 # Shree Vasu Logistics Limited - Client Workstation Automated Installer
-# Target: SVLL IT Support Workstation (User Edition v1.6.3)
+# Target: SVLL IT Support Workstation (User Edition v1.6.4)
 # Developed by: Kunal Turkar
 # Works both inside HQ/Branch LAN and on any external internet network.
 # =========================================================================
@@ -12,7 +12,7 @@ $ProgressPreference = "SilentlyContinue"
 $LanRelayUrl = "http://192.168.10.222:5000"
 $WanRelayUrl = "https://dt-asta.tail1b7972.ts.net:8443"
 $GitHubRawScript = "https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1"
-$GitHubReleaseTag = "v1.6.3"
+$GitHubReleaseTag = "v1.6.4"
 
 $ExplicitServerUrl = if ($args -and $args.Count -gt 0) { [string]$args[0] } elseif ($env:SVLL_SERVER_URL) { [string]$env:SVLL_SERVER_URL } else { "" }
 
@@ -33,7 +33,7 @@ function Invoke-FastRest([string]$Uri, [int]$TimeoutMs = 2000) {
         $req.Method = "GET"
         $req.Timeout = $TimeoutMs
         $req.ReadWriteTimeout = $TimeoutMs
-        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $req.UserAgent = "SVLL-Installer/1.6.4"
         $resp = $req.GetResponse()
         try {
             $sr = New-Object System.IO.StreamReader($resp.GetResponseStream())
@@ -57,7 +57,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
         $req.MaximumAutomaticRedirections = 10
         $req.Timeout = $ConnectTimeoutMs
         $req.ReadWriteTimeout = $ReadTimeoutMs
-        $req.UserAgent = "SVLL-Installer/1.6.3"
+        $req.UserAgent = "SVLL-Installer/1.6.4"
         $resp = $req.GetResponse()
         try {
             $inStream = $resp.GetResponseStream()
@@ -71,7 +71,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
             finally {
                 $outStream.Close()
             }
-            return (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 20000000)
+            return (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 15000000)
         }
         finally {
             $resp.Close()
@@ -86,7 +86,7 @@ function Download-FileFast([string]$Uri, [string]$OutFile, [int]$ConnectTimeoutM
 Clear-Host
 Write-Host "=========================================================================" -ForegroundColor Cyan
 Write-Host "   SHREE VASU LOGISTICS LIMITED - WORKSTATION DEPLOYMENT AGENT" -ForegroundColor Cyan
-Write-Host "   Version: User Edition v1.6.3 | Developed by Kunal Turkar" -ForegroundColor Cyan
+Write-Host "   Version: User Edition v1.6.4 | Developed by Kunal Turkar" -ForegroundColor Cyan
 Write-Host "=========================================================================" -ForegroundColor Cyan
 
 # 2. Fast Multi-Network Discovery (LAN + Pan-India Tailscale WAN + GitHub)
@@ -147,9 +147,9 @@ catch { }
 
 # 5. Build smart download list (skip dead LAN URLs when outside LAN so download starts immediately)
 Write-Host "`n[+] Preparing SVLL Workstation User Edition upgrade..." -ForegroundColor Cyan
-$targetVer = "1.6.3"
+$targetVer = "1.6.4"
 try {
-    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.3" }
+    $metaVer = if ($verMeta -and $verMeta.userVersion) { [string]$verMeta.userVersion } elseif ($verMeta -and $verMeta.version) { [string]$verMeta.version } else { "1.6.4" }
     if ([version]($metaVer -replace '[^0-9.]', '') -gt [version]$targetVer) { $targetVer = $metaVer }
 }
 catch { }
@@ -379,7 +379,7 @@ $heartbeatPayload = @{
     DiskFreePercent       = 50.0
     OsVersion             = [Environment]::OSVersion.VersionString
     OsBuild               = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -ErrorAction SilentlyContinue).CurrentBuildNumber
-    AppVersion            = "1.6.3"
+    AppVersion            = "1.6.4"
     AgentEngine           = "NEON/2.0"
     MonitorCount          = 1
     LastSeen              = (Get-Date).ToUniversalTime().ToString("o")
@@ -426,7 +426,7 @@ try {
 catch { }
 
 Write-Host "`n=========================================================================" -ForegroundColor Green
-Write-Host "   [+] INSTALLATION & AUTO-REGISTRATION COMPLETE (v1.6.3)!" -ForegroundColor Green
+Write-Host "   [+] INSTALLATION & AUTO-REGISTRATION COMPLETE (v1.6.4)!" -ForegroundColor Green
 Write-Host "=========================================================================" -ForegroundColor Green
 Write-Host "   Hostname:       $env:COMPUTERNAME" -ForegroundColor White
 Write-Host "   IP Address:     $ip" -ForegroundColor White

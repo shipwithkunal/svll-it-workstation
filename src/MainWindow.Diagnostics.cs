@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -631,36 +631,28 @@ public partial class MainWindow
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "WINDOWS OS FILE SYSTEM INTEGRITY & DISM REPAIR",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 6)
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "Repair corrupted core DLLs, verify system component store health, and schedule volume disk checks.",
-            FontSize = 11,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "WINDOWS OS FILE SYSTEM INTEGRITY & DISM REPAIR",
+            "5 SYSTEM TOOLS",
+            "Repair corrupted core DLLs, verify system component store health, and schedule volume disk checks."));
 
-        sp.Children.Add(CreateToolRow("System File Checker (SFC /scannow)", "Scans integrity of all protected system files and replaces damaged versions with cached originals.",
-            async () => await ExecuteAsync("sfc.exe", "/scannow"), "Run SFC Scan"));
-
-        sp.Children.Add(CreateToolRow("DISM CheckHealth & ScanHealth", "Verifies whether the local Windows component store image contains corrupted payloads.",
-            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /ScanHealth"), "Scan Health"));
-
-        sp.Children.Add(CreateToolRow("DISM RestoreHealth (Full Component Recovery)", "Repairs damaged component store payloads by downloading original payloads from Windows Update.",
-            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /RestoreHealth"), "Restore Health"));
-
-        sp.Children.Add(CreateToolRow("CHKDSK File System Verification (Read-Only)", "Scans volume C: for file system master file table corruption without taking the volume offline.",
-            async () => await ExecuteAsync("chkdsk.exe", "C: /scan"), "Scan Volume C:"));
-
-        sp.Children.Add(CreateToolRow("Analyze & Purge Component Store (WinSxS)", "Analyzes and cleans superseded updates in the WinSxS directory to reclaim gigabytes of disk space.",
-            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup"), "Clean WinSxS"));
+        var repairGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
+        repairGrid.Children.Add(CreateEnterpriseActionCard("🩺", "System File Checker (SFC /scannow)", "CORE OS",
+            "Scans integrity of all protected system files and replaces damaged versions with cached originals.",
+            async () => await ExecuteAsync("sfc.exe", "/scannow"), "Run SFC Scan", ButtonTone.M3Filled));
+        repairGrid.Children.Add(CreateEnterpriseActionCard("🔎", "DISM CheckHealth & ScanHealth", "IMAGE AUDIT",
+            "Verifies whether the local Windows component store image contains corrupted payloads.",
+            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /ScanHealth"), "Scan Health", ButtonTone.M3Tonal));
+        repairGrid.Children.Add(CreateEnterpriseActionCard("🛠️", "DISM RestoreHealth (Full Component Recovery)", "DEEP REPAIR",
+            "Repairs damaged component store payloads by downloading original payloads from Windows Update.",
+            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /RestoreHealth"), "Restore Health", ButtonTone.M3Filled));
+        repairGrid.Children.Add(CreateEnterpriseActionCard("💾", "CHKDSK File System Verification (Read-Only)", "VOLUME C:",
+            "Scans volume C: for file system master file table corruption without taking the volume offline.",
+            async () => await ExecuteAsync("chkdsk.exe", "C: /scan"), "Scan Volume C:", ButtonTone.M3Outlined));
+        repairGrid.Children.Add(CreateEnterpriseActionCard("🧹", "Analyze & Purge Component Store (WinSxS)", "RECLAIM DISK",
+            "Analyzes and cleans superseded updates in the WinSxS directory to reclaim gigabytes of disk space.",
+            async () => await ExecuteAsync("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup"), "Clean WinSxS", ButtonTone.M3Tonal));
+        sp.Children.Add(repairGrid);
 
         card.Child = sp;
         root.Children.Add(card);
@@ -870,35 +862,27 @@ public partial class MainWindow
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "PRINT SPOOLER DIAGNOSTIC & PHANTOM JOB PURGE",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 6)
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "Resolves locked document queues, clears corrupted .SPL/.SHD spool files, and provides quick management console shortcuts.",
-            FontSize = 11,
-            Foreground = TextSubtle,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "PRINT SPOOLER DIAGNOSTIC & PHANTOM JOB PURGE",
+            "3 PRINTER TOOLS",
+            "Resolves locked document queues, clears corrupted .SPL/.SHD spool files, and provides quick management console shortcuts."));
 
-        sp.Children.Add(CreateToolRow("1-Click Purge Locked Spooler Files", "Stops spooler service, forcefully deletes all corrupted print job files in System32\\spool\\PRINTERS, and restarts the service.",
+        var printerGrid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) };
+        printerGrid.Children.Add(CreateEnterpriseActionCard("🚨", "1-Click Purge Locked Spooler Files", "SERVICE RESET",
+            "Stops spooler service, forcefully deletes all corrupted print job files in System32\\spool\\PRINTERS, and restarts the service.",
             async () =>
             {
                 Log("\n[PRINTER] Purging locked print spooler files...");
                 await ExecuteAsync("cmd.exe", "/c \"net stop spooler && del /Q /F /S %systemroot%\\System32\\Spool\\Printers\\* && net start spooler\"");
                 Log("[PRINTER] Print spooler purged and re-initialized!");
-            }, "Purge Stuck Jobs"));
-
-        sp.Children.Add(CreateToolRow("Open Windows Print Management Console", "Launches the MMC Print Management snap-in for driver and server inspection.",
-            () => Task.Run(() => OpenTool("printmanagement.msc")), "Open PrintManagement"));
-
-        sp.Children.Add(CreateToolRow("Open Classic Devices and Printers Control Panel", "Opens the classic Windows control panel interface for printers.",
-            () => Task.Run(() => OpenTool("control.exe", "printers")), "Open Printers Control"));
+            }, "Purge Stuck Jobs", ButtonTone.M3DangerFilled));
+        printerGrid.Children.Add(CreateEnterpriseActionCard("🖨️", "Open Windows Print Management Console", "MMC SNAP-IN",
+            "Launches the MMC Print Management snap-in for driver and server inspection.",
+            () => Task.Run(() => OpenTool("printmanagement.msc")), "Open PrintManagement", ButtonTone.M3Tonal));
+        printerGrid.Children.Add(CreateEnterpriseActionCard("🎛️", "Open Classic Devices and Printers Control Panel", "CONTROL PANEL",
+            "Opens the classic Windows control panel interface for printers.",
+            () => Task.Run(() => OpenTool("control.exe", "printers")), "Open Printers Control", ButtonTone.M3Outlined));
+        sp.Children.Add(printerGrid);
 
         card.Child = sp;
         root.Children.Add(card);

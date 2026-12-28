@@ -181,22 +181,49 @@ function Publish-GitHubRelease {
     Write-Host "Release '$Tag' ready at: $($release.html_url)" -ForegroundColor Green
 }
 
-# -- 1. Publish Workstation v1.2 Release (Client & Admin) ---------------------------
+# -- 1. Publish Workstation v1.6.4 Release (Client & Admin) ---------------------------
 if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
+    $notesFile = Join-Path $releaseDir "RELEASE_NOTES_v1.6.4.md"
+    if (-not (Test-Path $notesFile)) {
+        @"
+## SVLL IT Workstation v1.6.4 (Rust-Accelerated & Lean Release)
+
+- **Rust Native Engines (`svll_core.dll`)**: Rewrote hot scanning, socket inspection, Win32 ICMP subnet sweeps, process/SHA-256 verification, RAM working-set trimming, USB Depot folder scan, and parallel storage cleanup in Rust.
+- **CCTV Performance & Responsive UI**: Deferred `LibVLC` initialization asynchronously off the UI thread, paginated the 46-NVR sidebar to 14 cards/page, pre-probed NVRs in Rust batches, and fixed white-on-white controls.
+- **USB Depot Rewrite**: Strictly scans only the selected folder by default (zero unintended recursion, eliminated double-scan race), plus individual file picker, extension filters, Up/Down queue reordering, and saved presets.
+- **Enterprise Figma Card Overhaul & Contrast Guard**: Replaced line-by-line tool rows across Hubs with interactive card grids and enforced button text contrast in both Light and Dark themes.
+- **Lean Packaging**: Eliminated duplicate third-party source/JRE bundles while preserving 100% of Hub 1-10 tools cleanly in-app.
+"@ | Out-File -FilePath $notesFile -Encoding utf8
+    }
+
+    $checksumPath = Join-Path $releaseDir "CHECKSUMS.txt"
+    $sumTargets = @(
+        "SVLL-IT-Workstation-User-v1.6.4-Setup.exe",
+        "SVLL-IT-Workstation-User-Setup.exe",
+        "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe",
+        "SVLL-IT-Workstation-Admin-Setup.exe"
+    )
+    $sumLines = @()
+    foreach ($fn in $sumTargets) {
+        $fp = Join-Path $releaseDir $fn
+        if (Test-Path $fp) {
+            $h = (Get-FileHash -Path $fp -Algorithm SHA256).Hash
+            $sumLines += "$h  $fn"
+        }
+    }
+    if ($sumLines.Count -gt 0) {
+        [System.IO.File]::WriteAllLines($checksumPath, $sumLines, (New-Object System.Text.UTF8Encoding($false)))
+    }
+
     $clientAssets = @(
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.2-Setup.exe"
-            Name = "SVLL-IT-Workstation-User-v1.2-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.6.4-Setup.exe"
+            Name = "SVLL-IT-Workstation-User-v1.6.4-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
-            Name = "SVLL-IT-Workstation-Admin-v1.2-Setup.exe"
-            Type = "application/vnd.microsoft.portable-executable"
-        },
-        @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-v1.2-Setup.exe"
-            Name = "SVLL-IT-Workstation-v1.2-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe"
+            Name = "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
@@ -210,21 +237,16 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            Path = "C:\svll-relay\downloads\MeshService64.exe"
-            Name = "MeshService64.exe"
-            Type = "application/vnd.microsoft.portable-executable"
-        },
-        @{
-            Path = Join-Path $releaseDir "CHECKSUMS.txt"
+            Path = $checksumPath
             Name = "CHECKSUMS.txt"
             Type = "text/plain"
         }
     )
 
     Publish-GitHubRelease `
-        -Tag "v1.2" `
-        -ReleaseName "SVLL IT Support Workstation v1.2 (MeshCentral & Fleet Control Suite)" `
-        -NotesPath (Join-Path $releaseDir "RELEASE_NOTES_v1.2.md") `
+        -Tag "v1.6.4" `
+        -ReleaseName "SVLL IT Support Workstation v1.6.4 (Rust Engine & Enterprise Card Suite)" `
+        -NotesPath $notesFile `
         -Assets $clientAssets
 }
 

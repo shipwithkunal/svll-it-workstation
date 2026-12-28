@@ -563,7 +563,8 @@ public partial class MainWindow
             FontWeight = FontWeights.Bold,
             Padding = new Thickness(8, 4, 8, 4),
             Margin = new Thickness(0, 0, 4, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = new SolidColorBrush(Color.FromRgb(134, 239, 172)),
             Cursor = Cursors.Hand
         };
@@ -588,7 +589,8 @@ public partial class MainWindow
             FontSize = 10.5,
             Padding = new Thickness(8, 4, 8, 4),
             Margin = new Thickness(4, 0, 0, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = new SolidColorBrush(Color.FromRgb(134, 239, 172)),
             Cursor = Cursors.Hand
         };
@@ -1179,7 +1181,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };
@@ -1216,7 +1219,8 @@ public partial class MainWindow
             FontSize = 11,
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Cursor = Cursors.Hand
         };

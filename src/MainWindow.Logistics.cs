@@ -89,7 +89,8 @@ public partial class MainWindow
             Height = 36,
             FontSize = 14,
             FontWeight = FontWeights.Bold,
-            Background = Brushes.White,
+            Background = BgCard,
+            Foreground = TextDark,
             BorderBrush = BorderMuted,
             Padding = new Thickness(8, 6, 8, 6)
         };

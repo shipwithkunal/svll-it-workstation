@@ -752,6 +752,75 @@ public partial class MainWindow
         _lblSubnetStats.Text = $"Scanning {prefix}.1 - {prefix}.254...";
 
         var results = new List<SubnetHostEntry>();
+
+        if (SvllNativeCore.IsToolsEngineAvailable && !token.IsCancellationRequested)
+        {
+            var nativeLive = await Task.Run(() =>
+                SvllNativeCore.TryProbeIcmpSubnet(prefix, 350, out var hosts) ? hosts : null, token);
+
+            if (nativeLive != null)
+            {
+                var rttMap = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                foreach (var h in nativeLive) rttMap[h.Ip] = h.LatencyMs;
+
+                Dispatcher.Invoke(() => _progSubnetScan.Value = 160);
+
+                var hostnames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var dnsSem = new SemaphoreSlim(24);
+                var dnsTasks = nativeLive.Select(async h =>
+                {
+                    await dnsSem.WaitAsync(token);
+                    try
+                    {
+                        var hostEntry = await Dns.GetHostEntryAsync(h.Ip).WaitAsync(TimeSpan.FromMilliseconds(450), token);
+                        lock (hostnames) hostnames[h.Ip] = hostEntry.HostName;
+                    }
+                    catch
+                    {
+                        lock (hostnames) hostnames[h.Ip] = "Online Host";
+                    }
+                    finally
+                    {
+                        dnsSem.Release();
+                    }
+                }).ToList();
+
+                try { await Task.WhenAll(dnsTasks); } catch (OperationCanceledException) { }
+
+                for (int i = 1; i <= 254; i++)
+                {
+                    string hostIp = $"{prefix}.{i}";
+                    if (rttMap.TryGetValue(hostIp, out long rtt))
+                    {
+                        hostnames.TryGetValue(hostIp, out string? hn);
+                        results.Add(new SubnetHostEntry
+                        {
+                            IpAddress = hostIp,
+                            Status = "Occupied",
+                            LatencyMs = rtt,
+                            Hostname = string.IsNullOrWhiteSpace(hn) ? "Online Host" : hn
+                        });
+                    }
+                    else
+                    {
+                        results.Add(new SubnetHostEntry
+                        {
+                            IpAddress = hostIp,
+                            Status = "Free",
+                            LatencyMs = -1,
+                            Hostname = "-"
+                        });
+                    }
+                }
+
+                Dispatcher.Invoke(() => _progSubnetScan.Value = 254);
+                _allSubnetEntries.AddRange(results);
+                FilterSubnetList(_currentSubnetFilter);
+                _progSubnetScan.Visibility = Visibility.Collapsed;
+                return;
+            }
+        }
+
         var sem = new SemaphoreSlim(32); // 32 concurrent ping threads for blazingly fast scan
         var tasks = new List<Task>();
 
@@ -922,47 +991,55 @@ public partial class MainWindow
         };
 
         var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = "IPCONFIG, WINSOCK & NETWORK ADAPTER RESET SUITE",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = SvllBlue,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        sp.Children.Add(CreateSectionSubheaderBar(
+            "IPCONFIG, WINSOCK & NETWORK ADAPTER RESET SUITE",
+            "11 ENTERPRISE TOOLS",
+            "Interactive branch network recovery cards covering DHCP lease renewals, DNS/ARP caches, Winsock/TCP stack resets, proxy clearing, and DNS latency benchmarks."));
 
-        sp.Children.Add(CreateToolRow("Flush DNS Resolver Cache", "Clears and purges the Windows local DNS resolver cache to resolve domain mapping failures.",
-            async () => await ExecuteAsync("ipconfig.exe", "/flushdns")));
+        sp.Children.Add(new TextBlock { Text = "1. DNS, DHCP & ADDRESS RESOLUTION", FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = TextSubtle, Margin = new Thickness(0, 4, 0, 8) });
+        var gridDns = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 10) };
+        gridDns.Children.Add(CreateEnterpriseActionCard("🧹", "Flush DNS Resolver Cache", "IPCONFIG",
+            "Clears and purges the Windows local DNS resolver cache to resolve domain mapping failures.",
+            async () => await ExecuteAsync("ipconfig.exe", "/flushdns"), "Flush DNS", ButtonTone.M3Filled));
+        gridDns.Children.Add(CreateEnterpriseActionCard("📤", "Release Current DHCP Lease", "DHCP",
+            "Releases all active IPv4 address leases negotiated with the branch DHCP router.",
+            async () => await ExecuteAsync("ipconfig.exe", "/release"), "Release IP", ButtonTone.M3Tonal));
+        gridDns.Children.Add(CreateEnterpriseActionCard("🔄", "Renew DHCP Lease (DORA Cycle)", "DHCP",
+            "Initiates a full DHCP discover-offer-request-acknowledgement cycle to obtain an IP lease.",
+            async () => await ExecuteAsync("ipconfig.exe", "/renew"), "Renew IP", ButtonTone.M3Filled));
+        gridDns.Children.Add(CreateEnterpriseActionCard("🏷️", "Reregister DNS Names", "DOMAIN DNS",
+            "Refreshes all DHCP leases and reregisters DNS names with the corporate domain controller.",
+            async () => await ExecuteAsync("ipconfig.exe", "/registerdns"), "Register DNS", ButtonTone.M3Tonal));
+        sp.Children.Add(gridDns);
 
-        sp.Children.Add(CreateToolRow("Release Current DHCP Lease", "Releases all active IPv4 address leases negotiated with the branch DHCP router.",
-            async () => await ExecuteAsync("ipconfig.exe", "/release")));
+        sp.Children.Add(new TextBlock { Text = "2. CORE PROTOCOL STACK & ADAPTER RECOVERY", FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = TextSubtle, Margin = new Thickness(0, 2, 0, 8) });
+        var gridStack = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 10) };
+        gridStack.Children.Add(CreateEnterpriseActionCard("🛠️", "Reset Winsock Catalog", "REBOOT REQ",
+            "Restores the Windows Socket (Winsock) API catalog to a clean factory state (requires reboot).",
+            async () => await ExecuteAsync("netsh.exe", "winsock reset"), "Reset Winsock", ButtonTone.M3DangerTonal));
+        gridStack.Children.Add(CreateEnterpriseActionCard("🌐", "Reset TCP/IP Protocol Stack", "REBOOT REQ",
+            "Rewrites TCP/IP registry keys and resets the core IP protocol stack to factory defaults.",
+            async () => await ExecuteAsync("netsh.exe", "int ip reset"), "Reset TCP/IP", ButtonTone.M3DangerTonal));
+        gridStack.Children.Add(CreateEnterpriseActionCard("🔗", "Flush ARP Address Cache", "L2 TABLE",
+            "Deletes all entries in the local ARP table to eliminate phantom MAC-to-IP binding collisions.",
+            async () => await ExecuteAsync("netsh.exe", "interface ip delete arpcache"), "Clear ARP", ButtonTone.M3Tonal));
+        gridStack.Children.Add(CreateEnterpriseActionCard("🔌", "Restart Network Adapters", "ADMIN",
+            "Cycles all active physical network adapters by disabling and re-enabling them via PowerShell.",
+            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"Get-NetAdapter | Restart-NetAdapter\""), "Cycle NICs", ButtonTone.M3DangerTonal));
+        sp.Children.Add(gridStack);
 
-        sp.Children.Add(CreateToolRow("Renew DHCP Lease (DORA Cycle)", "Initiates a full DHCP discover-offer-request-acknowledgement cycle to obtain an IP lease.",
-            async () => await ExecuteAsync("ipconfig.exe", "/renew")));
-
-        sp.Children.Add(CreateToolRow("Reregister DNS Names", "Refreshes all DHCP leases and reregisters DNS names with the corporate domain controller.",
-            async () => await ExecuteAsync("ipconfig.exe", "/registerdns")));
-
-        sp.Children.Add(CreateToolRow("Reset Winsock Catalog", "Restores the Windows Socket (Winsock) API catalog to a clean factory state (requires reboot).",
-            async () => await ExecuteAsync("netsh.exe", "winsock reset")));
-
-        sp.Children.Add(CreateToolRow("Reset TCP/IP Protocol Stack", "Rewrites TCP/IP registry keys and resets the core IP protocol stack to factory defaults.",
-            async () => await ExecuteAsync("netsh.exe", "int ip reset")));
-
-        sp.Children.Add(CreateToolRow("Flush ARP Address Cache", "Deletes all entries in the local ARP table to eliminate phantom MAC-to-IP binding collisions.",
-            async () => await ExecuteAsync("netsh.exe", "interface ip delete arpcache")));
-
-        sp.Children.Add(CreateToolRow("Restart Network Adapters", "Cycles all active physical network adapters by disabling and re-enabling them via PowerShell.",
-            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"Get-NetAdapter | Restart-NetAdapter\"")));
-
-        sp.Children.Add(CreateToolRow("Reset WinHTTP Proxy Settings", "Clears system-level proxy configurations that might be intercepting corporate web traffic.",
-            async () => await ExecuteAsync("netsh.exe", "winhttp reset proxy")));
-
-        sp.Children.Add(CreateToolRow("Detailed Connection Diagnostic", "Runs PowerShell Test-NetConnection against Google Public DNS to inspect ICMP and routing.",
-            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"Test-NetConnection -ComputerName 8.8.8.8 -InformationLevel Detailed\"")));
-
-        sp.Children.Add(CreateToolRow("Benchmark DNS Latency & Speed", "Tests latency to Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9 (9.9.9.9), and OpenDNS (208.67.222.222) to determine the fastest DNS for this warehouse branch.",
-            async () => await RunDnsBenchmarkAsync(), "Run Benchmark"));
+        sp.Children.Add(new TextBlock { Text = "3. PROXY, ROUTING & DNS LATENCY BENCHMARK", FontSize = 10.5, FontWeight = FontWeights.ExtraBold, Foreground = TextSubtle, Margin = new Thickness(0, 2, 0, 8) });
+        var gridDiag = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) };
+        gridDiag.Children.Add(CreateEnterpriseActionCard("🛡️", "Reset WinHTTP Proxy Settings", "WINHTTP",
+            "Clears system-level proxy configurations that might be intercepting corporate web traffic.",
+            async () => await ExecuteAsync("netsh.exe", "winhttp reset proxy"), "Clear Proxy", ButtonTone.M3Outlined));
+        gridDiag.Children.Add(CreateEnterpriseActionCard("📡", "Detailed Connection Diagnostic", "TRACEROUTE",
+            "Runs PowerShell Test-NetConnection against Google Public DNS to inspect ICMP and routing.",
+            async () => await ExecuteAsync("powershell.exe", "-NoProfile -Command \"Test-NetConnection -ComputerName 8.8.8.8 -InformationLevel Detailed\""), "Run Test", ButtonTone.M3Tonal));
+        gridDiag.Children.Add(CreateEnterpriseActionCard("⚡", "Benchmark DNS Latency & Speed", "BENCHMARK",
+            "Tests latency to Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9 (9.9.9.9), and OpenDNS (208.67.222.222) to determine the fastest DNS for this warehouse branch.",
+            async () => await RunDnsBenchmarkAsync(), "Run Benchmark", ButtonTone.M3Filled));
+        sp.Children.Add(gridDiag);
 
         card.Child = sp;
         root.Children.Add(card);
