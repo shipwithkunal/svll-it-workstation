@@ -181,9 +181,9 @@ function Publish-GitHubRelease {
     Write-Host "Release '$Tag' ready at: $($release.html_url)" -ForegroundColor Green
 }
 
-# -- 1. Publish Workstation v1.6.4 Release (Client & Admin) ---------------------------
+# -- 1. Publish Workstation v1.6.5 Release (Client & Admin) ---------------------------
 if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
-    $notesFile = Join-Path $releaseDir "RELEASE_NOTES_v1.6.4.md"
+    $notesFile = Join-Path $releaseDir "RELEASE_NOTES_v1.6.5.md"
     if (-not (Test-Path $notesFile)) {
         @"
 ## SVLL IT Workstation v1.6.4 (Rust-Accelerated & Lean Release)
@@ -198,9 +198,9 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
 
     $checksumPath = Join-Path $releaseDir "CHECKSUMS.txt"
     $sumTargets = @(
-        "SVLL-IT-Workstation-User-v1.6.4-Setup.exe",
+        "SVLL-IT-Workstation-User-v1.6.5-Setup.exe",
         "SVLL-IT-Workstation-User-Setup.exe",
-        "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe",
+        "SVLL-IT-Workstation-Admin-v1.6.5-Setup.exe",
         "SVLL-IT-Workstation-Admin-Setup.exe"
     )
     $sumLines = @()
@@ -217,13 +217,13 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
 
     $clientAssets = @(
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.6.4-Setup.exe"
-            Name = "SVLL-IT-Workstation-User-v1.6.4-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-User-v1.6.5-Setup.exe"
+            Name = "SVLL-IT-Workstation-User-v1.6.5-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
-            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe"
-            Name = "SVLL-IT-Workstation-Admin-v1.6.4-Setup.exe"
+            Path = Join-Path $releaseDir "SVLL-IT-Workstation-Admin-v1.6.5-Setup.exe"
+            Name = "SVLL-IT-Workstation-Admin-v1.6.5-Setup.exe"
             Type = "application/vnd.microsoft.portable-executable"
         },
         @{
@@ -244,8 +244,8 @@ if ($Target -eq "all" -or $Target -eq "client" -or $Target -eq "workstation") {
     )
 
     Publish-GitHubRelease `
-        -Tag "v1.6.4" `
-        -ReleaseName "SVLL IT Support Workstation v1.6.4 (Rust Engine & Enterprise Card Suite)" `
+        -Tag "v1.6.5" `
+        -ReleaseName "SVLL IT Support Workstation v1.6.5 (Neon Agent & Master Admin Control Panel)" `
         -NotesPath $notesFile `
         -Assets $clientAssets
 }

@@ -360,6 +360,13 @@ public static class MeshAgentService
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "sc.exe",
+                    Arguments = "config \"Mesh Agent\" start= auto DisplayName= \"Neon Agent Engine\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                })?.WaitForExit(3000);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "sc.exe",
                     Arguments = "failure \"Mesh Agent\" reset= 0 actions= restart/5000/restart/5000/restart/5000",
                     UseShellExecute = false,
                     CreateNoWindow = true
@@ -367,7 +374,7 @@ public static class MeshAgentService
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "netsh.exe",
-                    Arguments = "advfirewall firewall add rule name=\"MeshCentral Agent\" dir=in action=allow program=\"C:\\Program Files\\Mesh Agent\\MeshAgent.exe\" enable=yes",
+                    Arguments = "advfirewall firewall add rule name=\"Neon Agent\" dir=in action=allow program=\"C:\\Program Files\\Mesh Agent\\MeshAgent.exe\" enable=yes",
                     UseShellExecute = false,
                     CreateNoWindow = true
                 })?.WaitForExit(3000);

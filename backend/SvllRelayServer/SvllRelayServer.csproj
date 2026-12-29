@@ -12,6 +12,7 @@
     <Company>Shree Vasu Logistics Limited</Company>
     <Product>SVLL IT Relay Server</Product>
     <Description>Lightweight relay server for SVLL IT Workstation v8.1 — fleet heartbeat sync and remote control.</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

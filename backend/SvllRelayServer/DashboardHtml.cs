@@ -7,1571 +7,1158 @@ public static class DashboardHtml
         int safeIdleMinutes = Math.Clamp(idleTimeoutMinutes, 1, 240);
         string html = """
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SVLL IT Fleet &amp; MeshCentral Command Center</title>
+    <title>SVLL Neon Control Panel</title>
     <style>
         :root {
-            --bg-base: #060b16;
-            --bg-header: #0b1326;
-            --bg-card: #0f172a;
-            --bg-card-hover: #16223b;
-            --bg-input: #080f1d;
-            --border: rgba(148, 163, 184, 0.16);
-            --border-highlight: rgba(96, 165, 250, 0.42);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --svll-blue: #2563eb;
-            --svll-blue-glow: rgba(37, 99, 235, 0.35);
-            --accent-cyan: #38bdf8;
-            --status-green: #10b981;
-            --status-green-glow: rgba(16, 185, 129, 0.25);
-            --status-red: #ef4444;
-            --status-amber: #f59e0b;
-            --mesh-purple: #8b5cf6;
+            --bg: #0b1120;
+            --surface: #111827;
+            --surface-2: #1e293b;
+            --border: rgba(148, 163, 184, 0.2);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --blue: #3b82f6;
+            --blue-bg: rgba(59, 130, 246, 0.14);
+            --green: #10b981;
+            --green-bg: rgba(16, 185, 129, 0.14);
+            --amber: #f59e0b;
+            --amber-bg: rgba(245, 158, 11, 0.14);
+            --red: #ef4444;
+            --red-bg: rgba(239, 68, 68, 0.14);
+            --purple: #a855f7;
+            --purple-bg: rgba(168, 85, 247, 0.16);
+            --radius: 12px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-            background: radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.12), transparent 42%), var(--bg-base);
-            color: var(--text-main);
-            min-height: 100vh;
-            padding: 24px;
-            overflow-x: hidden;
-            -webkit-font-smoothing: antialiased;
+        [data-theme="light"] {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-2: #f8fafc;
+            --border: rgba(15, 23, 42, 0.12);
+            --text: #0f172a;
+            --muted: #64748b;
         }
-        a { text-decoration: none; color: inherit; }
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-        .page-wrap {
-            max-width: 1580px;
-            margin: 0 auto;
-        }
-
-        /* Header */
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 18px;
+        /* Top Bar */
+        .topbar {
+            background: var(--surface);
             border-bottom: 1px solid var(--border);
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-        .brand {
+            padding: 14px 24px;
             display: flex;
             align-items: center;
-            gap: 14px;
-        }
-        .brand-badge {
-            background: linear-gradient(135deg, #2563eb, #0284c7);
-            color: white;
-            font-weight: 800;
-            font-size: 14px;
-            padding: 9px 16px;
-            border-radius: 12px;
-            letter-spacing: 0.8px;
-            box-shadow: 0 6px 18px var(--svll-blue-glow);
-        }
-        .brand-title h1 {
-            font-size: 21px;
-            font-weight: 800;
-            letter-spacing: -0.4px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .ver-pill {
-            font-size: 12px;
-            font-weight: 700;
-            background: rgba(56, 189, 248, 0.12);
-            color: #38bdf8;
-            padding: 3px 10px;
-            border-radius: 999px;
-            border: 1px solid rgba(56, 189, 248, 0.32);
-        }
-        .brand-title p {
-            font-size: 12.5px;
-            color: var(--text-muted);
-            margin-top: 3px;
-        }
-        .header-meta {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .live-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(16, 185, 129, 0.12);
-            color: #34d399;
-            padding: 6px 13px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            border: 1px solid rgba(16, 185, 129, 0.3);
-        }
-        .mesh-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(139, 92, 246, 0.14);
-            color: #c4b5fd;
-            padding: 6px 13px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 700;
-            border: 1px solid rgba(139, 92, 246, 0.35);
-            transition: background 0.15s ease;
-        }
-        .mesh-pill:hover {
-            background: rgba(139, 92, 246, 0.25);
-        }
-        .btn-lock {
-            background: rgba(239, 68, 68, 0.14);
-            color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.35);
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .btn-lock:hover {
-            background: rgba(239, 68, 68, 0.26);
-            color: #ffffff;
-        }
-        .pulse {
-            width: 8px;
-            height: 8px;
-            background-color: var(--status-green);
-            border-radius: 50%;
-            animation: pulse-green 2s infinite;
-        }
-        .pulse-purple {
-            width: 8px;
-            height: 8px;
-            background-color: var(--mesh-purple);
-            border-radius: 50%;
-            animation: pulse-purple 2s infinite;
-        }
-        @keyframes pulse-green {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-        @keyframes pulse-purple {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(139, 92, 246, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); }
-        }
-
-        /* MeshCentral Hero Banner */
-        .mesh-hero {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.09), rgba(139, 92, 246, 0.13));
-            border: 1px solid rgba(16, 185, 129, 0.36);
-            border-radius: 16px;
-            padding: 20px 24px;
-            margin-bottom: 20px;
-            display: flex;
             justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 18px;
-            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
-            backdrop-filter: blur(8px);
-        }
-        .mesh-hero-info h3 {
-            font-size: 16px;
-            font-weight: 800;
-            color: #34d399;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 6px;
-        }
-        .mesh-hero-info p {
-            font-size: 13px;
-            color: #cbd5e1;
-            line-height: 1.55;
-        }
-        .mesh-hero-actions {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-        .btn-mesh-primary {
-            background: linear-gradient(135deg, #10b981, #059669);
-            color: #022c22;
-            padding: 10px 18px;
-            border-radius: 10px;
-            font-weight: 800;
-            font-size: 13px;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.32);
-            transition: all 0.18s ease;
-        }
-        .btn-mesh-primary:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 22px rgba(16, 185, 129, 0.48);
-        }
-        .btn-mesh-secondary {
-            background: rgba(15, 23, 42, 0.85);
-            color: #38bdf8;
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            padding: 10px 15px;
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.18s ease;
-        }
-        .btn-mesh-secondary:hover {
-            background: var(--svll-blue);
-            color: white;
-            border-color: var(--svll-blue);
-        }
-
-        /* Quick Install Cards */
-        .install-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
             gap: 16px;
-            margin-bottom: 22px;
-        }
-        .install-box {
-            background: linear-gradient(135deg, rgba(37, 99, 235, 0.1), rgba(15, 23, 42, 0.92));
-            border: 1px solid rgba(59, 130, 246, 0.32);
-            border-radius: 16px;
-            padding: 18px 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-        }
-        .install-box.admin-theme {
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.11), rgba(15, 23, 42, 0.92));
-            border-color: rgba(139, 92, 246, 0.36);
-        }
-        .install-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 40;
         }
-        .install-header h3 {
-            font-size: 14.5px;
-            font-weight: 700;
-            color: #60a5fa;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logo-box {
+            width: 40px; height: 40px; border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; color: #fff; font-size: 16px;
         }
-        .install-box.admin-theme .install-header h3 {
-            color: #c4b5fd;
+        .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; }
+        .brand p { font-size: 12px; color: var(--muted); }
+        .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+            text-decoration: none;
         }
-        .install-header p {
-            font-size: 12px;
-            color: var(--text-muted);
-            margin-top: 3px;
+        .pill-admin { background: var(--purple-bg); border-color: rgba(168,85,247,0.4); color: #d8b4fe; }
+        [data-theme="light"] .pill-admin { color: #7e22ce; }
+        .pill-live { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+        [data-theme="light"] .pill-live { color: #047857; }
+
+        /* Buttons & Inputs */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            height: 36px; padding: 0 14px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
+            border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+            cursor: pointer; text-decoration: none; transition: 0.15s;
         }
-        .snippet-label {
-            font-size: 11px;
-            color: var(--text-muted);
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-        }
-        .code-snippet {
-            display: flex;
-            align-items: center;
-            background: var(--bg-input);
+        .btn:hover { filter: brightness(1.1); }
+        .btn-sm { height: 30px; padding: 0 10px; font-size: 11.5px; border-radius: 7px; }
+        .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .btn-green { background: #059669; border-color: #059669; color: #fff; }
+        .btn-amber { background: #d97706; border-color: #d97706; color: #fff; }
+        .btn-red { background: #dc2626; border-color: #dc2626; color: #fff; }
+        .btn-purple { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        input, select, textarea {
+            background: var(--surface-2);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 9px 12px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12.5px;
-            color: #38bdf8;
-            gap: 12px;
-            justify-content: space-between;
-            word-break: break-all;
+            color: var(--text);
+            border-radius: 9px;
+            padding: 8px 12px;
+            font-size: 13px;
+            outline: none;
         }
-        .copy-btn {
-            background: #16223b;
-            color: var(--text-main);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            padding: 5px 12px;
-            border-radius: 7px;
-            cursor: pointer;
-            font-size: 11.5px;
-            font-weight: 700;
-            white-space: nowrap;
-            transition: all 0.15s ease;
-        }
-        .copy-btn:hover {
-            background: var(--svll-blue);
-            border-color: var(--svll-blue);
-            color: white;
-        }
+        input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 
-        /* Stats Grid */
+        /* Container & Tabs */
+        .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
         .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 14px;
-            margin-bottom: 24px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px; margin-bottom: 18px;
         }
         .stat-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 16px 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 14px 16px;
         }
-        .stat-card:hover {
-            border-color: var(--border-highlight);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
-        }
-        .stat-label {
-            font-size: 11.5px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.7px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .stat-value {
-            font-size: 28px;
-            font-weight: 800;
-            color: var(--text-main);
-            font-variant-numeric: tabular-nums;
-        }
+        .stat-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+        .stat-val { font-size: 26px; font-weight: 800; margin-top: 4px; }
 
-        /* Filter Controls */
-        .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        .section-title {
-            font-size: 17px;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .controls-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
+        .tabs {
+            display: flex; gap: 8px; flex-wrap: wrap;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px; margin-bottom: 18px;
         }
         .tab-btn {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-            padding: 7px 14px;
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
+            height: 38px; padding: 0 16px; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--surface);
+            color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 8px;
         }
-        .tab-btn:hover {
-            background: var(--bg-card-hover);
-            color: var(--text-main);
-            border-color: rgba(148, 163, 184, 0.35);
-        }
-        .tab-btn.active {
-            background: rgba(37, 99, 235, 0.18);
-            border-color: var(--svll-blue);
-            color: #93c5fd;
-        }
-        .filter-input {
-            background: var(--bg-input);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            padding: 8px 14px;
-            border-radius: 10px;
-            font-size: 13px;
-            width: 280px;
-            max-width: 100%;
-            outline: none;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-        .filter-input:focus {
-            border-color: var(--svll-blue);
-            box-shadow: 0 0 0 3px var(--svll-blue-glow);
-        }
+        .tab-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .tab-btn.danger-tab.active { background: #dc2626; border-color: #dc2626; color: #fff; }
 
-        /* Table */
-        .table-wrap {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            overflow-x: auto;
-            margin-bottom: 28px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        /* Cards & Toolbar */
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 18px; margin-bottom: 16px;
         }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-            text-align: left;
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
         }
-        th {
-            background: var(--bg-header);
-            padding: 13px 16px;
-            color: var(--text-muted);
-            font-weight: 700;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.65px;
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
+        .card-title { font-size: 16px; font-weight: 800; }
+        .card-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+        .toolbar {
+            display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+            margin-bottom: 16px;
         }
-        td {
-            padding: 13px 16px;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
+        .toolbar input[type="text"] { min-width: 240px; flex: 1; }
+
+        /* Simple Computer Grid */
+        .pc-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 14px;
         }
+        .pc-grid.compact { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+        .pc-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 16px;
+            display: flex; flex-direction: column; gap: 12px;
+            transition: transform 0.12s, border-color 0.12s;
+        }
+        .pc-card:hover { border-color: rgba(59,130,246,0.45); }
+        .pc-card.locked-card { border-color: rgba(168,85,247,0.55); background: linear-gradient(180deg, rgba(168,85,247,0.06), var(--surface)); }
+        .pc-card.compact-pad { padding: 12px; gap: 9px; }
+
+        .pc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .pc-name { font-size: 15.5px; font-weight: 800; word-break: break-word; }
+        .pc-user { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+        .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+        .tag {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+        }
+        .tag-online { background: var(--green-bg); color: #34d399; }
+        .tag-offline { background: rgba(148,163,184,0.16); color: var(--muted); }
+        .tag-help { background: var(--amber-bg); color: #fbbf24; }
+        .tag-lock { background: var(--purple-bg); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+        [data-theme="light"] .tag-online { color: #047857; }
+        [data-theme="light"] .tag-help { color: #b45309; }
+        [data-theme="light"] .tag-lock { color: #7e22ce; }
+
+        .pc-meta {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+            background: var(--surface-2); border-radius: 9px; padding: 10px 12px;
+            font-size: 12px;
+        }
+        .meta-k { color: var(--muted); font-size: 11px; }
+        .meta-v { font-weight: 700; margin-top: 1px; word-break: break-all; }
+
+        .pc-actions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; }
+
+        /* Tables */
+        .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th { text-align: left; padding: 10px 12px; background: var(--surface-2); color: var(--muted); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+        td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
-        tbody tr:hover td { background: var(--bg-card-hover); }
 
-        /* Badges */
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-        .badge-online { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.32); }
-        .badge-offline { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
-        .badge-alert { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.38); }
-        .badge-mesh { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.32); }
+        /* Two-column admin grid */
+        .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+        .form-row label { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+        .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 10px 0; }
+        .check-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; }
 
-        /* Progress Mini */
-        .vitals-box {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            min-width: 145px;
+        /* Danger Uninstall Panel */
+        .danger-box {
+            border: 1px solid rgba(239,68,68,0.45);
+            background: linear-gradient(180deg, rgba(239,68,68,0.08), var(--surface));
+            border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
         }
-        .vital-line {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            font-size: 11.5px;
-            color: var(--text-muted);
-            font-variant-numeric: tabular-nums;
+        .danger-title { color: #f87171; font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+        [data-theme="light"] .danger-title { color: #b91c1c; }
+
+        /* Deploy Banner */
+        .deploy-strip {
+            background: var(--surface); border: 1px solid rgba(59,130,246,0.3);
+            border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
         }
-        .progress-mini {
-            width: 72px;
-            height: 6px;
-            background: rgba(148, 163, 184, 0.16);
-            border-radius: 999px;
-            overflow: hidden;
-            display: inline-block;
-        }
-        .progress-bar {
-            height: 100%;
-            border-radius: 999px;
+        code {
+            background: var(--surface-2); border: 1px solid var(--border);
+            padding: 4px 8px; border-radius: 6px; font-family: Consolas, monospace; font-size: 12px;
         }
 
-        /* Action Buttons */
-        .action-cell {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-            min-width: 260px;
+        /* Modal */
+        .modal-bg {
+            display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.72);
+            align-items: center; justify-content: center; padding: 16px; z-index: 90;
         }
-        .btn-act {
-            padding: 6px 11px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 700;
-            border: 1px solid transparent;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.15s ease;
-            white-space: nowrap;
-        }
-        .btn-mesh-screen {
-            background: rgba(16, 185, 129, 0.16);
-            color: #34d399;
-            border-color: rgba(16, 185, 129, 0.36);
-        }
-        .btn-mesh-screen:hover {
-            background: #10b981;
-            color: #022c22;
-        }
-        .btn-mesh-files {
-            background: rgba(6, 182, 212, 0.14);
-            color: #38bdf8;
-            border-color: rgba(6, 182, 212, 0.35);
-        }
-        .btn-mesh-files:hover {
-            background: #06b6d4;
-            color: #042f2e;
-        }
-        .btn-mesh-term {
-            background: rgba(139, 92, 246, 0.15);
-            color: #c4b5fd;
-            border-color: rgba(139, 92, 246, 0.35);
-        }
-        .btn-mesh-term:hover {
-            background: #8b5cf6;
-            color: white;
-        }
-        .btn-edit {
-            background: rgba(30, 41, 59, 0.9);
-            color: #cbd5e1;
-            border-color: rgba(148, 163, 184, 0.25);
-        }
-        .btn-edit:hover {
-            background: #2563eb;
-            color: white;
-            border-color: #2563eb;
-        }
-        .btn-del {
-            background: rgba(239, 68, 68, 0.12);
-            color: #fca5a5;
-            border-color: rgba(239, 68, 68, 0.32);
-        }
-        .btn-del:hover {
-            background: #ef4444;
-            color: white;
-        }
-
-        /* Modals */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(3, 7, 18, 0.78);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            backdrop-filter: blur(6px);
-        }
+        .modal-bg.open { display: flex; }
         .modal {
-            background: var(--bg-card);
-            border: 1px solid var(--border-highlight);
-            border-radius: 16px;
-            width: 520px;
-            max-width: 92%;
-            padding: 24px;
-            box-shadow: 0 28px 60px rgba(0, 0, 0, 0.65);
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
+            width: 100%; max-width: 460px; background: var(--surface);
+            border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.55);
         }
-        .modal h2 {
-            font-size: 18px;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .form-group label {
-            font-size: 11.5px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .form-group input, .form-group textarea {
-            background: var(--bg-input);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            padding: 10px 12px;
-            border-radius: 10px;
-            font-size: 13px;
-            outline: none;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-        .form-group input:focus, .form-group textarea:focus {
-            border-color: var(--svll-blue);
-            box-shadow: 0 0 0 3px var(--svll-blue-glow);
-        }
-        .form-group textarea {
-            min-height: 92px;
-            resize: vertical;
-        }
-        .modal-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-top: 6px;
-        }
-        .btn-cancel {
-            background: #16223b;
-            color: var(--text-muted);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            padding: 9px 18px;
-            border-radius: 10px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 13px;
-        }
-        .btn-submit {
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            color: white;
-            border: none;
-            padding: 9px 20px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 13px;
-            cursor: pointer;
-            box-shadow: 0 4px 14px var(--svll-blue-glow);
-        }
-        .btn-submit-danger {
-            background: var(--status-red);
-            color: white;
-            border: none;
-            padding: 9px 20px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 13px;
-            cursor: pointer;
-        }
+        .modal h3 { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+        .modal p { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+        .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-        /* Non-blocking Toast */
         .toast {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            z-index: 2000;
-            background: #10b981;
-            color: #022c22;
-            font-weight: 800;
-            font-size: 12.5px;
-            padding: 10px 18px;
-            border-radius: 12px;
-            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
-            opacity: 0;
-            transform: translateY(8px);
-            pointer-events: none;
-            transition: opacity 0.2s ease, transform 0.2s ease;
+            position: fixed; bottom: 20px; right: 20px; z-index: 120;
+            background: #0f172a; color: #f8fafc; border: 1px solid rgba(59,130,246,0.5);
+            padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+            display: none; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
         }
-        .toast.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .btn-theme {
-            background: rgba(15, 23, 42, 0.85);
-            color: var(--text-main);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            padding: 6px 13px;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .btn-theme:hover {
-            border-color: var(--svll-blue);
-        }
-
-        /* Clean Light Mode Theme */
-        body.light-theme {
-            --bg-base: #f1f5f9;
-            --bg-header: #e2e8f0;
-            --bg-card: #ffffff;
-            --bg-card-hover: #f8fafc;
-            --bg-input: #f8fafc;
-            --border: rgba(15, 23, 42, 0.12);
-            --border-highlight: rgba(37, 99, 235, 0.4);
-            --text-main: #0f172a;
-            --text-muted: #475569;
-            background: #f1f5f9;
-        }
-        body.light-theme .btn-theme,
-        body.light-theme .btn-mesh-secondary,
-        body.light-theme .btn-edit,
-        body.light-theme .btn-cancel,
-        body.light-theme .copy-btn {
-            background: #ffffff;
-            color: #0f172a;
-            border-color: rgba(15, 23, 42, 0.16);
-        }
-        body.light-theme .btn-mesh-secondary:hover,
-        body.light-theme .btn-edit:hover,
-        body.light-theme .copy-btn:hover {
-            background: #2563eb;
-            color: #ffffff;
-            border-color: #2563eb;
-        }
-        body.light-theme .install-box {
-            background: linear-gradient(135deg, rgba(37, 99, 235, 0.06), #ffffff);
-        }
-        body.light-theme .install-box.admin-theme {
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.07), #ffffff);
-        }
-        body.light-theme .mesh-hero {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.08), #ffffff);
-        }
-        body.light-theme .mesh-hero-info p {
-            color: #334155;
-        }
-        body.light-theme .code-snippet {
-            color: #0369a1;
-        }
-        body.light-theme #fleetTableBody strong {
-            color: #0f172a !important;
-        }
-        body.light-theme .badge-online,
-        body.light-theme .live-pill,
-        body.light-theme .btn-mesh-screen { color: #047857; }
-        body.light-theme .badge-mesh,
-        body.light-theme .mesh-pill,
-        body.light-theme .btn-mesh-term { color: #6d28d9; }
-        body.light-theme .badge-alert { color: #b45309; }
-        body.light-theme .ver-pill,
-        body.light-theme .btn-mesh-files { color: #0369a1; }
-        body.light-theme .btn-lock { color: #dc2626; }
-        body.light-theme #editHostname { background: #e2e8f0 !important; color: #334155 !important; }
-
-        @media (max-width: 640px) {
-            body { padding: 14px; }
-            .install-grid { grid-template-columns: 1fr; }
-        }
+        .toast.show { display: block; }
+        .hidden { display: none !important; }
+        @media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } .wrap { padding: 14px; } }
     </style>
 </head>
 <body>
-<div class="page-wrap">
-    <!-- Header -->
-    <div class="header">
+    <header class="topbar">
         <div class="brand">
-            <div class="brand-badge">SVLL IT</div>
-            <div class="brand-title">
-                <h1>
-                    Fleet Relay &amp; NEON Agent Command Center
-                    <span id="relayVerBadge" class="ver-pill">v1.6.3</span>
-                </h1>
-                <p>Enterprise Fleet Control, Zero-Touch Unattended Remote Desktop, Files &amp; Telemetry Relay</p>
+            <div class="logo-box">NA</div>
+            <div>
+                <h1 id="uiPanelTitle">SVLL Neon Control Panel</h1>
+                <p id="uiPanelSubtitle">Simple Workstation Remote &amp; Fleet Management</p>
             </div>
         </div>
-        <div class="header-meta">
-            <div class="live-pill">
-                <div class="pulse"></div>
-                <span id="relayLiveText">RELAY :5000 ONLINE</span>
+        <div class="top-actions">
+            <span class="pill pill-live" id="uiRoleBadge">Loading...</span>
+            <a id="hdrMeshLink" href="https://192.168.10.222:8086" target="_blank" class="btn btn-sm btn-primary">🌐 Open Neon Web Console</a>
+            <select id="refreshSelect" onchange="setRefreshRate(this.value)" title="Auto-refresh interval">
+                <option value="4">Refresh: 4s</option>
+                <option value="6" selected>Refresh: 6s</option>
+                <option value="15">Refresh: 15s</option>
+                <option value="30">Refresh: 30s</option>
+                <option value="0">Refresh: Paused</option>
+            </select>
+            <button class="btn btn-sm" onclick="toggleTheme()" id="themeBtn">☀️ Light</button>
+            <button class="btn btn-sm" onclick="refreshAll()">↻ Refresh</button>
+            <form method="post" action="/panel/logout" style="margin:0;">
+                <button type="submit" class="btn btn-sm btn-red">Sign Out</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="wrap">
+        <div id="deployStrip" class="deploy-strip">
+            <div>
+                <strong>Install Neon Agent on a Workstation:</strong>
+                <span style="color:var(--muted); font-size:12.5px; margin-left:6px;">Run in Admin PowerShell:</span>
+                <code id="deployCmdCode">irm https://dt-asta.tail1b7972.ts.net:8443/u | iex</code>
             </div>
-            <a id="hdrMeshLink" href="https://192.168.10.222:8086" target="_blank" class="mesh-pill">
-                <div class="pulse-purple"></div>
-                <span id="hdrMeshLabel">MESHCENTRAL :8086 SSL</span>
-            </a>
-            <div id="clock" style="font-size: 12px; color: var(--text-muted); font-family: ui-monospace, monospace;"></div>
-            <button id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn-theme" title="Pause or resume 4s auto-refresh">⏸️ Live 4s</button>
-            <button id="btnRelayTheme" onclick="toggleRelayTheme()" class="btn-theme" title="Switch Dark or Light theme">☀️ Light</button>
-            <button onclick="lockDashboard()" class="btn-lock">🔒 Lock Panel</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-sm" onclick="copyText(document.getElementById('deployCmdCode').innerText, 'Copied install command')">📋 Copy Command</button>
+                <a href="/download/user" class="btn btn-sm btn-green">⬇ Download User Setup</a>
+            </div>
         </div>
-    </div>
 
-    <!-- MeshCentral Hero Banner -->
-    <div class="mesh-hero">
-        <div class="mesh-hero-info">
-            <h3>🌐 MeshCentral HTML5 Zero-Touch Remote Desktop &amp; Fleet Management</h3>
-            <p>
-                Complete in-browser remote desktop, 2-way file manager &amp; terminal under SYSTEM session with zero viewer software needed.<br>
-                Web Console: <a id="heroMeshTextLink" href="https://192.168.10.222:8086" target="_blank" style="color:#38bdf8; font-weight:700;">https://192.168.10.222:8086</a> &bull; Protected by IT Administrator Login (Public signup disabled)
-            </p>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">Visible Computers</div><div class="stat-val" id="statTotal">0</div></div>
+            <div class="stat-card"><div class="stat-label">Online Right Now</div><div class="stat-val" style="color:var(--green);" id="statOnline">0</div></div>
+            <div class="stat-card"><div class="stat-label">Admin Locked Devices</div><div class="stat-val" style="color:var(--purple);" id="statLocked">0</div></div>
+            <div class="stat-card"><div class="stat-label">Open Support Tickets</div><div class="stat-val" style="color:var(--amber);" id="statTickets">0</div></div>
         </div>
-        <div class="mesh-hero-actions">
-            <a id="heroMeshPrimaryBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-primary">
-                🚀 Launch MeshCentral Web Console
-            </a>
-            <a id="heroMeshFilesBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
-                📁 Fleet Files
-            </a>
-            <a id="heroMeshShellBtn" href="https://192.168.10.222:8086" target="_blank" class="btn-mesh-secondary">
-                💻 Remote Shell
-            </a>
-            <a href="/download/meshagent" class="btn-mesh-secondary">
-                📥 Standalone MeshAgent (.exe)
-            </a>
-        </div>
-    </div>
 
-    <!-- Quick Deployment Strips -->
-    <div class="install-grid">
-        <!-- User Workstation Setup Card -->
-        <div class="install-box">
-            <div class="install-header">
-                <div>
-                    <h3>
-                        <span style="background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">USER CLIENT</span>
-                        <span>Client Workstation Setup (<span class="dyn-ver">v1.6.3</span>)</span>
-                    </h3>
-                    <p>Inbuilt NEON Agent v2.0 + Rust Core, auto-opens Turbo LAN Share Port 5056, RDP 3389 &amp; NEON 5055</p>
+        <nav class="tabs">
+            <button class="tab-btn active" id="tabBtn-devices" onclick="switchTab('devices')">🖥️ Computers &amp; Remote Access</button>
+            <button class="tab-btn" id="tabBtn-tickets" onclick="switchTab('tickets')">🎫 Help Tickets</button>
+            <button class="tab-btn hidden" id="tabBtn-admin" onclick="switchTab('admin')">🛡️ Master Admin &amp; Customize</button>
+            <button class="tab-btn danger-tab hidden" id="tabBtn-remove" onclick="switchTab('remove')">🗑️ Remove User &amp; Uninstall Agent</button>
+        </nav>
+
+        <!-- TAB 1: WORKSTATIONS -->
+        <section id="tab-devices" class="panel active">
+            <div class="toolbar">
+                <input type="text" id="pcSearch" placeholder="Search computer name, user, IP, or branch..." oninput="renderDevices()">
+                <select id="pcBranchFilter" onchange="renderDevices()">
+                    <option value="">All Branches</option>
+                </select>
+                <select id="pcStatusFilter" onchange="renderDevices()">
+                    <option value="">All Statuses</option>
+                    <option value="Online">Online</option>
+                    <option value="Offline">Offline</option>
+                    <option value="Locked">Locked Only</option>
+                    <option value="Help">Help Requested</option>
+                </select>
+            </div>
+            <div id="pcGrid" class="pc-grid"></div>
+        </section>
+
+        <!-- TAB 2: SUPPORT TICKETS -->
+        <section id="tab-tickets" class="panel">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Support Tickets</div>
+                        <div class="card-sub">View requests submitted from user workstations and send quick replies</div>
+                    </div>
+                    <input type="text" id="ticketSearch" placeholder="Filter tickets..." oninput="renderTickets()">
                 </div>
-                <a id="userDownloadLink" href="/download/user" download="SVLL-IT-Workstation-User-v1.6.3-Setup.exe" class="btn-act" style="background: rgba(37,99,235,0.2); color: #93c5fd; border-color: rgba(59,130,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-ver">v1.6.3</span> .EXE</a>
-            </div>
-
-            <div class="snippet-label">🌐 PowerShell 1-Click Install — Any Network (LAN or Internet, User <span class="dyn-ver">v1.6.3</span>):</div>
-            <div class="code-snippet">
-                <span id="clientWanCmd">irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-user.ps1 | iex</span>
-                <button class="copy-btn" onclick="copyText('clientWanCmd')">Copy</button>
-            </div>
-
-            <div class="snippet-label">🏢 PowerShell 1-Click Install — Relay Server (<span class="dyn-ver">v1.6.3</span>):</div>
-            <div class="code-snippet">
-                <span id="clientLanCmd">irm https://dt-asta.tail1b7972.ts.net:8443/u | iex</span>
-                <button class="copy-btn" onclick="copyText('clientLanCmd')">Copy</button>
-            </div>
-
-            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link (Any Network):</div>
-            <div class="code-snippet">
-                <span id="clientExeUrl">https://github.com/shipwithkunal/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-User-Setup.exe</span>
-                <button class="copy-btn" onclick="copyText('clientExeUrl')">Copy</button>
-            </div>
-        </div>
-
-        <!-- Admin NOC Setup Card -->
-        <div class="install-box admin-theme">
-            <div class="install-header">
-                <div>
-                    <h3>
-                        <span style="background: #8b5cf6; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">ADMIN NOC</span>
-                        <span>IT Admin Command Center Setup (<span class="dyn-admin-ver">v1.6.3</span>)</span>
-                    </h3>
-                    <p>Fluent 2.0 Modern UI, Rust Core + DXGI/SIMD Turbo, Hub 1 Sniffnet &amp; 3-ISP Monitor, NEON Agent Viewer &amp; CCTV Wall</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticket</th>
+                                <th>User / PC</th>
+                                <th>Issue</th>
+                                <th>Status</th>
+                                <th>Reply</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ticketBody"></tbody>
+                    </table>
                 </div>
-                <a id="adminDownloadLink" href="/download/admin" download="SVLL-IT-Workstation-Admin-v1.6.3-Setup.exe" class="btn-act" style="background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); padding: 7px 14px;">📥 Direct <span class="dyn-admin-ver">v1.6.3</span> .EXE</a>
+            </div>
+        </section>
+
+        <!-- TAB 3: MASTER ADMIN & CUSTOMIZE -->
+        <section id="tab-admin" class="panel">
+            <div class="two-col">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Team Access Management (Sub-Users)</div>
+                            <div class="card-sub">Add operators/viewers and control what each user can access</div>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-row"><label>Username</label><input id="uUsername" placeholder="e.g. rahul.it"></div>
+                        <div class="form-row"><label>Full Name</label><input id="uDisplayName" placeholder="e.g. Rahul Sharma"></div>
+                        <div class="form-row">
+                            <label>Role</label>
+                            <select id="uRole">
+                                <option value="Operator">Operator (IT Support)</option>
+                                <option value="Viewer">Viewer (Read Only)</option>
+                            </select>
+                        </div>
+                        <div class="form-row"><label>Password (blank keeps existing)</label><input id="uPassword" type="password" placeholder="Min 4 chars"></div>
+                    </div>
+                    <div class="form-row">
+                        <label>Allowed Branches (* for all, or comma-separated e.g. Raipur, Delhi)</label>
+                        <input id="uBranches" value="*">
+                    </div>
+                    <div class="check-grid">
+                        <label class="check-item"><input type="checkbox" id="uCanRemote" checked> Can Take Remote Control</label>
+                        <label class="check-item"><input type="checkbox" id="uCanEdit"> Can Edit Computers</label>
+                        <label class="check-item"><input type="checkbox" id="uCanTickets" checked> Can Reply to Tickets</label>
+                        <label class="check-item"><input type="checkbox" id="uEnabled" checked> Account Enabled</label>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+                        <button class="btn" onclick="clearUserForm()">Clear Form</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Panel Customization &amp; Security</div>
+                            <div class="card-sub">Customize branding, layout, and Master Admin security settings</div>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-row"><label>Panel Title</label><input id="cfgTitle"></div>
+                        <div class="form-row"><label>Subtitle</label><input id="cfgSubtitle"></div>
+                        <div class="form-row">
+                            <label>Default Refresh (sec)</label>
+                            <input id="cfgRefresh" type="number" min="3" max="60" value="6">
+                        </div>
+                        <div class="form-row">
+                            <label>Default Theme</label>
+                            <select id="cfgTheme">
+                                <option value="dark">Dark</option>
+                                <option value="light">Light</option>
+                            </select>
+                        </div>
+                        <div class="form-row"><label>Idle Timeout (min)</label><input id="cfgIdle" type="number" min="1" max="240" value="15"></div>
+                        <div class="form-row"><label>Change Master Admin Password</label><input id="cfgNewPass" type="password" placeholder="Leave blank to keep"></div>
+                    </div>
+                    <div class="check-grid">
+                        <label class="check-item"><input type="checkbox" id="cfgCompact"> Compact Device Cards</label>
+                        <label class="check-item"><input type="checkbox" id="cfgBanner" checked> Show Install Banner</label>
+                    </div>
+                    <button class="btn btn-green" onclick="saveCustomization()">Save Settings</button>
+                </div>
             </div>
 
-            <div class="snippet-label">🌐 PowerShell 1-Click Install — Any Network (LAN or Internet, Admin <span class="dyn-admin-ver">v1.6.3</span>):</div>
-            <div class="code-snippet">
-                <span id="adminWanCmd">irm https://raw.githubusercontent.com/shipwithkunal/svll-it-workstation/main/install-admin.ps1 | iex</span>
-                <button class="copy-btn" onclick="copyText('adminWanCmd')">Copy</button>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Authorized Panel Users</div>
+                        <div class="card-sub">Master Admin (`Admin`) always retains full access to all computers including locked devices</div>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Username</th><th>Name</th><th>Role</th><th>Permissions</th><th>Branches</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="usersBody"></tbody>
+                    </table>
+                </div>
             </div>
 
-            <div class="snippet-label">🏢 PowerShell 1-Click Install — Relay Server (<span class="dyn-admin-ver">v1.6.3</span>):</div>
-            <div class="code-snippet">
-                <span id="adminLanCmd">irm https://dt-asta.tail1b7972.ts.net:8443/a | iex</span>
-                <button class="copy-btn" onclick="copyText('adminLanCmd')">Copy</button>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Locked Devices (Master Admin Exclusive)</div>
+                        <div class="card-sub">Devices locked here are hidden from sub-user remote control and require password verification</div>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Computer</th><th>User</th><th>Locked By</th><th>Lock Mode</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="lockedBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SEPARATE AGENT SELF-UNINSTALL PANEL -->
+        <section id="tab-remove" class="panel">
+            <div class="danger-box">
+                <div class="danger-title">Remove User Computer &amp; Self-Uninstall Neon Agent</div>
+                <p style="font-size:13px; color:var(--muted); margin-bottom:16px; line-height:1.5;">
+                    Use this dedicated panel when an employee leaves or a PC is retired. Entering your <strong>Master Admin password</strong> will:
+                    (1) immediately remove the computer from the live panel,
+                    (2) instruct the target PC's <strong>Neon Agent</strong> service to delete all SVLL tasks, startup entries, services, and program files, and
+                    (3) block the hostname from auto-reappearing or restarting again.
+                </p>
+                <div class="form-grid">
+                    <div class="form-row">
+                        <label>Pick Active Workstation</label>
+                        <select id="rmSelectHost" onchange="onSelectRemoveHost()">
+                            <option value="">-- Choose a computer --</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Or Enter Hostname Manually</label>
+                        <input id="rmHostname" placeholder="e.g. DESKTOP-FIN04">
+                    </div>
+                    <div class="form-row">
+                        <label>Assigned User Name (optional)</label>
+                        <input id="rmUser" placeholder="Auto-filled when selected">
+                    </div>
+                    <div class="form-row">
+                        <label>Reason / Audit Note</label>
+                        <input id="rmReason" placeholder="e.g. Device decommissioned / Offboarding">
+                    </div>
+                </div>
+                <div class="form-row" style="max-width:420px;">
+                    <label>Master Admin Password (Required)</label>
+                    <input id="rmPassword" type="password" placeholder="Enter Master Admin password to authorize removal">
+                </div>
+                <button class="btn btn-red" onclick="requestAgentSelfUninstall()">Delete User &amp; Self-Uninstall Agent Permanently</button>
             </div>
 
-            <div class="snippet-label" style="margin-top: 2px;">Direct Browser Download Link (Any Network):</div>
-            <div class="code-snippet">
-                <span id="adminExeUrl">https://github.com/shipwithkunal/svll-it-workstation/releases/latest/download/SVLL-IT-Workstation-Admin-Setup.exe</span>
-                <button class="copy-btn" onclick="copyText('adminExeUrl')">Copy</button>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Self-Uninstall &amp; Blocklist Tracker</div>
+                        <div class="card-sub">Pending computers receive the purge command on next check-in (~20s) and stay blocked unless you allow re-install</div>
+                    </div>
+                    <button class="btn btn-sm" onclick="loadUninstallQueue()">↻ Refresh Queue</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Computer</th><th>User</th><th>Requested By</th><th>Status</th><th>Requested At</th><th>Note</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="uninstallBody"></tbody>
+                    </table>
+                </div>
             </div>
-        </div>
+        </section>
     </div>
 
-    <!-- Stats Grid -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-label">🖥️ Total Workstations</div>
-            <div class="stat-value" id="totalCount">0</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">🟢 Online Fleet</div>
-            <div class="stat-value" style="color: #34d399;" id="onlineCount">0</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">⚡ NEON Agent Active</div>
-            <div class="stat-value" style="color: #c4b5fd;" id="meshCount">0</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">⚠️ Support / Alerts</div>
-            <div class="stat-value" style="color: var(--status-amber);" id="alertCount">0</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">🎫 Open Tickets</div>
-            <div class="stat-value" style="color: var(--accent-cyan);" id="ticketCount">0</div>
-        </div>
-    </div>
-
-    <!-- Fleet Workstations Section -->
-    <div class="section-header">
-        <div class="section-title">
-            <span>🖥️ Connected Workstations Fleet</span>
-            <span style="font-size: 12px; color: var(--text-muted); font-weight: 500;" id="lastRefresh">Auto-updating every 4s</span>
-        </div>
-        <div class="controls-row">
-            <button class="tab-btn active" onclick="setFilterTab('all', this)">All</button>
-            <button class="tab-btn" onclick="setFilterTab('online', this)">🟢 Online</button>
-            <button class="tab-btn" onclick="setFilterTab('alerts', this)">⚠️ Alerts</button>
-            <button class="tab-btn" onclick="setFilterTab('neon', this)">⚡ NEON v2</button>
-            <button class="tab-btn" onclick="setFilterTab('mesh', this)">🛰️ NEON Agent</button>
-            <input type="text" id="filterInput" class="filter-input" placeholder="Search hostname, IP, user, branch, serial..." oninput="renderFleet()">
-        </div>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Workstation</th>
-                    <th>Status</th>
-                    <th>User &amp; Branch</th>
-                    <th>IP &amp; MAC Address</th>
-                    <th>Serial No &amp; OS</th>
-                    <th>Hardware Vitals</th>
-                    <th>Remote Access</th>
-                    <th>⚡ Full Control Tools</th>
-                    <th>Last Seen</th>
-                </tr>
-            </thead>
-            <tbody id="fleetTableBody">
-                <tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:30px;">Loading fleet telemetry...</td></tr>
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Support Tickets Section -->
-    <div class="section-header">
-        <div class="section-title">
-            <span>🎫 Live Support &amp; Complaint Tickets</span>
-        </div>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Ticket ID</th>
-                    <th>Submitter</th>
-                    <th>Issue Title &amp; Details</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>Admin Reply</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="ticketsTableBody">
-                <tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">No open tickets</td></tr>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-    <!-- Edit Device Modal -->
-    <div class="modal-overlay" id="editModal" onclick="if (event.target === this) closeEditModal()">
+    <!-- LOCK / UNLOCK MODAL -->
+    <div id="lockModal" class="modal-bg">
         <div class="modal">
-            <h2>✏️ Edit Device Details</h2>
-            <div class="form-group">
-                <label>Hostname</label>
-                <input type="text" id="editHostname" readonly style="background:#16223b; color:#94a3b8;">
+            <h3 id="lockModalTitle">Lock Device</h3>
+            <p id="lockModalDesc"></p>
+            <div id="lockCustomPassWrap" class="form-row">
+                <label>Optional Custom Device Lock Password (leave blank to use Master Admin password)</label>
+                <input id="lockCustomPass" type="password" placeholder="Optional 4+ char device password">
             </div>
-            <div class="form-group">
-                <label>Branch / Warehouse Location</label>
-                <input type="text" id="editBranch" placeholder="e.g. Tendua Campus, Raipur HQ, Bilaspur">
+            <div id="unlockPassWrap" class="form-row hidden">
+                <label>Enter Device Password or Master Admin Password</label>
+                <input id="unlockPassInput" type="password" placeholder="Password required">
             </div>
-            <div class="form-group">
-                <label>Logged-in User Name</label>
-                <input type="text" id="editUser" placeholder="e.g. Sahil Sharma, Reception">
-            </div>
-            <div class="form-group">
-                <label>Unattended Remote Password</label>
-                <input type="password" id="editPassword" placeholder="Enter new unattended password (leave blank to keep)">
-            </div>
-            <div class="form-group">
-                <label>IT Notes / Support Reason</label>
-                <textarea id="editNotes" placeholder="Any internal notes or hardware maintenance alerts..."></textarea>
-            </div>
-            <div class="modal-actions">
-                <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
-                <button class="btn-submit" onclick="saveEditDevice()">Save Changes</button>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('lockModal')">Cancel</button>
+                <button class="btn btn-purple" id="lockSubmitBtn" onclick="submitLockChange()">Confirm</button>
             </div>
         </div>
     </div>
 
-    <!-- Delete Device Confirmation Modal -->
-    <div class="modal-overlay" id="deleteModal" onclick="if (event.target === this) closeDeleteModal()">
+    <!-- VERIFY PASSWORD TO ACCESS LOCKED REMOTE DEVICE -->
+    <div id="verifyAccessModal" class="modal-bg">
         <div class="modal">
-            <h2 style="color: var(--status-red);">🗑️ Remove Workstation</h2>
-            <p style="font-size: 13px; color: #cbd5e1;">Are you sure you want to remove <strong id="deleteHostnameDisplay" style="color:white;"></strong> from the fleet database?</p>
-            <p style="font-size: 12px; color: var(--text-muted);">If the workstation is still online, it will re-register on its next heartbeat.</p>
-            <div class="modal-actions">
-                <button class="btn-cancel" onclick="closeDeleteModal()">Cancel</button>
-                <button class="btn-submit-danger" onclick="confirmDeleteDevice()">Delete Workstation</button>
+            <h3>Admin Password Required</h3>
+            <p id="verifyAccessDesc">This workstation is locked by Master Admin. Verify password to open remote access.</p>
+            <div class="form-row">
+                <label>Master Admin or Device Lock Password</label>
+                <input id="verifyAccessPass" type="password" placeholder="Enter password">
+            </div>
+            <div id="verifiedCredsBox" class="card hidden" style="margin:10px 0; padding:12px;">
+                <div style="font-size:12px; color:var(--muted);">Unlocked Remote Session Details</div>
+                <div id="verifiedCredsText" style="font-size:13px; font-weight:700; margin:6px 0;"></div>
+                <div id="verifiedCredsLinks" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;"></div>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('verifyAccessModal')">Close</button>
+                <button class="btn btn-purple" onclick="submitVerifyAccess()">Verify &amp; Unlock Session</button>
             </div>
         </div>
     </div>
 
-    <!-- Ticket Reply Modal -->
-    <div class="modal-overlay" id="replyModal" onclick="if (event.target === this) closeReplyModal()">
+    <!-- EDIT DEVICE MODAL -->
+    <div id="editModal" class="modal-bg">
         <div class="modal">
-            <h2 id="modalTicketTitle">Reply to Ticket</h2>
-            <p style="font-size: 12px; color: var(--text-muted);" id="modalTicketMeta"></p>
-            <div class="form-group">
-                <label>Resolution Message for Employee</label>
-                <textarea id="replyText" placeholder="Explain the resolution or troubleshooting steps taken..."></textarea>
-            </div>
-            <div class="modal-actions">
-                <button class="btn-cancel" onclick="closeReplyModal()">Cancel</button>
-                <button class="btn-submit" onclick="submitReply()">Send Reply &amp; Resolve</button>
+            <h3>Edit Computer Details</h3>
+            <p id="editHostLabel"></p>
+            <div class="form-row"><label>Assigned User</label><input id="edUser"></div>
+            <div class="form-row"><label>Branch Location</label><input id="edBranch"></div>
+            <div class="form-row"><label>Remote Password</label><input id="edPass"></div>
+            <div class="form-row"><label>Notes</label><textarea id="edNotes" rows="2"></textarea></div>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('editModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="submitEditDevice()">Save Changes</button>
             </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toastBox" class="toast"></div>
+    <!-- TICKET REPLY MODAL -->
+    <div id="replyModal" class="modal-bg">
+        <div class="modal">
+            <h3>Reply to Support Ticket</h3>
+            <p id="repTicketInfo"></p>
+            <div class="form-row">
+                <label>Status</label>
+                <select id="repStatus">
+                    <option value="Resolved">Resolved</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Open">Open</option>
+                </select>
+            </div>
+            <div class="form-row"><label>Admin Reply</label><textarea id="repBody" rows="3" placeholder="Write response shown to the user..."></textarea></div>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('replyModal')">Cancel</button>
+                <button class="btn btn-green" onclick="submitTicketReply()">Send Reply</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
 
     <script>
-        let devicesData = [];
-        let ticketsData = [];
-        let lastFleetRaw = '';
-        let lastTicketsRaw = '';
-        let currentTicketId = null;
-        let activeTab = 'all';
-        let deleteTargetHostname = null;
-        let toastTimer = null;
+        let me = { isMasterAdmin: false, canRemoteControl: false, canEditDevices: false, canManageTickets: false, customization: {} };
+        let fleet = [];
+        let tickets = [];
+        let usersList = [];
+        let uninstallQueue = [];
+        let refreshTimer = null;
+        let activeLockHost = '';
+        let activeLockTargetState = true;
+        let activeVerifyHost = '';
+        let activeEditHost = '';
+        let activeTicketId = '';
 
-        function escHtml(v) {
-            return String(v ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+        function getMeshUrl() {
+            const h = location.hostname || '';
+            if (!h || h === 'localhost' || h === '127.0.0.1') return 'https://192.168.10.222:8086';
+            const isLanIp = /^\d+\.\d+\.\d+\.\d+$/.test(h);
+            return isLanIp ? `https://${h}:8086` : `https://${h}`;
         }
 
-        function showToast(msg) {
-            const box = document.getElementById('toastBox');
-            box.innerText = msg;
-            box.classList.add('show');
-            if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => box.classList.remove('show'), 2200);
+        function esc(s) {
+            return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         }
 
-        function updateClock() {
-            const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString() + ' | ' + now.toLocaleDateString();
+        function toast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            clearTimeout(t._tm);
+            t._tm = setTimeout(() => t.classList.remove('show'), 2800);
         }
-        setInterval(updateClock, 1000);
-        updateClock();
 
-        function copyTextValue(text, label) {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(() => showToast(label || ('Copied: ' + text)));
-            } else {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                showToast(label || ('Copied: ' + text));
+        function copyText(val, label) {
+            navigator.clipboard.writeText(val).then(() => toast(label || 'Copied'));
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        function applyTheme(theme) {
+            const t = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+            document.getElementById('themeBtn').innerText = t === 'light' ? '🌙 Dark' : '☀️ Light';
+            localStorage.setItem('svll_theme', t);
+        }
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+
+        function switchTab(name) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            const btn = document.getElementById('tabBtn-' + name);
+            const pan = document.getElementById('tab-' + name);
+            if (btn) btn.classList.add('active');
+            if (pan) pan.classList.add('active');
+            if (name === 'admin' && me.isMasterAdmin) { loadUsers(); }
+            if (name === 'remove' && me.isMasterAdmin) { loadUninstallQueue(); }
+        }
+
+        function setRefreshRate(secStr) {
+            clearInterval(refreshTimer);
+            const s = parseInt(secStr || '6', 10);
+            if (s > 0) refreshTimer = setInterval(refreshAll, s * 1000);
+        }
+
+        async function apiJson(url, opts) {
+            const res = await fetch(url, opts);
+            if (res.status === 401) { location.href = '/panel/login'; return null; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || data.title || ('HTTP ' + res.status));
+            return data;
+        }
+
+        async function loadMeAndStatus() {
+            const [m, st] = await Promise.all([
+                apiJson('/panel/api/me'),
+                apiJson('/panel/api/server/status')
+            ]);
+            if (!m) return;
+            me = m;
+            const c = m.customization || {};
+            document.getElementById('uiPanelTitle').innerText = c.panelTitle || 'SVLL Neon Control Panel';
+            document.title = c.panelTitle || 'SVLL Neon Control Panel';
+            document.getElementById('uiPanelSubtitle').innerText = c.subtitle || 'Simple Workstation Remote & Fleet Management';
+            document.getElementById('deployStrip').classList.toggle('hidden', c.showDeployBanner === false);
+            document.getElementById('pcGrid').classList.toggle('compact', !!c.compactCards);
+
+            const savedTheme = localStorage.getItem('svll_theme');
+            applyTheme(savedTheme || c.defaultTheme || 'dark');
+
+            const badge = document.getElementById('uiRoleBadge');
+            badge.innerText = m.isMasterAdmin ? `👑 ${m.username} (Master Admin)` : `👤 ${m.displayName || m.username} (${m.role})`;
+            badge.className = m.isMasterAdmin ? 'pill pill-admin' : 'pill pill-live';
+
+            document.getElementById('tabBtn-admin').classList.toggle('hidden', !m.isMasterAdmin);
+            document.getElementById('tabBtn-remove').classList.toggle('hidden', !m.isMasterAdmin);
+
+            const meshUrl = getMeshUrl();
+            document.getElementById('hdrMeshLink').href = meshUrl;
+            document.getElementById('deployCmdCode').innerText = `irm ${location.origin}/u | iex`;
+
+            if (m.isMasterAdmin) {
+                document.getElementById('cfgTitle').value = c.panelTitle || 'SVLL Neon Control Panel';
+                document.getElementById('cfgSubtitle').value = c.subtitle || '';
+                document.getElementById('cfgRefresh').value = c.refreshSeconds || 6;
+                document.getElementById('cfgTheme').value = c.defaultTheme || 'dark';
+                document.getElementById('cfgCompact').checked = !!c.compactCards;
+                document.getElementById('cfgBanner').checked = c.showDeployBanner !== false;
+                if (st) document.getElementById('cfgIdle').value = st.idleTimeoutMinutes || 15;
+            }
+            if (st) {
+                document.getElementById('statLocked').innerText = st.lockedDeviceCount ?? 0;
+            }
+            const refSec = String(c.refreshSeconds || 6);
+            if (!document.getElementById('refreshSelect').dataset.userChanged) {
+                document.getElementById('refreshSelect').value = refSec;
+                setRefreshRate(refSec);
             }
         }
 
-        function copyText(elementId) {
-            const el = document.getElementById(elementId);
-            if (!el) return;
-            copyTextValue(el.innerText, 'Copied: ' + el.innerText);
-        }
-
-        function setFilterTab(tab, btnEl) {
-            activeTab = tab;
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            const targetBtn = btnEl || (window.event && window.event.target);
-            if (targetBtn) targetBtn.classList.add('active');
-            renderFleet();
-        }
-
-        async function fetchServerVersion() {
+        async function refreshAll() {
             try {
-                const sRes = await fetch('/panel/api/server/status');
-                if (!sRes.ok) return;
-                const info = await sRes.json();
-                if (info.relayVersion) {
-                    const vStr = 'v' + String(info.relayVersion).replace(/^v/i, '');
-                    const badge = document.getElementById('relayVerBadge');
-                    if (badge) badge.innerText = vStr;
-                    document.querySelectorAll('.dyn-ver').forEach(el => { el.innerText = vStr; });
-                    const uLink = document.getElementById('userDownloadLink');
-                    if (uLink) uLink.setAttribute('download', `SVLL-IT-Workstation-User-${vStr}-Setup.exe`);
-                    const aLink = document.getElementById('adminDownloadLink');
-                    if (aLink) aLink.setAttribute('download', `SVLL-IT-Workstation-Admin-${vStr}-Setup.exe`);
+                const [fData, tData] = await Promise.all([
+                    apiJson('/panel/api/fleet'),
+                    apiJson('/panel/api/tickets')
+                ]);
+                if (fData) { fleet = fData; updateFleetStats(); renderDevices(); populateRemoveHosts(); }
+                if (tData) { tickets = tData; updateTicketStats(); renderTickets(); }
+                if (me.isMasterAdmin && document.getElementById('tab-remove').classList.contains('active')) {
+                    loadUninstallQueue();
                 }
-            } catch {}
+            } catch (e) { console.error(e); }
         }
 
-        async function fetchData() {
-            try {
-                const fRes = await fetch('/panel/api/fleet');
-                if (fRes.status === 401) { window.location.reload(); return; }
-                if (fRes.ok) {
-                    const rawFleet = await fRes.text();
-                    if (rawFleet !== lastFleetRaw) {
-                        lastFleetRaw = rawFleet;
-                        devicesData = JSON.parse(rawFleet);
-                        renderFleet();
-                    }
-                }
+        function updateFleetStats() {
+            document.getElementById('statTotal').innerText = fleet.length;
+            document.getElementById('statOnline').innerText = fleet.filter(d => d.status !== 'Offline').length;
+            document.getElementById('statLocked').innerText = fleet.filter(d => d.isLocked).length;
 
-                const tRes = await fetch('/panel/api/tickets');
-                if (tRes.status === 401) { window.location.reload(); return; }
-                if (tRes.ok) {
-                    const rawTickets = await tRes.text();
-                    if (rawTickets !== lastTicketsRaw) {
-                        lastTicketsRaw = rawTickets;
-                        ticketsData = JSON.parse(rawTickets);
-                        renderTickets();
-                    }
-                }
+            const sel = document.getElementById('pcBranchFilter');
+            const prev = sel.value;
+            const branches = [...new Set(fleet.map(d => (d.branchLocation || '').trim()).filter(Boolean))].sort();
+            sel.innerHTML = '<option value="">All Branches</option>' + branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+            sel.value = branches.includes(prev) ? prev : '';
 
-                document.getElementById('lastRefresh').innerText = 'Last updated: ' + new Date().toLocaleTimeString();
-            } catch (e) {
-                console.error('Fetch error:', e);
+            if (me.isMasterAdmin) {
+                const locked = fleet.filter(d => d.isLocked);
+                document.getElementById('lockedBody').innerHTML = locked.length ? locked.map(d => `
+                    <tr>
+                        <td><strong>${esc(d.hostname)}</strong></td>
+                        <td>${esc(d.loggedInUser || '-')}</td>
+                        <td>${esc(d.lockedBy || 'Admin')}</td>
+                        <td>${d.hasCustomLockPassword ? 'Custom Device Password' : 'Master Admin Password'}</td>
+                        <td><button class="btn btn-sm btn-green" onclick="openLockModal('${esc(d.hostname)}', false)">🔓 Unlock</button></td>
+                    </tr>`).join('') : '<tr><td colspan="5" style="color:var(--muted);">No devices are currently locked.</td></tr>';
             }
         }
 
-        function formatUptime(sec) {
-            const s = Number(sec || 0);
-            if (s <= 0) return '-';
-            const d = Math.floor(s / 86400);
-            const h = Math.floor((s % 86400) / 3600);
-            const m = Math.floor((s % 3600) / 60);
-            return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+        function updateTicketStats() {
+            const openCount = tickets.filter(t => (t.status || '').toLowerCase() !== 'resolved' && (t.status || '').toLowerCase() !== 'closed').length;
+            document.getElementById('statTickets').innerText = openCount;
         }
 
-        function renderFleet() {
-            const query = (document.getElementById('filterInput').value || '').toLowerCase();
-            const tbody = document.getElementById('fleetTableBody');
+        function renderDevices() {
+            const q = (document.getElementById('pcSearch').value || '').toLowerCase();
+            const br = document.getElementById('pcBranchFilter').value;
+            const st = document.getElementById('pcStatusFilter').value;
+            const meshUrl = getMeshUrl();
+            const compact = !!(me.customization && me.customization.compactCards);
 
-            let total = devicesData.length;
-            let online = 0;
-            let alerts = 0;
-            let meshCount = 0;
-
-            devicesData.forEach(d => {
-                if (d.status === 'Online') online++;
-                if (d.status === 'SupportRequested') alerts++;
-                if (d.meshAgentRunning || (d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0)) meshCount++;
+            const filtered = fleet.filter(d => {
+                if (br && (d.branchLocation || '').trim() !== br) return false;
+                if (st === 'Online' && d.status === 'Offline') return false;
+                if (st === 'Offline' && d.status !== 'Offline') return false;
+                if (st === 'Locked' && !d.isLocked) return false;
+                if (st === 'Help' && d.status !== 'SupportRequested') return false;
+                if (q) {
+                    const hay = `${d.hostname} ${d.loggedInUser} ${d.ipAddress} ${d.branchLocation}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
             });
 
-            document.getElementById('totalCount').innerText = total;
-            document.getElementById('onlineCount').innerText = online;
-            document.getElementById('alertCount').innerText = alerts;
-            document.getElementById('meshCount').innerText = meshCount;
-
-            const filtered = devicesData.filter(d => {
-                const isOnline = d.status === 'Online';
-                const isAlert = d.status === 'SupportRequested';
-                const hasNeon = Boolean(d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0);
-
-                if (activeTab === 'online' && !isOnline && !isAlert) return false;
-                if (activeTab === 'alerts' && !isAlert) return false;
-                if (activeTab === 'neon' && !hasNeon) return false;
-                if (activeTab === 'mesh' && !d.meshAgentRunning && !hasNeon) return false;
-
-                const fullStr = `${d.hostname} ${d.loggedInUser} ${d.branchLocation} ${d.ipAddress} ${d.macAddress} ${d.serialNumber} ${d.supportRequestMessage} ${d.agentEngine || ''} ${d.appVersion || ''}`.toLowerCase();
-                return fullStr.includes(query);
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:30px;">No workstations match filter.</td></tr>';
+            const grid = document.getElementById('pcGrid');
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--muted); text-align:center;">No workstations match your filter.</div>';
                 return;
             }
 
-            const meshCentralUrl = resolveMeshCentralBaseUrl();
+            grid.innerHTML = filtered.map(d => {
+                const isOnline = d.status !== 'Offline';
+                const statusTag = d.status === 'SupportRequested'
+                    ? '<span class="tag tag-help">● Help Needed</span>'
+                    : isOnline
+                        ? '<span class="tag tag-online">● Online</span>'
+                        : '<span class="tag tag-offline">○ Offline</span>';
+                const lockTag = d.isLocked ? '<span class="tag tag-lock">🔒 Admin Only</span>' : '';
 
-            tbody.innerHTML = filtered.map((d, idx) => {
-                const isOnline = d.status === 'Online';
-                const isAlert = d.status === 'SupportRequested';
-                let statusBadge = '<span class="badge badge-offline">Offline</span>';
-                if (isAlert) {
-                    statusBadge = '<span class="badge badge-alert">⚠️ Support Req</span>';
-                } else if (isOnline) {
-                    statusBadge = '<span class="badge badge-online">🟢 Online</span>';
+                let remoteActions = '';
+                if (d.isLocked) {
+                    if (me.isMasterAdmin) {
+                        remoteActions = `<button class="btn btn-sm btn-purple" onclick="openVerifyAccess('${esc(d.hostname)}')">🔑 Unlock &amp; Take Remote</button>`;
+                    } else {
+                        remoteActions = `<button class="btn btn-sm" disabled title="Locked by Master Admin">🔒 Locked by Admin</button>`;
+                    }
+                } else if (me.isMasterAdmin || me.canRemoteControl) {
+                    const scr = d.meshNodeId ? `${meshUrl}/control.ashx?nodeid=${encodeURIComponent(d.meshNodeId)}` : meshUrl;
+                    const fil = d.meshNodeId ? `${meshUrl}/?viewmode=12&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshUrl;
+                    const shl = d.meshNodeId ? `${meshUrl}/?viewmode=13&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshUrl;
+                    remoteActions = `
+                        <a href="${scr}" target="_blank" class="btn btn-sm btn-primary">🖥️ Remote Screen</a>
+                        <a href="${fil}" target="_blank" class="btn btn-sm">📁 Files</a>
+                        <a href="${shl}" target="_blank" class="btn btn-sm">💻 Shell</a>`;
+                    if (d.remoteId) {
+                        remoteActions += `<button class="btn btn-sm" onclick="copyText('${esc(d.remoteId)}', 'Copied ID')">ID: ${esc(d.remoteId)}</button>`;
+                    }
+                } else {
+                    remoteActions = '<span style="font-size:12px; color:var(--muted);">View-only access</span>';
                 }
 
-                const cpuVal = Math.max(0, Math.min(100, Number(d.cpuLoadPercent || 0)));
-                const ramVal = Math.max(0, Math.min(100, Number(d.ramUsagePercent || 0)));
-                const cpuBarColor = cpuVal > 80 ? 'var(--status-red)' : cpuVal > 50 ? 'var(--status-amber)' : 'var(--accent-cyan)';
-                const ramBarColor = ramVal > 85 ? 'var(--status-red)' : 'var(--svll-blue)';
-
-                const hasNeon = Boolean(d.agentEngine && String(d.agentEngine).indexOf('NEON') >= 0);
-                const neonBadge = hasNeon
-                    ? `<span class="badge badge-online" style="font-size:10px; padding:1px 6px;">⚡ ${escHtml(d.agentEngine)}</span>`
+                const lockBtn = me.isMasterAdmin
+                    ? (d.isLocked
+                        ? `<button class="btn btn-sm btn-green" onclick="openLockModal('${esc(d.hostname)}', false)">🔓 Unlock</button>`
+                        : `<button class="btn btn-sm btn-purple" onclick="openLockModal('${esc(d.hostname)}', true)">🔒 Lock</button>`)
                     : '';
-                const meshBadge = d.meshAgentRunning
-                    ? '<span class="badge badge-mesh">✓ NEON Agent Active</span>'
-                    : '<span style="color:var(--text-muted); font-size:11px;">NEON Standby</span>';
-                const dispInfo = hasNeon ? `<span style="font-size:10.5px; color:#94a3b8; margin-left:4px;">🖥️ ${Number(d.monitorCount || 1)} Disp &bull; ⏱️ ${formatUptime(d.uptimeSeconds)}</span>` : '';
-                const verInfo = d.appVersion ? `<span style="font-size:10px; color:#60a5fa; margin-left:4px;">v${escHtml(d.appVersion)}</span>` : '';
 
-                const rdpTarget = escHtml(d.ipAddress || d.hostname || '');
-                const cleanId = escHtml((d.remoteId || d.hostname || '').replace(/ /g, ''));
+                const editBtn = (me.isMasterAdmin || (me.canEditDevices && !d.isLocked))
+                    ? `<button class="btn btn-sm" onclick="openEditModal('${esc(d.hostname)}')">✏️ Edit</button>`
+                    : '';
 
                 return `
-                    <tr>
-                        <td>
-                            <strong style="font-size:14px; color:#f8fafc;">${escHtml(d.hostname)}</strong>${verInfo}
-                            <div style="font-size:11px; margin-top:4px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">${neonBadge}${meshBadge}${dispInfo}</div>
-                        </td>
-                        <td>${statusBadge}</td>
-                        <td>
-                            <strong>${escHtml(d.loggedInUser || '-')}</strong><br>
-                            <span style="font-size:11px; color:#38bdf8; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.22); padding:2px 7px; border-radius:6px; display:inline-block; margin-top:3px;">🏢 ${escHtml(d.branchLocation || 'HQ')}</span>
-                            ${isAlert && d.supportRequestMessage ? `<div style="font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ ${escHtml(d.supportRequestMessage)}</div>` : ''}
-                        </td>
-                        <td>
-                            <code style="color:#60a5fa; font-weight:700;">${escHtml(d.ipAddress || '-')}</code><br>
-                            <small style="color:var(--text-muted); font-family:monospace;">${escHtml(d.macAddress || '-')}</small>
-                        </td>
-                        <td>
-                            <code style="color:#c4b5fd;">${escHtml(d.serialNumber || '-')}</code><br>
-                            <small style="color:var(--text-muted);">${escHtml(d.osVersion || 'Windows')}</small>
-                        </td>
-                        <td>
-                            <div class="vitals-box">
-                                <div class="vital-line">
-                                    <span>CPU</span>
-                                    <span><strong>${cpuVal}%</strong></span>
-                                    <div class="progress-mini"><div class="progress-bar" style="width:${cpuVal}%; background:${cpuBarColor};"></div></div>
-                                </div>
-                                <div class="vital-line">
-                                    <span>RAM</span>
-                                    <span><strong>${ramVal}%</strong></span>
-                                    <div class="progress-mini"><div class="progress-bar" style="width:${ramVal}%; background:${ramBarColor};"></div></div>
-                                </div>
+                    <div class="pc-card ${d.isLocked ? 'locked-card' : ''} ${compact ? 'compact-pad' : ''}">
+                        <div class="pc-top">
+                            <div>
+                                <div class="pc-name">${esc(d.hostname)}</div>
+                                <div class="pc-user">👤 ${esc(d.loggedInUser || 'No user')} &bull; 🏢 ${esc(d.branchLocation || 'HQ')}</div>
                             </div>
-                        </td>
-                        <td>
-                            <div style="font-size:11.5px; margin-bottom:3px;">
-                                <strong style="color:#38bdf8;">NEON / Remote:</strong>
-                                <code style="color:#6ee7b7; cursor:pointer;" data-copy="${cleanId}" onclick="copyTextValue(this.dataset.copy, 'Copied ID: ' + this.dataset.copy)" title="Click to copy">${cleanId}</code>
-                            </div>
-                            <div style="font-size:11px;">
-                                <span style="color:#a78bfa;">Pass:</span> <code>••••••••</code>
-                                ${d.remotePassword ? `<button class="copy-btn" style="padding:2px 7px; font-size:10.5px; margin-left:4px;" data-pass="${encodeURIComponent(d.remotePassword)}" onclick="copyTextValue(decodeURIComponent(this.dataset.pass), 'Copied Remote Password')">📋 Copy</button>` : '<span style="color:#64748b;">(not set)</span>'}
-                            </div>
-                            <div style="font-size:11px; margin-top:3px;">
-                                <code style="color:#94a3b8; cursor:pointer;" data-rdp="mstsc /v:${rdpTarget}" onclick="copyTextValue(this.dataset.rdp, 'Copied: ' + this.dataset.rdp)" title="Copy RDP Command">mstsc /v:${rdpTarget}</code>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="action-cell">
-                                <a href="${d.meshNodeId ? `${meshCentralUrl}/control.ashx?nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-screen" title="${d.meshNodeId ? 'Open Direct 60 FPS HTML5 Desktop' : 'Open MeshCentral Console'}">🖥️ Screen</a>
-                                <a href="${d.meshNodeId ? `${meshCentralUrl}/?viewmode=12&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-files" title="Open 2-Way File Explorer">📁 Files</a>
-                                <a href="${d.meshNodeId ? `${meshCentralUrl}/?viewmode=13&nodeid=${encodeURIComponent(d.meshNodeId)}` : meshCentralUrl}" target="_blank" class="btn-act btn-mesh-term" title="Open Remote Terminal Shell">💻 Shell</a>
-                                <button class="btn-act btn-edit"
-                                    data-host="${escHtml(d.hostname || '')}"
-                                    data-branch="${escHtml(d.branchLocation || '')}"
-                                    data-user="${escHtml(d.loggedInUser || '')}"
-                                    data-pass="${escHtml(d.remotePassword || '')}"
-                                    data-notes="${escHtml(d.supportRequestMessage || '')}"
-                                    onclick="openEditFromDataset(this)" title="Edit Device Details">✏️</button>
-                                <button class="btn-act btn-del" data-host="${escHtml(d.hostname || '')}" onclick="openDeleteModal(this.dataset.host)" title="Delete Device from Fleet">🗑️</button>
-                            </div>
-                        </td>
-                        <td style="color:var(--text-muted); font-size:12px; white-space:nowrap;">
-                            ${escHtml(formatDate(d.lastSeen))}
-                        </td>
-                    </tr>
-                `;
+                            <div class="badges">${statusTag}${lockTag}</div>
+                        </div>
+                        <div class="pc-meta">
+                            <div><div class="meta-k">IP Address</div><div class="meta-v">${esc(d.ipAddress || '-')}</div></div>
+                            <div><div class="meta-k">Neon Agent</div><div class="meta-v">${d.meshAgentRunning ? '🟢 Connected' : '⚪ Standby'} (v${esc(d.appVersion || '-')})</div></div>
+                            <div><div class="meta-k">CPU / RAM</div><div class="meta-v">${Math.round(d.cpuLoadPercent || 0)}% / ${Math.round(d.ramUsagePercent || 0)}%</div></div>
+                            <div><div class="meta-k">Last Seen</div><div class="meta-v">${new Date(d.lastSeen).toLocaleTimeString()}</div></div>
+                        </div>
+                        <div class="pc-actions">${remoteActions}${lockBtn}${editBtn}</div>
+                    </div>`;
             }).join('');
         }
 
         function renderTickets() {
-            const tbody = document.getElementById('ticketsTableBody');
-            document.getElementById('ticketCount').innerText = ticketsData.filter(t => t.status !== 'Resolved').length;
+            const q = (document.getElementById('ticketSearch').value || '').toLowerCase();
+            const list = tickets.filter(t => !q || `${t.cloudTicketId} ${t.title} ${t.hostname} ${t.createdBy}`.toLowerCase().includes(q));
+            const body = document.getElementById('ticketBody');
+            if (!list.length) { body.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No tickets found.</td></tr>'; return; }
+            body.innerHTML = list.map(t => `
+                <tr>
+                    <td><strong>${esc(t.cloudTicketId)}</strong><br><span style="color:var(--muted);font-size:11px;">${esc(t.priority)}</span></td>
+                    <td>${esc(t.createdBy || '-')}<br><span style="color:var(--muted);font-size:11px;">${esc(t.hostname)}</span></td>
+                    <td><strong>${esc(t.title)}</strong><br><span style="color:var(--muted);font-size:11.5px;">${esc((t.description || '').slice(0, 90))}</span></td>
+                    <td>${esc(t.status)}</td>
+                    <td>${esc(t.adminReply || '-')}</td>
+                    <td>${(me.isMasterAdmin || me.canManageTickets) ? `<button class="btn btn-sm btn-primary" onclick="openReplyModal('${esc(t.cloudTicketId)}')">Reply</button>` : '-'}</td>
+                </tr>`).join('');
+        }
 
-            if (ticketsData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">No tickets submitted.</td></tr>';
-                return;
-            }
+        // Device Lock / Unlock
+        function openLockModal(hostname, shouldLock) {
+            activeLockHost = hostname;
+            activeLockTargetState = shouldLock;
+            document.getElementById('lockModalTitle').innerText = shouldLock ? `Lock ${hostname}` : `Unlock ${hostname}`;
+            document.getElementById('lockModalDesc').innerText = shouldLock
+                ? 'Locked devices are blocked from all sub-users. Only Master Admin with password can access or unlock this PC.'
+                : 'Enter the device lock password (or Master Admin password) to unlock this PC.';
+            document.getElementById('lockCustomPassWrap').classList.toggle('hidden', !shouldLock);
+            document.getElementById('unlockPassWrap').classList.toggle('hidden', shouldLock);
+            document.getElementById('lockCustomPass').value = '';
+            document.getElementById('unlockPassInput').value = '';
+            document.getElementById('lockModal').classList.add('open');
+        }
 
-            tbody.innerHTML = ticketsData.map(t => {
-                const isResolved = t.status === 'Resolved';
-                const statusBadge = isResolved
-                    ? '<span class="badge badge-online">Resolved</span>'
-                    : '<span class="badge badge-alert">Pending</span>';
+        async function submitLockChange() {
+            try {
+                const payload = activeLockTargetState
+                    ? { hostname: activeLockHost, locked: true, devicePassword: document.getElementById('lockCustomPass').value }
+                    : { hostname: activeLockHost, locked: false, password: document.getElementById('unlockPassInput').value };
+                await apiJson('/panel/api/device/lock', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                });
+                closeModal('lockModal');
+                toast(activeLockTargetState ? `${activeLockHost} locked to Master Admin` : `${activeLockHost} unlocked`);
+                refreshAll();
+            } catch (e) { alert(e.message); }
+        }
 
-                const replyDisplay = t.adminReply
-                    ? `<span style="color:#38bdf8;">${escHtml(t.adminReply)}</span>`
-                    : '<span style="color:var(--text-muted); font-style:italic;">No reply yet</span>';
+        // Password verification to remotely control a locked device
+        function openVerifyAccess(hostname) {
+            activeVerifyHost = hostname;
+            document.getElementById('verifyAccessDesc').innerText = `Enter Master Admin or lock password to access ${hostname}:`;
+            document.getElementById('verifyAccessPass').value = '';
+            document.getElementById('verifiedCredsBox').classList.add('hidden');
+            document.getElementById('verifyAccessModal').classList.add('open');
+        }
 
-                const tid = escHtml(t.cloudTicketId || t.ticketId || '');
-                const tTitle = escHtml(t.title || '');
-                const tUser = escHtml(t.createdBy || 'User');
+        async function submitVerifyAccess() {
+            try {
+                const res = await apiJson('/panel/api/device/verify-access', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hostname: activeVerifyHost, password: document.getElementById('verifyAccessPass').value })
+                });
+                const meshUrl = getMeshUrl();
+                const scr = res.meshNodeId ? `${meshUrl}/control.ashx?nodeid=${encodeURIComponent(res.meshNodeId)}` : meshUrl;
+                const fil = res.meshNodeId ? `${meshUrl}/?viewmode=12&nodeid=${encodeURIComponent(res.meshNodeId)}` : meshUrl;
+                const shl = res.meshNodeId ? `${meshUrl}/?viewmode=13&nodeid=${encodeURIComponent(res.meshNodeId)}` : meshUrl;
+                document.getElementById('verifiedCredsText').innerText = `Remote ID: ${res.remoteId || res.hostname}  |  Password: ${res.remotePassword || '(not set)'}`;
+                document.getElementById('verifiedCredsLinks').innerHTML = `
+                    <a href="${scr}" target="_blank" class="btn btn-sm btn-primary">🖥️ Open Screen</a>
+                    <a href="${fil}" target="_blank" class="btn btn-sm">📁 Open Files</a>
+                    <a href="${shl}" target="_blank" class="btn btn-sm">💻 Open Shell</a>`;
+                document.getElementById('verifiedCredsBox').classList.remove('hidden');
+                toast('Password verified for ' + activeVerifyHost);
+            } catch (e) { alert(e.message); }
+        }
 
-                return `
+        // Edit Device
+        function openEditModal(hostname) {
+            const d = fleet.find(x => x.hostname === hostname) || {};
+            activeEditHost = hostname;
+            document.getElementById('editHostLabel').innerText = `Workstation: ${hostname}`;
+            document.getElementById('edUser').value = d.loggedInUser || '';
+            document.getElementById('edBranch').value = d.branchLocation || '';
+            document.getElementById('edPass').value = '';
+            document.getElementById('edNotes').value = d.supportRequestMessage || '';
+            document.getElementById('editModal').classList.add('open');
+        }
+        async function submitEditDevice() {
+            try {
+                await apiJson('/panel/api/device/edit', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        hostname: activeEditHost,
+                        loggedInUser: document.getElementById('edUser').value,
+                        branchLocation: document.getElementById('edBranch').value,
+                        remotePassword: document.getElementById('edPass').value,
+                        notes: document.getElementById('edNotes').value
+                    })
+                });
+                closeModal('editModal');
+                toast('Computer updated');
+                refreshAll();
+            } catch (e) { alert(e.message); }
+        }
+
+        // Tickets
+        function openReplyModal(id) {
+            activeTicketId = id;
+            const t = tickets.find(x => x.cloudTicketId === id) || {};
+            document.getElementById('repTicketInfo').innerText = `${id} — ${t.title || ''} (${t.hostname || ''})`;
+            document.getElementById('repStatus').value = 'Resolved';
+            document.getElementById('repBody').value = t.adminReply || '';
+            document.getElementById('replyModal').classList.add('open');
+        }
+        async function submitTicketReply() {
+            try {
+                await apiJson('/panel/api/ticket/reply', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        cloudTicketId: activeTicketId,
+                        status: document.getElementById('repStatus').value,
+                        adminReply: document.getElementById('repBody').value
+                    })
+                });
+                closeModal('replyModal');
+                toast('Reply sent');
+                refreshAll();
+            } catch (e) { alert(e.message); }
+        }
+
+        // Master Admin Users
+        async function loadUsers() {
+            try {
+                usersList = await apiJson('/panel/api/users') || [];
+                const body = document.getElementById('usersBody');
+                if (!usersList.length) { body.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No sub-users created yet.</td></tr>'; return; }
+                body.innerHTML = usersList.map(u => `
                     <tr>
-                        <td><code>${escHtml(t.ticketId || t.cloudTicketId)}</code></td>
-                        <td><strong>${tUser}</strong><br><small style="color:var(--text-muted);">${escHtml(t.hostname || '')}</small></td>
-                        <td>
-                            <strong>${tTitle}</strong><br>
-                            <small style="color:var(--text-muted);">${escHtml(t.description || '')}</small>
+                        <td><strong>${esc(u.username)}</strong></td>
+                        <td>${esc(u.displayName)}</td>
+                        <td>${esc(u.role)}</td>
+                        <td>${[u.canRemoteControl ? 'Remote' : '', u.canEditDevices ? 'Edit' : '', u.canManageTickets ? 'Tickets' : ''].filter(Boolean).join(', ') || 'View Only'}</td>
+                        <td>${esc(u.allowedBranches || '*')}</td>
+                        <td>${u.enabled ? '<span class="tag tag-online">Active</span>' : '<span class="tag tag-offline">Disabled</span>'}</td>
+                        <td style="display:flex; gap:6px;">
+                            <button class="btn btn-sm" onclick="fillUserForm('${esc(u.username)}')">Edit</button>
+                            <button class="btn btn-sm btn-red" onclick="deleteUser('${esc(u.username)}')">Delete</button>
                         </td>
-                        <td><span class="badge" style="background:#16223b; color:#cbd5e1; border:1px solid var(--border);">${escHtml(t.priority || 'Normal')}</span></td>
-                        <td>${statusBadge}</td>
-                        <td>${replyDisplay}</td>
-                        <td>
-                            <button class="btn-act btn-mesh-term"
-                                data-id="${tid}"
-                                data-title="${tTitle}"
-                                data-user="${tUser}"
-                                onclick="openReplyModal(this.dataset.id, this.dataset.title, this.dataset.user)">Reply &amp; Resolve</button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
+                    </tr>`).join('');
+            } catch (e) { console.error(e); }
         }
-
-        /* Modal Handlers */
-        function openEditFromDataset(btn) {
-            openEditModal(btn.dataset.host, btn.dataset.branch, btn.dataset.user, btn.dataset.pass, btn.dataset.notes);
+        function fillUserForm(username) {
+            const u = usersList.find(x => x.username === username);
+            if (!u) return;
+            document.getElementById('uUsername').value = u.username;
+            document.getElementById('uDisplayName').value = u.displayName || '';
+            document.getElementById('uRole').value = u.role || 'Operator';
+            document.getElementById('uPassword').value = '';
+            document.getElementById('uBranches').value = u.allowedBranches || '*';
+            document.getElementById('uCanRemote').checked = !!u.canRemoteControl;
+            document.getElementById('uCanEdit').checked = !!u.canEditDevices;
+            document.getElementById('uCanTickets').checked = !!u.canManageTickets;
+            document.getElementById('uEnabled').checked = !!u.enabled;
         }
-
-        function openEditModal(hostname, branch, user, password, notes) {
-            document.getElementById('editHostname').value = hostname || '';
-            document.getElementById('editBranch').value = branch || '';
-            document.getElementById('editUser').value = user || '';
-            document.getElementById('editPassword').value = password || '';
-            document.getElementById('editNotes').value = notes || '';
-            document.getElementById('editModal').style.display = 'flex';
+        function clearUserForm() {
+            ['uUsername','uDisplayName','uPassword'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('uRole').value = 'Operator';
+            document.getElementById('uBranches').value = '*';
+            document.getElementById('uCanRemote').checked = true;
+            document.getElementById('uCanEdit').checked = false;
+            document.getElementById('uCanTickets').checked = true;
+            document.getElementById('uEnabled').checked = true;
         }
-
-        function closeEditModal() {
-            document.getElementById('editModal').style.display = 'none';
-        }
-
-        async function saveEditDevice() {
-            const hostname = document.getElementById('editHostname').value;
-            const branch = document.getElementById('editBranch').value;
-            const user = document.getElementById('editUser').value;
-            const password = document.getElementById('editPassword').value;
-            const notes = document.getElementById('editNotes').value;
-
+        async function saveUser() {
             try {
-                const res = await fetch('/panel/api/device/edit', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                await apiJson('/panel/api/users', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        hostname: hostname,
-                        branchLocation: branch,
-                        loggedInUser: user,
-                        remotePassword: password,
-                        notes: notes
+                        username: document.getElementById('uUsername').value,
+                        displayName: document.getElementById('uDisplayName').value,
+                        role: document.getElementById('uRole').value,
+                        password: document.getElementById('uPassword').value || null,
+                        allowedBranches: document.getElementById('uBranches').value,
+                        canRemoteControl: document.getElementById('uCanRemote').checked,
+                        canEditDevices: document.getElementById('uCanEdit').checked,
+                        canManageTickets: document.getElementById('uCanTickets').checked,
+                        enabled: document.getElementById('uEnabled').checked
                     })
                 });
-                if (res.ok) {
-                    closeEditModal();
-                    showToast('Saved details for ' + hostname);
-                    fetchData();
-                } else {
-                    showToast('Failed to save device details');
-                }
-            } catch (e) {
-                showToast('Error: ' + e);
-            }
+                clearUserForm();
+                toast('User saved');
+                loadUsers();
+            } catch (e) { alert(e.message); }
         }
-
-        function openDeleteModal(hostname) {
-            deleteTargetHostname = hostname;
-            document.getElementById('deleteHostnameDisplay').innerText = hostname;
-            document.getElementById('deleteModal').style.display = 'flex';
-        }
-
-        function closeDeleteModal() {
-            deleteTargetHostname = null;
-            document.getElementById('deleteModal').style.display = 'none';
-        }
-
-        async function confirmDeleteDevice() {
-            if (!deleteTargetHostname) return;
+        async function deleteUser(username) {
+            if (!confirm(`Delete panel user "${username}"?`)) return;
             try {
-                const res = await fetch('/panel/api/device/delete', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ hostname: deleteTargetHostname })
-                });
-                if (res.ok) {
-                    const removed = deleteTargetHostname;
-                    closeDeleteModal();
-                    showToast('Removed ' + removed);
-                    fetchData();
-                } else {
-                    showToast('Failed to delete device');
-                }
-            } catch (e) {
-                showToast('Error: ' + e);
-            }
+                await apiJson('/panel/api/users/' + encodeURIComponent(username), { method: 'DELETE' });
+                toast('User deleted');
+                loadUsers();
+            } catch (e) { alert(e.message); }
         }
 
-        function openReplyModal(id, title, user) {
-            currentTicketId = id;
-            document.getElementById('modalTicketTitle').innerText = 'Reply to ' + user;
-            document.getElementById('modalTicketMeta').innerText = 'Ticket: ' + title + ' (' + id + ')';
-            document.getElementById('replyText').value = '';
-            document.getElementById('replyModal').style.display = 'flex';
-        }
-
-        function closeReplyModal() {
-            document.getElementById('replyModal').style.display = 'none';
-        }
-
-        async function submitReply() {
-            const reply = document.getElementById('replyText').value.trim();
-            if (!reply) return;
-
+        async function saveCustomization() {
             try {
-                const res = await fetch('/panel/api/ticket/reply', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                await apiJson('/panel/api/server/settings', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        cloudTicketId: currentTicketId,
-                        adminReply: reply,
-                        status: 'Resolved'
+                        idleTimeoutMinutes: parseInt(document.getElementById('cfgIdle').value || '15', 10),
+                        newPassword: document.getElementById('cfgNewPass').value || null,
+                        customization: {
+                            panelTitle: document.getElementById('cfgTitle').value,
+                            subtitle: document.getElementById('cfgSubtitle').value,
+                            refreshSeconds: parseInt(document.getElementById('cfgRefresh').value || '6', 10),
+                            defaultTheme: document.getElementById('cfgTheme').value,
+                            compactCards: document.getElementById('cfgCompact').checked,
+                            showDeployBanner: document.getElementById('cfgBanner').checked
+                        }
                     })
                 });
-                if (res.ok) {
-                    closeReplyModal();
-                    showToast('Ticket reply sent & resolved');
-                    fetchData();
-                } else {
-                    showToast('Failed to send reply');
-                }
-            } catch (e) {
-                showToast('Error sending reply: ' + e);
-            }
+                document.getElementById('cfgNewPass').value = '';
+                localStorage.removeItem('svll_theme');
+                toast('Customization and settings saved');
+                loadMeAndStatus();
+                renderDevices();
+            } catch (e) { alert(e.message); }
         }
 
-        function formatDate(isoStr) {
-            if (!isoStr) return '-';
+        // Separate Remote Agent Removal Panel
+        function populateRemoveHosts() {
+            const sel = document.getElementById('rmSelectHost');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">-- Choose a computer --</option>' +
+                fleet.map(d => `<option value="${esc(d.hostname)}">${esc(d.hostname)} (${esc(d.loggedInUser || 'No user')} — ${esc(d.branchLocation || 'HQ')})</option>`).join('');
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+        }
+        function onSelectRemoveHost() {
+            const host = document.getElementById('rmSelectHost').value;
+            document.getElementById('rmHostname').value = host;
+            const d = fleet.find(x => x.hostname === host);
+            if (d) document.getElementById('rmUser').value = d.loggedInUser || '';
+        }
+        async function requestAgentSelfUninstall() {
+            const hostname = (document.getElementById('rmHostname').value || '').trim();
+            const targetUser = (document.getElementById('rmUser').value || '').trim();
+            const reason = (document.getElementById('rmReason').value || '').trim();
+            const adminPassword = document.getElementById('rmPassword').value || '';
+            if (!hostname) { alert('Please select or enter a computer hostname.'); return; }
+            if (!adminPassword) { alert('Master Admin password is required.'); return; }
+            if (!confirm(`PERMANENT ACTION: Remove "${hostname}" and instruct Neon Agent on that PC to uninstall itself completely?`)) return;
             try {
-                const d = new Date(isoStr);
-                const diffMs = new Date() - d;
-                const diffMins = Math.floor(diffMs / 60000);
-                if (diffMins < 1) return 'Just now';
-                if (diffMins === 1) return '1 min ago';
-                if (diffMins < 60) return diffMins + ' mins ago';
-                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            } catch {
-                return isoStr;
-            }
+                await apiJson('/panel/api/uninstall/request', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hostname, targetUser, reason, adminPassword })
+                });
+                document.getElementById('rmPassword').value = '';
+                document.getElementById('rmHostname').value = '';
+                document.getElementById('rmUser').value = '';
+                toast(`Self-uninstall queued for ${hostname}`);
+                await refreshAll();
+                await loadUninstallQueue();
+            } catch (e) { alert(e.message); }
+        }
+        async function loadUninstallQueue() {
+            try {
+                uninstallQueue = await apiJson('/panel/api/uninstall/queue') || [];
+                const body = document.getElementById('uninstallBody');
+                if (!uninstallQueue.length) {
+                    body.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No computers pending removal or blocked.</td></tr>';
+                    return;
+                }
+                body.innerHTML = uninstallQueue.map(q => `
+                    <tr>
+                        <td><strong>${esc(q.hostname)}</strong></td>
+                        <td>${esc(q.targetUser || '-')}</td>
+                        <td>${esc(q.requestedBy || 'Admin')}</td>
+                        <td><span class="tag ${q.status === 'Completed' ? 'tag-online' : 'tag-help'}">${esc(q.status)}</span></td>
+                        <td>${q.requestedAtUtc ? new Date(q.requestedAtUtc).toLocaleString() : '-'}</td>
+                        <td>${esc(q.notes || '-')}</td>
+                        <td><button class="btn btn-sm" onclick="allowReenroll('${esc(q.hostname)}')">Allow Re-Install</button></td>
+                    </tr>`).join('');
+            } catch (e) { console.error(e); }
+        }
+        async function allowReenroll(hostname) {
+            if (!confirm(`Allow "${hostname}" to register again if Neon Agent is reinstalled manually?`)) return;
+            try {
+                await apiJson('/panel/api/uninstall/allow-reenroll', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hostname })
+                });
+                toast(`Cleared blocklist entry for ${hostname}`);
+                loadUninstallQueue();
+            } catch (e) { alert(e.message); }
         }
 
-        function resolveMeshCentralBaseUrl() {
-            const h = (window.location.hostname || '').toLowerCase();
-            if (!h || h === 'localhost' || h === '127.0.0.1') {
-                return 'https://192.168.10.222:8086';
-            }
-            const isLanIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
-            return isLanIp ? `https://${h}:8086` : `https://${h}`;
-        }
-
-        try {
-            const meshUrl = resolveMeshCentralBaseUrl();
-            ['hdrMeshLink', 'heroMeshTextLink', 'heroMeshPrimaryBtn', 'heroMeshFilesBtn', 'heroMeshShellBtn'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.setAttribute('href', meshUrl);
-            });
-            const heroTxt = document.getElementById('heroMeshTextLink');
-            if (heroTxt) heroTxt.innerText = meshUrl;
-            const hdrLbl = document.getElementById('hdrMeshLabel');
-            if (hdrLbl && !meshUrl.includes(':8086')) hdrLbl.innerText = 'REMOTE PANEL SSL';
-
-            if (window.location.origin && window.location.origin.startsWith('http')) {
-                const curOrigin = window.location.origin;
-                const cCmd = document.getElementById('clientLanCmd');
-                if (cCmd) cCmd.innerText = 'irm ' + curOrigin + '/u | iex';
-                const aCmd = document.getElementById('adminLanCmd');
-                if (aCmd) aCmd.innerText = 'irm ' + curOrigin + '/a | iex';
-            }
-        } catch(e) {}
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeEditModal();
-                closeDeleteModal();
-                closeReplyModal();
-            }
+        document.getElementById('refreshSelect').addEventListener('change', function () {
+            this.dataset.userChanged = '1';
         });
 
-        async function lockDashboard() {
-            try { await fetch('/panel/logout', { method: 'POST' }); } catch {}
-            window.location.reload();
-        }
-
-        let _idleTimer = null;
-        function resetIdleLock() {
-            if (_idleTimer) clearTimeout(_idleTimer);
-            _idleTimer = setTimeout(lockDashboard, __IDLE_MINUTES__ * 60 * 1000);
-        }
-        ['mousemove', 'keydown', 'click', 'scroll'].forEach(evt => document.addEventListener(evt, resetIdleLock, { passive: true }));
-        resetIdleLock();
-
-        let _autoRefreshOn = true;
-        function applyRelayTheme(mode) {
-            const isLight = mode === 'light';
-            document.body.classList.toggle('light-theme', isLight);
-            const btn = document.getElementById('btnRelayTheme');
-            if (btn) btn.innerText = isLight ? '🌙 Dark' : '☀️ Light';
-        }
-        function toggleRelayTheme() {
-            const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
-            try { localStorage.setItem('svll_relay_theme', next); } catch {}
-            applyRelayTheme(next);
-            showToast('Theme switched to ' + (next === 'light' ? 'Light Mode' : 'Obsidian Dark'));
-        }
-        function toggleAutoRefresh() {
-            _autoRefreshOn = !_autoRefreshOn;
-            const btn = document.getElementById('btnAutoRefresh');
-            if (btn) btn.innerText = _autoRefreshOn ? '⏸️ Live 4s' : '▶️ Paused';
-            showToast(_autoRefreshOn ? 'Live auto-refresh resumed' : 'Auto-refresh paused');
-        }
-        try {
-            const savedTheme = localStorage.getItem('svll_relay_theme') || 'dark';
-            applyRelayTheme(savedTheme);
-        } catch {}
-
-        setInterval(() => { if (_autoRefreshOn && !document.hidden) fetchData(); }, 4000);
-        fetchServerVersion();
-        fetchData();
+        (async () => {
+            await loadMeAndStatus();
+            await refreshAll();
+        })();
     </script>
 </body>
 </html>
 """;
-        return html.Replace("__IDLE_MINUTES__", safeIdleMinutes.ToString());
+        return html.Replace("{IDLE_MINUTES}", safeIdleMinutes.ToString());
     }
 
     public static string RenderLoginPage(int idleTimeoutMinutes = 15)
@@ -1583,168 +1170,68 @@ public static class DashboardHtml
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SVLL IT Command Center — Administrator Login</title>
+    <title>SVLL Neon Control Panel — Sign In</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; }
         body {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background:
-                radial-gradient(circle at 20% 15%, rgba(37, 99, 235, 0.2), transparent 45%),
-                radial-gradient(circle at 80% 85%, rgba(16, 185, 129, 0.14), transparent 45%),
-                #060b16;
-            color: #f8fafc;
-            padding: 20px;
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 20% 15%, rgba(37, 99, 235, 0.22), transparent 45%), #060b16;
+            color: #f8fafc; padding: 20px;
         }
         .card {
-            width: 100%;
-            max-width: 430px;
-            background: rgba(15, 23, 42, 0.92);
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            border-radius: 18px;
-            padding: 32px;
-            box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(12px);
+            width: 100%; max-width: 420px; background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 16px; padding: 30px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
         }
         .badge {
-            display: inline-block;
-            background: rgba(59, 130, 246, 0.16);
-            color: #93c5fd;
-            border: 1px solid rgba(59, 130, 246, 0.35);
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 12px;
-            margin-bottom: 14px;
-            letter-spacing: 0.4px;
+            display: inline-block; background: rgba(59, 130, 246, 0.16); color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 999px;
+            font-size: 11px; font-weight: 700; padding: 4px 12px; margin-bottom: 14px;
         }
-        h1 { font-size: 21px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.3px; }
-        p { font-size: 12.5px; color: #94a3b8; line-height: 1.55; margin-bottom: 22px; }
-        label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; margin-bottom: 6px; text-transform: uppercase; }
-        .pass-wrap { position: relative; margin-bottom: 16px; }
+        h1 { font-size: 21px; font-weight: 800; margin-bottom: 6px; }
+        p { font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin-bottom: 20px; }
+        label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; }
         input {
-            width: 100%;
-            height: 42px;
-            border-radius: 10px;
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            background: #080f1d;
-            color: #f8fafc;
-            padding: 0 13px;
-            font-size: 14px;
-            margin-bottom: 14px;
-            outline: none;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            width: 100%; height: 42px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.25);
+            background: #0f172a; color: #f8fafc; padding: 0 12px; font-size: 14px; margin-bottom: 14px;
         }
-        .pass-wrap input { margin-bottom: 0; padding-right: 62px; }
-        input:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
+        button {
+            width: 100%; height: 44px; border-radius: 10px; border: none;
+            background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+            font-size: 14px; font-weight: 800; cursor: pointer;
         }
-        .toggle-btn {
-            position: absolute;
-            right: 8px;
-            top: 7px;
-            height: 28px;
-            width: auto;
-            padding: 0 10px;
-            border-radius: 7px;
-            background: #16223b;
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            color: #cbd5e1;
-            font-size: 11.5px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .submit-btn {
-            width: 100%;
-            height: 43px;
-            border: none;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
-            transition: opacity 0.15s ease;
-        }
-        .submit-btn:hover { opacity: 0.94; }
-        .err {
-            display: none;
-            background: rgba(239, 68, 68, 0.14);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #fca5a5;
-            font-size: 12.5px;
-            padding: 10px 12px;
-            border-radius: 10px;
-            margin-bottom: 14px;
-        }
-        .foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.15); text-align: center; font-size: 11.5px; color: #64748b; }
+        .err { display: none; background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; margin-bottom: 14px; }
+        .err.show { display: block; }
+        .foot { margin-top: 16px; font-size: 11.5px; color: #64748b; text-align: center; }
     </style>
 </head>
 <body>
-    <div class="card">
-        <div class="badge">🔒 PROTECTED IT INFRASTRUCTURE</div>
-        <h1>SVLL Fleet &amp; NEON Agent Panel</h1>
-        <p>Access to fleet workstations, remote control links, and helpdesk tickets requires IT Administrator authentication.</p>
+    <form class="card" method="post" action="/panel/login">
+        <div class="badge">SVLL NEON REMOTE ACCESS</div>
+        <h1>Control Panel Sign In</h1>
+        <p>Sign in with your <strong>Master Admin</strong> (<code>Admin</code>) or assigned operator account.</p>
         <div id="errBox" class="err"></div>
-        <form id="loginForm">
-            <label for="username">Administrator ID</label>
-            <input id="username" name="username" type="text" value="Admin" autocomplete="username" required>
-            <label for="password">Administrator Password</label>
-            <div class="pass-wrap">
-                <input id="password" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required autofocus>
-                <button type="button" id="btnTogglePass" class="toggle-btn" onclick="togglePassVisibility()">Show</button>
-            </div>
-            <button type="submit" id="btnSubmit" class="submit-btn">Unlock Fleet Dashboard</button>
-        </form>
-        <div class="foot">Shree Vasu Logistics Limited &bull; Session auto-locks after __IDLE_MINUTES__ minutes of inactivity</div>
-    </div>
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="Admin" required autocomplete="username">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
+        <button type="submit">Sign In to Panel</button>
+        <div class="foot">Session auto-locks after {IDLE_MINUTES} min of inactivity</div>
+    </form>
     <script>
-        function togglePassVisibility() {
-            const inp = document.getElementById('password');
-            const btn = document.getElementById('btnTogglePass');
-            const show = inp.type === 'password';
-            inp.type = show ? 'text' : 'password';
-            btn.innerText = show ? 'Hide' : 'Show';
+        const params = new URLSearchParams(location.search);
+        const errBox = document.getElementById('errBox');
+        if (params.get('err') === 'locked') {
+            errBox.innerText = 'Too many failed attempts. Please wait a moment and try again.';
+            errBox.classList.add('show');
+        } else if (params.get('err') === '1') {
+            errBox.innerText = 'Invalid username or password, or account disabled.';
+            errBox.classList.add('show');
         }
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById('btnSubmit');
-            const err = document.getElementById('errBox');
-            err.style.display = 'none';
-            btn.disabled = true;
-            btn.innerText = 'Authenticating...';
-            try {
-                const res = await fetch('/panel/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        username: document.getElementById('username').value,
-                        password: document.getElementById('password').value
-                    })
-                });
-                if (res.ok) {
-                    window.location.reload();
-                    return;
-                }
-                const data = await res.json().catch(() => ({}));
-                err.innerText = data.error || 'Invalid Administrator ID or Password.';
-                err.style.display = 'block';
-            } catch (ex) {
-                err.innerText = 'Connection error: ' + ex;
-                err.style.display = 'block';
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Unlock Fleet Dashboard';
-            }
-        });
     </script>
 </body>
 </html>
 """;
-        return html.Replace("__IDLE_MINUTES__", safeIdleMinutes.ToString());
+        return html.Replace("{IDLE_MINUTES}", safeIdleMinutes.ToString());
     }
 }

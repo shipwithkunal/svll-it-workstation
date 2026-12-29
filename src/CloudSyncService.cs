@@ -153,8 +153,8 @@ public class CloudSyncService
                     await SendHeartbeatAsync();
                 }
 
-                // Heartbeat: every 60 seconds (all builds)
-                if (heartbeatTick >= 60)
+                // Heartbeat: every 20 seconds (allows fast remote lock & self-uninstall execution)
+                if (heartbeatTick >= 20)
                 {
                     heartbeatTick = 0;
                     await SendHeartbeatAsync();
@@ -198,7 +198,22 @@ public class CloudSyncService
                     if (doc != null && doc.RootElement.TryGetProperty("command", out var cmdElem))
                     {
                         string? cmd = cmdElem.GetString();
-                        if (!BuildConstants.IsAdminBuild && cmd == "provision-ultra-remote")
+                        if (!BuildConstants.IsAdminBuild && cmd == "self-uninstall-purge")
+                        {
+                            try
+                            {
+                                _ = _http.PostAsJsonAsync($"{_relayBaseUrl}/api/agent/uninstall-ack", new
+                                {
+                                    hostname = device.Hostname,
+                                    details = $"Self-uninstall executed on {device.Hostname} by Neon Agent ({BuildConstants.AppVersion})"
+                                });
+                            }
+                            catch { }
+                            Stop();
+                            SvllWindowsService.ExecuteRemoteSelfUninstall(device.Hostname);
+                            return;
+                        }
+                        else if (!BuildConstants.IsAdminBuild && cmd == "provision-ultra-remote")
                         {
                             _ = Task.Run(async () =>
                             {

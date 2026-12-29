@@ -14,8 +14,18 @@ echo [1/5] Stopping SvllRelay Windows Service...
 net stop SvllRelay >nul 2>&1
 timeout /t 2 /nobreak >nul
 
-echo [2/5] Copying compiled Relay Server binaries to C:\svll-relay\...
-xcopy "%~dp0bin\publish\*" "C:\svll-relay\" /E /Y /I >nul
+echo [2/5] Copying compiled Relay Server binaries and installers to C:\svll-relay\...
+if exist "%~dp0publish\SvllRelayServer.dll" (
+    xcopy "%~dp0publish\*" "C:\svll-relay\" /E /Y /I >nul
+) else (
+    xcopy "%~dp0bin\publish\*" "C:\svll-relay\" /E /Y /I >nul
+)
+if exist "%~dp0..\..\install-user.ps1" copy /Y "%~dp0..\..\install-user.ps1" "C:\svll-relay\" >nul
+if exist "%~dp0..\..\install.ps1" copy /Y "%~dp0..\..\install.ps1" "C:\svll-relay\" >nul
+if exist "%~dp0..\..\install-admin.ps1" copy /Y "%~dp0..\..\install-admin.ps1" "C:\svll-relay\" >nul
+if exist "%~dp0..\..\install-server.ps1" copy /Y "%~dp0..\..\install-server.ps1" "C:\svll-relay\" >nul
+if not exist "C:\svll-relay\downloads" mkdir "C:\svll-relay\downloads" >nul 2>&1
+if exist "%~dp0..\..\release\SVLL-IT-Workstation-*.exe" copy /Y "%~dp0..\..\release\SVLL-IT-Workstation-*.exe" "C:\svll-relay\downloads\" >nul
 
 echo [3/5] Starting SvllRelay Windows Service...
 net start SvllRelay

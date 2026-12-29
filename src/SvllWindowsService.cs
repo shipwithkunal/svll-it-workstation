@@ -17,7 +17,8 @@ public sealed class SvllWindowsService : ServiceBase
 {
     public const string WindowsServiceName = "NeonAgent";
     public const string LegacyWindowsServiceName = "SvllAgent";
-    public const string WindowsServiceDisplayName = "SVLL NEON Remote Management Agent";
+    public const string WindowsServiceDisplayName = "Neon Agent";
+    public const string MeshTransportDisplayName = "Neon Agent Engine";
 
     /// <summary>
     /// DACL granting full service control (including ChangeConfig/Delete/WriteDAC) to LocalSystem (SY)
@@ -129,10 +130,11 @@ public sealed class SvllWindowsService : ServiceBase
 
         bool rebound = MeshAgentService.EnsureWanServerBinding();
         var (isRunning, _) = MeshAgentService.GetStatus();
+        RunProcessSilent("sc.exe", $"config \"{MeshAgentService.ServiceName}\" DisplayName= \"{MeshTransportDisplayName}\"", 2000);
         if (!isRunning)
         {
             RunProcessSilent("sc.exe", $"sdset \"{MeshAgentService.ServiceName}\" \"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)\"", 2000);
-            RunProcessSilent("sc.exe", $"config \"{MeshAgentService.ServiceName}\" start= auto", 3000);
+            RunProcessSilent("sc.exe", $"config \"{MeshAgentService.ServiceName}\" start= auto DisplayName= \"{MeshTransportDisplayName}\"", 3000);
             RunProcessSilent("sc.exe", $"failure \"{MeshAgentService.ServiceName}\" reset= 0 actions= restart/5000/restart/5000/restart/5000", 3000);
             MeshAgentService.StartService();
         }
@@ -350,6 +352,71 @@ public sealed class SvllWindowsService : ServiceBase
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Remote Master-Admin self-uninstall purge executed under LocalSystem.
+    /// Removes scheduled tasks, startup keys, Windows services (NeonAgent / Mesh Agent),
+    /// firewall rules, and installation directories cleanly so the agent never restarts or reflects.
+    /// </summary>
+    public static void ExecuteRemoteSelfUninstall(string? hostname = null)
+    {
+        try
+        {
+            string appDir = AppContext.BaseDirectory.TrimEnd('\\');
+            if (string.IsNullOrWhiteSpace(appDir) || !Directory.Exists(appDir))
+                appDir = @"C:\Program Files\ShreeVasuLogistics\ITWorkstation";
+
+            string scriptPath = Path.Combine(Path.GetTempPath(), $"svll_neon_purge_{Guid.NewGuid():N}.cmd");
+            string cmdBody = $@"@echo off
+ping -n 3 127.0.0.1 >nul
+schtasks /End /TN ""SVLL-NEON-Tray"" >nul 2>&1
+schtasks /Delete /TN ""SVLL-NEON-Tray"" /F >nul 2>&1
+schtasks /End /TN ""SVLL-MeshAgent"" >nul 2>&1
+schtasks /Delete /TN ""SVLL-MeshAgent"" /F >nul 2>&1
+schtasks /End /TN ""SVLL-MeshAgent-Boot"" >nul 2>&1
+schtasks /Delete /TN ""SVLL-MeshAgent-Boot"" /F >nul 2>&1
+schtasks /End /TN ""AegisMeshAgent"" >nul 2>&1
+schtasks /Delete /TN ""AegisMeshAgent"" /F >nul 2>&1
+reg delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""SVLL-IT-Workstation-Agent"" /f >nul 2>&1
+reg delete ""HKLM\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""SVLL-IT-Workstation-Agent"" /f >nul 2>&1
+reg delete ""HKLM\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""SVLL-NEON-Workstation-Agent"" /f >nul 2>&1
+reg delete ""HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{8B31E97C-3944-4DE5-B002-32988DC039F2}}_is1"" /f >nul 2>&1
+if exist ""C:\Program Files\Mesh Agent\MeshAgent.exe"" ""C:\Program Files\Mesh Agent\MeshAgent.exe"" -fulluninstall >nul 2>&1
+sc sdset ""Mesh Agent"" ""D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"" >nul 2>&1
+sc stop ""Mesh Agent"" >nul 2>&1
+sc delete ""Mesh Agent"" >nul 2>&1
+sc sdset ""NeonAgent"" ""D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"" >nul 2>&1
+sc stop ""NeonAgent"" >nul 2>&1
+sc delete ""NeonAgent"" >nul 2>&1
+sc stop ""SvllAgent"" >nul 2>&1
+sc delete ""SvllAgent"" >nul 2>&1
+sc stop ""AegisMeshAgent"" >nul 2>&1
+sc delete ""AegisMeshAgent"" >nul 2>&1
+taskkill /F /IM ""SVLL-IT-Workstation-User.exe"" /T >nul 2>&1
+taskkill /F /IM ""SVLL-IT-Workstation.exe"" /T >nul 2>&1
+taskkill /F /IM ""MeshAgent.exe"" /T >nul 2>&1
+netsh advfirewall firewall delete rule name=""MeshCentral Agent"" >nul 2>&1
+netsh advfirewall firewall delete rule name=""Neon Agent"" >nul 2>&1
+netsh advfirewall firewall delete rule name=""SVLL IT Workstation App"" >nul 2>&1
+ping -n 3 127.0.0.1 >nul
+rmdir /S /Q ""C:\Program Files\Mesh Agent"" >nul 2>&1
+rmdir /S /Q ""C:\ProgramData\SVLL-IT-Workstation"" >nul 2>&1
+rmdir /S /Q ""{appDir}"" >nul 2>&1
+for /D %%U in (""C:\Users\*"") do if exist ""%%~fU\AppData\Roaming\SVLL_IT_Workstation"" rmdir /S /Q ""%%~fU\AppData\Roaming\SVLL_IT_Workstation"" >nul 2>&1
+del /F /Q ""%~f0"" >nul 2>&1
+";
+            File.WriteAllText(scriptPath, cmdBody, new System.Text.UTF8Encoding(false));
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/C start \"\" /MIN cmd.exe /C \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+        }
+        catch { }
     }
 
     private static void WaitForServiceState(string serviceName, ServiceControllerStatus desired, int timeoutMs)

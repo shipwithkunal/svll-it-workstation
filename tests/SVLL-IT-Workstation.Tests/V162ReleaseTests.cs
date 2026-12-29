@@ -71,8 +71,8 @@ public class V162ReleaseTests
     [Fact]
     public void RustNativeCore_Version162_ZeroAllocJpegDecodeSustainsHighFps()
     {
-        Assert.Equal("1.6.3", BuildConstants.AppVersion);
-        Assert.True(SvllNativeCore.IsAvailable, "Expected svll_core.dll >= v1.6.3 to be loaded.");
+        Assert.Equal("1.6.5", BuildConstants.AppVersion);
+        Assert.True(SvllNativeCore.IsAvailable, "Expected svll_core.dll >= v1.6.5 to be loaded.");
 
         const int width = 1280;
         const int height = 720;
@@ -262,7 +262,7 @@ public class V162ReleaseTests
 
         Assert.NotNull(capturedBody);
         using var parsed = JsonDocument.Parse(capturedBody!);
-        Assert.Equal("1.6.3", parsed.RootElement.GetProperty("AppVersion").GetString());
+        Assert.Equal(BuildConstants.AppVersion, parsed.RootElement.GetProperty("AppVersion").GetString());
         Assert.Equal("NEON/2.0", parsed.RootElement.GetProperty("AgentEngine").GetString());
         Assert.Equal("AegisMesh", parsed.RootElement.GetProperty("RemoteEngine").GetString());
         Assert.Equal(96, parsed.RootElement.GetProperty("MeshNodeId").GetString()!.Length);
@@ -290,8 +290,11 @@ public class V162ReleaseTests
             Assert.False(hasBom, $"{relPath} MUST be UTF-8 without BOM for Windows PowerShell 5.1 compatibility.");
 
             string text = Encoding.UTF8.GetString(raw);
-            Assert.Contains("1.6.3", text);
+            Assert.Contains(BuildConstants.AppVersion, text);
         }
+
+        Assert.Equal("Neon Agent", SvllWindowsService.WindowsServiceDisplayName);
+        Assert.Equal("Neon Agent Engine", SvllWindowsService.MeshTransportDisplayName);
 
         string userScript = File.ReadAllText(Path.Combine(repoRoot, "install-user.ps1"));
         Assert.Contains("$setupArgs = \"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS\"", userScript);

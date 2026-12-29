@@ -98,12 +98,23 @@ app.Use(async (ctx, next) =>
 });
 
 // ── Web Dashboard Login, Logout & Protected Panel Routes ──────────────────────
+app.MapGet("/panel/login", (HttpContext ctx) =>
+{
+    ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+    if (PanelAuthService.IsAuthorizedPanelRequest(ctx, RelayConfig.ApiKey))
+        return Results.Redirect("/panel");
+    return Results.Content(DashboardHtml.RenderLoginPage(PanelAuthService.GetIdleTimeoutMinutes()), "text/html; charset=utf-8");
+});
+
 app.MapPost("/panel/login", async (HttpContext ctx) =>
 {
+    bool wantsJson = ctx.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase) && !ctx.Request.HasFormContentType;
     string clientIp = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     if (PanelAuthService.IsIpLockedOut(clientIp, out int retrySeconds))
     {
         ctx.Response.Headers["Retry-After"] = retrySeconds.ToString();
+        if (!wantsJson && ctx.Request.HasFormContentType)
+            return Results.Redirect("/panel/login?err=locked");
         return Results.Json(new
         {
             authenticated = false,
@@ -124,6 +135,7 @@ app.MapPost("/panel/login", async (HttpContext ctx) =>
         }
         else
         {
+            wantsJson = true;
             using var doc = await System.Text.Json.JsonDocument.ParseAsync(ctx.Request.Body);
             username = doc.RootElement.TryGetProperty("username", out var uEl) ? (uEl.GetString() ?? "") : "";
             password = doc.RootElement.TryGetProperty("password", out var pEl) ? (pEl.GetString() ?? "") : "";
@@ -134,21 +146,32 @@ app.MapPost("/panel/login", async (HttpContext ctx) =>
         return Results.BadRequest(new { authenticated = false, error = "Invalid login payload" });
     }
 
-    if (!PanelAuthService.ValidateCredentials(username, password))
+    if (!PanelAuthService.ValidateCredentials(username, password, out var session))
     {
         PanelAuthService.RecordLoginFailure(clientIp);
-        return Results.Json(new { authenticated = false, error = "Invalid Administrator ID or Password" }, statusCode: 401);
+        if (!wantsJson)
+            return Results.Redirect("/panel/login?err=1");
+        return Results.Json(new { authenticated = false, error = "Invalid Username or Password" }, statusCode: 401);
     }
 
     PanelAuthService.ClearLoginFailures(clientIp);
-    PanelAuthService.SetSessionCookie(ctx, PanelAuthService.DefaultAdminId);
-    return Results.Ok(new { authenticated = true, username = PanelAuthService.DefaultAdminId });
+    PanelAuthService.SetSessionCookie(ctx, session.Username);
+    if (!wantsJson)
+        return Results.Redirect("/panel");
+    return Results.Ok(new
+    {
+        authenticated = true,
+        username = session.Username,
+        role = session.Role,
+        isMasterAdmin = session.IsMasterAdmin
+    });
 });
 
 app.MapPost("/panel/logout", (HttpContext ctx) =>
 {
     PanelAuthService.ClearSessionCookie(ctx);
-    return Results.Ok(new { loggedOut = true });
+    bool wantsJson = ctx.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+    return wantsJson ? Results.Ok(new { loggedOut = true }) : Results.Redirect("/panel/login");
 });
 
 Func<HttpContext, IResult> renderProtectedDashboard = (HttpContext ctx) =>
@@ -170,9 +193,45 @@ Func<HttpContext, IResult> renderProtectedDashboard = (HttpContext ctx) =>
 app.MapGet("/", renderProtectedDashboard);
 app.MapGet("/panel", renderProtectedDashboard);
 
-app.MapGet("/panel/api/fleet", (DatabaseService db) =>
+static bool IsBranchAllowed(string allowedBranches, string? deviceBranch)
 {
+    if (string.IsNullOrWhiteSpace(allowedBranches) || allowedBranches.Trim() == "*") return true;
+    string target = (deviceBranch ?? "").Trim();
+    if (string.IsNullOrEmpty(target)) return false;
+    foreach (string part in allowedBranches.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (string.Equals(part, target, StringComparison.OrdinalIgnoreCase)) return true;
+    }
+    return false;
+}
+
+app.MapGet("/panel/api/me", (HttpContext ctx) =>
+{
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+    var cfg = PanelAuthService.GetSecurityConfig();
+    return Results.Ok(new
+    {
+        session.Username,
+        session.DisplayName,
+        session.Role,
+        session.IsMasterAdmin,
+        session.CanRemoteControl,
+        session.CanEditDevices,
+        session.CanManageTickets,
+        session.AllowedBranches,
+        customization = cfg.Customization ?? new PanelCustomizationSettings(),
+        masterUsername = cfg.MasterUsername
+    });
+});
+
+app.MapGet("/panel/api/fleet", (DatabaseService db, HttpContext ctx) =>
+{
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+
     var devices = db.GetAllDevices();
+    var result = new List<DeviceRecord>();
     foreach (var d in devices)
     {
         if ((DateTime.UtcNow - d.LastSeen).TotalMinutes > RelayConfig.OfflineMinutes &&
@@ -180,41 +239,233 @@ app.MapGet("/panel/api/fleet", (DatabaseService db) =>
         {
             d.Status = "Offline";
         }
+        if (!session.IsMasterAdmin && !IsBranchAllowed(session.AllowedBranches, d.BranchLocation))
+            continue;
+
+        // Protect locked devices and respect operator permissions
+        if (d.IsLocked && !session.IsMasterAdmin)
+        {
+            d.RemotePassword = "";
+            d.RemoteId = "";
+            d.MeshNodeId = "";
+            d.AnyDeskId = "";
+        }
+        else if (!session.IsMasterAdmin && !session.CanRemoteControl)
+        {
+            d.RemotePassword = "";
+            d.RemoteId = "";
+            d.MeshNodeId = "";
+            d.AnyDeskId = "";
+        }
+        result.Add(d);
     }
-    var sorted = devices
+    var sorted = result
         .OrderBy(d => d.Status == "SupportRequested" ? 0 : d.Status == "Online" ? 1 : 2)
         .ThenBy(d => d.Hostname)
         .ToList();
     return Results.Ok(sorted);
 });
 
-app.MapGet("/panel/api/tickets", (DatabaseService db) => Results.Ok(db.GetAllTickets()));
-
-app.MapPost("/panel/api/ticket/reply", (DatabaseService db, PanelReplyRequest req) =>
+app.MapGet("/panel/api/tickets", (DatabaseService db, HttpContext ctx) =>
 {
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+    var tickets = db.GetAllTickets();
+    if (!session.IsMasterAdmin)
+    {
+        tickets = tickets.Where(t => IsBranchAllowed(session.AllowedBranches, t.BranchLocation)).ToList();
+    }
+    return Results.Ok(tickets);
+});
+
+app.MapPost("/panel/api/ticket/reply", (DatabaseService db, HttpContext ctx, PanelReplyRequest req) =>
+{
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+    if (!session.IsMasterAdmin && !session.CanManageTickets)
+        return Results.Json(new { error = "Your role cannot reply to support tickets." }, statusCode: 403);
+
     if (string.IsNullOrEmpty(req.CloudTicketId)) return Results.BadRequest("Missing ticket ID");
     bool ok = db.UpdateTicket(req.CloudTicketId, new TicketUpdateRequest
     {
         Status = req.Status ?? "Resolved",
         AdminReply = req.AdminReply,
-        AdminNotes = $"Replied via Web Panel: {req.AdminReply}"
+        AdminNotes = $"Replied via Web Panel ({session.Username}): {req.AdminReply}"
     });
     return ok ? Results.Ok(new { updated = true }) : Results.NotFound();
 });
 
 // Device management endpoints for Web Panel & Admin Hub
-app.MapPost("/panel/api/device/edit", (DatabaseService db, DeviceEditRequest req) =>
+app.MapPost("/panel/api/device/edit", (DatabaseService db, HttpContext ctx, DeviceEditRequest req) =>
 {
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+    if (!session.IsMasterAdmin && !session.CanEditDevices)
+        return Results.Json(new { error = "Your role does not have permission to edit workstations." }, statusCode: 403);
     if (string.IsNullOrEmpty(req.Hostname)) return Results.BadRequest("Missing hostname");
+
+    var existing = db.GetDevice(req.Hostname);
+    if (existing == null) return Results.NotFound();
+    if (existing.IsLocked && !session.IsMasterAdmin)
+        return Results.Json(new { error = "Device is locked by Master Admin. Only Admin can modify it." }, statusCode: 403);
+
     bool ok = db.UpdateDeviceDetails(req.Hostname, req.BranchLocation, req.LoggedInUser, req.RemotePassword, req.Notes);
     return ok ? Results.Ok(new { updated = true }) : Results.NotFound();
 });
 
-app.MapPost("/panel/api/device/delete", (DatabaseService db, DeviceDeleteRequest req) =>
+app.MapPost("/panel/api/device/lock", (DatabaseService db, HttpContext ctx, DeviceLockRequest req) =>
 {
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Only Master Admin can lock or unlock devices." }, statusCode: 403);
+    if (string.IsNullOrWhiteSpace(req.Hostname))
+        return Results.BadRequest(new { error = "Hostname is required." });
+
+    var existing = db.GetDevice(req.Hostname);
+    if (existing == null) return Results.NotFound(new { error = "Device not found." });
+
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey)!;
+    if (req.Locked)
+    {
+        if (!string.IsNullOrWhiteSpace(req.DevicePassword) && req.DevicePassword.Length < 4)
+            return Results.BadRequest(new { error = "Custom device lock password must be at least 4 characters." });
+        db.SetDeviceLock(req.Hostname, true, session.Username, req.DevicePassword);
+        return Results.Ok(new { locked = true, hostname = req.Hostname });
+    }
+    else
+    {
+        if (string.IsNullOrEmpty(req.Password))
+            return Results.BadRequest(new { error = "Password is required to unlock this device." });
+
+        bool validCustom = db.VerifyDeviceLockPassword(req.Hostname, req.Password);
+        bool validMaster = PanelAuthService.ValidateMasterPassword(req.Password);
+        if (!validCustom && !validMaster)
+            return Results.Json(new { error = "Invalid device or Master Admin password." }, statusCode: 403);
+
+        db.SetDeviceLock(req.Hostname, false, "", null);
+        return Results.Ok(new { locked = false, hostname = req.Hostname });
+    }
+});
+
+app.MapPost("/panel/api/device/verify-access", (DatabaseService db, HttpContext ctx, DeviceAccessVerifyRequest req) =>
+{
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null) return Results.Unauthorized();
+    if (!session.IsMasterAdmin)
+        return Results.Json(new { error = "Device is locked to Master Admin only." }, statusCode: 403);
+    if (string.IsNullOrWhiteSpace(req.Hostname) || string.IsNullOrEmpty(req.Password))
+        return Results.BadRequest(new { error = "Hostname and password are required." });
+
+    var device = db.GetDevice(req.Hostname);
+    if (device == null) return Results.NotFound(new { error = "Device not found." });
+
+    bool valid = !device.IsLocked ||
+                 db.VerifyDeviceLockPassword(req.Hostname, req.Password) ||
+                 PanelAuthService.ValidateMasterPassword(req.Password);
+    if (!valid)
+        return Results.Json(new { error = "Incorrect password for locked device." }, statusCode: 403);
+
+    return Results.Ok(new
+    {
+        authorized = true,
+        hostname = device.Hostname,
+        remoteId = device.RemoteId,
+        remotePassword = device.RemotePassword,
+        meshNodeId = device.MeshNodeId,
+        remoteEngine = device.RemoteEngine
+    });
+});
+
+app.MapPost("/panel/api/device/delete", (DatabaseService db, HttpContext ctx, DeviceDeleteRequest req) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Only Master Admin can remove devices." }, statusCode: 403);
     if (string.IsNullOrEmpty(req.Hostname)) return Results.BadRequest("Missing hostname");
     db.DeleteDevice(req.Hostname);
     return Results.Ok(new { deleted = true });
+});
+
+// Master Admin User Management & Role Permissions
+app.MapGet("/panel/api/users", (HttpContext ctx) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    return Results.Ok(PanelAuthService.ListUsersSafe());
+});
+
+app.MapPost("/panel/api/users", (HttpContext ctx, PanelUserUpsertRequest req) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    var (ok, err) = PanelAuthService.UpsertUser(
+        req.Username ?? "",
+        req.DisplayName,
+        req.Role,
+        req.Password,
+        req.CanRemoteControl,
+        req.CanEditDevices,
+        req.CanManageTickets,
+        req.AllowedBranches,
+        req.Enabled);
+    if (!ok) return Results.BadRequest(new { error = err });
+    return Results.Ok(new { saved = true, users = PanelAuthService.ListUsersSafe() });
+});
+
+app.MapDelete("/panel/api/users/{username}", (HttpContext ctx, string username) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    bool removed = PanelAuthService.DeleteUser(username);
+    return removed ? Results.Ok(new { deleted = true }) : Results.NotFound(new { error = "User not found." });
+});
+
+// Dedicated Master Admin Remote Agent Removal & Permanent Self-Uninstall Panel APIs
+app.MapGet("/panel/api/uninstall/queue", (DatabaseService db, HttpContext ctx) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    return Results.Ok(db.ListPendingUninstalls());
+});
+
+app.MapPost("/panel/api/uninstall/request", (DatabaseService db, HttpContext ctx, AgentSelfUninstallRequest req) =>
+{
+    var session = PanelAuthService.GetSessionInfo(ctx, RelayConfig.ApiKey);
+    if (session == null || !session.IsMasterAdmin)
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    if (string.IsNullOrWhiteSpace(req.Hostname))
+        return Results.BadRequest(new { error = "Target computer hostname is required." });
+    if (!PanelAuthService.ValidateMasterPassword(req.AdminPassword))
+        return Results.Json(new { error = "Master Admin password verification failed." }, statusCode: 403);
+
+    string cleanHost = req.Hostname.Trim();
+    var existing = db.GetDevice(cleanHost);
+    db.QueueAgentUninstall(
+        cleanHost,
+        req.TargetUser ?? existing?.LoggedInUser ?? "",
+        existing?.BranchLocation ?? "",
+        session.Username,
+        req.Reason ?? "Removed by Master Admin via Agent Removal Panel");
+    db.DeleteDevice(cleanHost);
+
+    app.Logger.LogWarning("REMOTE SELF-UNINSTALL QUEUED: Host={Host} RequestedBy={User}", cleanHost, session.Username);
+    return Results.Ok(new
+    {
+        queued = true,
+        hostname = cleanHost,
+        status = "Pending"
+    });
+});
+
+app.MapPost("/panel/api/uninstall/allow-reenroll", (DatabaseService db, HttpContext ctx, AgentAllowReenrollRequest req) =>
+{
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Master Admin access required." }, statusCode: 403);
+    if (string.IsNullOrWhiteSpace(req.Hostname))
+        return Results.BadRequest(new { error = "Hostname is required." });
+    if (!string.IsNullOrEmpty(req.AdminPassword) && !PanelAuthService.ValidateMasterPassword(req.AdminPassword))
+        return Results.Json(new { error = "Master Admin password verification failed." }, statusCode: 403);
+
+    bool cleared = db.DeletePendingUninstall(req.Hostname.Trim());
+    return cleared ? Results.Ok(new { cleared = true }) : Results.NotFound(new { error = "Host not in purge list." });
 });
 
 app.MapGet("/panel/api/server/status", (DatabaseService db) =>
@@ -229,20 +480,33 @@ app.MapGet("/panel/api/server/status", (DatabaseService db) =>
         uptimeSeconds = Environment.TickCount64 / 1000,
         deviceCount = devices.Count,
         onlineCount,
+        lockedDeviceCount = devices.Count(d => d.IsLocked),
+        pendingUninstallCount = db.ListPendingUninstalls().Count,
         ticketCount = db.GetAllTickets().Count,
         idleTimeoutMinutes = cfg.IdleTimeoutMinutes,
         maxFailedAttempts = cfg.MaxFailedAttempts,
         lockoutSeconds = cfg.LockoutSeconds,
-        hasCustomPassword = !string.IsNullOrEmpty(cfg.PasswordHash)
+        hasCustomPassword = !string.IsNullOrEmpty(cfg.PasswordHash),
+        masterUsername = cfg.MasterUsername,
+        customization = cfg.Customization ?? new PanelCustomizationSettings()
     });
 });
 
-app.MapPost("/panel/api/server/settings", (ServerSettingsUpdateRequest req) =>
+app.MapPost("/panel/api/server/settings", (HttpContext ctx, ServerSettingsUpdateRequest req) =>
 {
+    if (!PanelAuthService.IsMasterAdminRequest(ctx, RelayConfig.ApiKey))
+        return Results.Json(new { error = "Only Master Admin can update server & panel customization settings." }, statusCode: 403);
+
     if (!string.IsNullOrWhiteSpace(req.NewPassword) && req.NewPassword.Length < 4)
         return Results.BadRequest(new { error = "Password must be at least 4 characters." });
 
-    PanelAuthService.UpdateSettings(req.IdleTimeoutMinutes, req.MaxFailedAttempts, req.LockoutSeconds, req.NewPassword);
+    PanelAuthService.UpdateSettings(
+        req.IdleTimeoutMinutes,
+        req.MaxFailedAttempts,
+        req.LockoutSeconds,
+        req.NewPassword,
+        req.MasterUsername,
+        req.Customization);
     var updated = PanelAuthService.GetSecurityConfig();
     return Results.Ok(new
     {
@@ -250,7 +514,9 @@ app.MapPost("/panel/api/server/settings", (ServerSettingsUpdateRequest req) =>
         idleTimeoutMinutes = updated.IdleTimeoutMinutes,
         maxFailedAttempts = updated.MaxFailedAttempts,
         lockoutSeconds = updated.LockoutSeconds,
-        hasCustomPassword = !string.IsNullOrEmpty(updated.PasswordHash)
+        hasCustomPassword = !string.IsNullOrEmpty(updated.PasswordHash),
+        masterUsername = updated.MasterUsername,
+        customization = updated.Customization ?? new PanelCustomizationSettings()
     });
 });
 
@@ -556,6 +822,21 @@ app.MapPost("/api/heartbeat", async (DatabaseService db, HttpContext ctx) =>
         if (device == null || string.IsNullOrEmpty(device.Hostname))
             return Results.BadRequest("Invalid device data");
 
+        var pendingUninstall = db.GetPendingUninstall(device.Hostname);
+        if (pendingUninstall != null)
+        {
+            db.DeleteDevice(device.Hostname);
+            db.MarkUninstallDelivered(device.Hostname);
+            app.Logger.LogWarning("Heartbeat BLOCKED (Pending/Completed self-uninstall): {Host}", device.Hostname);
+            return Results.Ok(new
+            {
+                registered = false,
+                purged = true,
+                serverTime = DateTime.UtcNow,
+                command = "self-uninstall-purge"
+            });
+        }
+
         device.LastSeen = DateTime.UtcNow;
         device.Status = "Online";
         db.UpsertDevice(device);
@@ -578,6 +859,28 @@ app.MapPost("/api/heartbeat", async (DatabaseService db, HttpContext ctx) =>
         }
 
         return Results.Ok(new { registered = true, serverTime = DateTime.UtcNow, command });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(ex.Message);
+    }
+});
+
+// ── Agent Self-Uninstall Acknowledgement ─────────────────────────────────────
+app.MapPost("/api/agent/uninstall-ack", async (DatabaseService db, HttpContext ctx) =>
+{
+    string? key = ctx.Request.Headers["X-SVLL-Key"].FirstOrDefault();
+    if (!string.Equals(key, RelayConfig.ApiKey, StringComparison.Ordinal))
+        return Results.Unauthorized();
+    try
+    {
+        var ack = await ctx.Request.ReadFromJsonAsync<AgentUninstallAckRequest>();
+        if (ack == null || string.IsNullOrWhiteSpace(ack.Hostname))
+            return Results.BadRequest("Missing hostname");
+        db.MarkUninstallCompleted(ack.Hostname.Trim(), ack.Details);
+        db.DeleteDevice(ack.Hostname.Trim());
+        app.Logger.LogWarning("SELF-UNINSTALL ACKNOWLEDGED: Host={Host} Details={Details}", ack.Hostname, ack.Details);
+        return Results.Ok(new { acknowledged = true });
     }
     catch (Exception ex)
     {
@@ -771,6 +1074,17 @@ public class DatabaseService
                 AssignedTechnician TEXT,
                 FiledViaAi INTEGER
             );
+            CREATE TABLE IF NOT EXISTS PendingAgentUninstalls (
+                Hostname TEXT PRIMARY KEY,
+                TargetUser TEXT,
+                BranchLocation TEXT,
+                RequestedBy TEXT,
+                RequestedAtUtc TEXT,
+                CommandDeliveredAtUtc TEXT,
+                CompletedAtUtc TEXT,
+                Status TEXT,
+                Notes TEXT
+            );
             """;
         cmd.ExecuteNonQuery();
 
@@ -782,6 +1096,11 @@ public class DatabaseService
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN MonitorCount INTEGER;"; m.ExecuteNonQuery(); } catch { }
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN UptimeSeconds INTEGER;"; m.ExecuteNonQuery(); } catch { }
         try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN AppVersion TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN IsLocked INTEGER DEFAULT 0;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN LockedBy TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN LockedAtUtc TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN LockPasswordHash TEXT;"; m.ExecuteNonQuery(); } catch { }
+        try { using var m = conn.CreateCommand(); m.CommandText = "ALTER TABLE Devices ADD COLUMN LockPasswordSalt TEXT;"; m.ExecuteNonQuery(); } catch { }
     }
 
     public void UpsertDevice(DeviceRecord d)
@@ -876,10 +1195,196 @@ public class DatabaseService
                 AgentEngine = GetSafeString(reader, "AgentEngine"),
                 MonitorCount = GetSafeInt(reader, "MonitorCount", 1),
                 UptimeSeconds = GetSafeLong(reader, "UptimeSeconds", 0),
-                AppVersion = GetSafeString(reader, "AppVersion")
+                AppVersion = GetSafeString(reader, "AppVersion"),
+                IsLocked = GetSafeInt(reader, "IsLocked", 0) == 1,
+                LockedBy = GetSafeString(reader, "LockedBy"),
+                LockedAtUtc = GetSafeString(reader, "LockedAtUtc"),
+                HasCustomLockPassword = !string.IsNullOrEmpty(GetSafeString(reader, "LockPasswordHash"))
             });
         }
         return list;
+    }
+
+    public DeviceRecord? GetDevice(string hostname)
+    {
+        return GetAllDevices().FirstOrDefault(d => string.Equals(d.Hostname, hostname.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void SetDeviceLock(string hostname, bool locked, string lockedBy, string? customDevicePassword)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        if (locked)
+        {
+            string hash = "";
+            string salt = "";
+            if (!string.IsNullOrWhiteSpace(customDevicePassword))
+                (hash, salt) = PanelAuthService.HashSecret(customDevicePassword);
+
+            cmd.CommandText = """
+                UPDATE Devices SET
+                    IsLocked = 1,
+                    LockedBy = $LockedBy,
+                    LockedAtUtc = $LockedAtUtc,
+                    LockPasswordHash = $Hash,
+                    LockPasswordSalt = $Salt
+                WHERE lower(Hostname) = lower($Hostname);
+                """;
+            cmd.Parameters.AddWithValue("$Hostname", hostname.Trim());
+            cmd.Parameters.AddWithValue("$LockedBy", lockedBy);
+            cmd.Parameters.AddWithValue("$LockedAtUtc", DateTime.UtcNow.ToString("O"));
+            cmd.Parameters.AddWithValue("$Hash", hash);
+            cmd.Parameters.AddWithValue("$Salt", salt);
+        }
+        else
+        {
+            cmd.CommandText = """
+                UPDATE Devices SET
+                    IsLocked = 0,
+                    LockedBy = '',
+                    LockedAtUtc = '',
+                    LockPasswordHash = '',
+                    LockPasswordSalt = ''
+                WHERE lower(Hostname) = lower($Hostname);
+                """;
+            cmd.Parameters.AddWithValue("$Hostname", hostname.Trim());
+        }
+        cmd.ExecuteNonQuery();
+    }
+
+    public bool VerifyDeviceLockPassword(string hostname, string candidatePassword)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT LockPasswordHash, LockPasswordSalt FROM Devices WHERE lower(Hostname)=lower($h) LIMIT 1;";
+        cmd.Parameters.AddWithValue("$h", hostname.Trim());
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return false;
+        string hash = GetSafeString(r, "LockPasswordHash");
+        string salt = GetSafeString(r, "LockPasswordSalt");
+        return !string.IsNullOrEmpty(hash) && !string.IsNullOrEmpty(salt) && PanelAuthService.VerifySecret(candidatePassword, hash, salt);
+    }
+
+    public void QueueAgentUninstall(string hostname, string targetUser, string branchLocation, string requestedBy, string notes)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO PendingAgentUninstalls (Hostname, TargetUser, BranchLocation, RequestedBy, RequestedAtUtc, CommandDeliveredAtUtc, CompletedAtUtc, Status, Notes)
+            VALUES ($Hostname, $TargetUser, $BranchLocation, $RequestedBy, $RequestedAtUtc, '', '', 'Pending', $Notes)
+            ON CONFLICT(Hostname) DO UPDATE SET
+                TargetUser = CASE WHEN $TargetUser != '' THEN $TargetUser ELSE TargetUser END,
+                BranchLocation = CASE WHEN $BranchLocation != '' THEN $BranchLocation ELSE BranchLocation END,
+                RequestedBy = $RequestedBy,
+                RequestedAtUtc = $RequestedAtUtc,
+                CommandDeliveredAtUtc = '',
+                CompletedAtUtc = '',
+                Status = 'Pending',
+                Notes = $Notes;
+            """;
+        cmd.Parameters.AddWithValue("$Hostname", hostname.Trim());
+        cmd.Parameters.AddWithValue("$TargetUser", targetUser);
+        cmd.Parameters.AddWithValue("$BranchLocation", branchLocation);
+        cmd.Parameters.AddWithValue("$RequestedBy", requestedBy);
+        cmd.Parameters.AddWithValue("$RequestedAtUtc", DateTime.UtcNow.ToString("O"));
+        cmd.Parameters.AddWithValue("$Notes", notes);
+        cmd.ExecuteNonQuery();
+    }
+
+    public PendingUninstallRecord? GetPendingUninstall(string hostname)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM PendingAgentUninstalls WHERE lower(Hostname)=lower($h) LIMIT 1;";
+        cmd.Parameters.AddWithValue("$h", hostname.Trim());
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        return new PendingUninstallRecord
+        {
+            Hostname = GetSafeString(r, "Hostname"),
+            TargetUser = GetSafeString(r, "TargetUser"),
+            BranchLocation = GetSafeString(r, "BranchLocation"),
+            RequestedBy = GetSafeString(r, "RequestedBy"),
+            RequestedAtUtc = GetSafeString(r, "RequestedAtUtc"),
+            CommandDeliveredAtUtc = GetSafeString(r, "CommandDeliveredAtUtc"),
+            CompletedAtUtc = GetSafeString(r, "CompletedAtUtc"),
+            Status = GetSafeString(r, "Status"),
+            Notes = GetSafeString(r, "Notes")
+        };
+    }
+
+    public List<PendingUninstallRecord> ListPendingUninstalls()
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM PendingAgentUninstalls ORDER BY RequestedAtUtc DESC;";
+        using var r = cmd.ExecuteReader();
+        var list = new List<PendingUninstallRecord>();
+        while (r.Read())
+        {
+            list.Add(new PendingUninstallRecord
+            {
+                Hostname = GetSafeString(r, "Hostname"),
+                TargetUser = GetSafeString(r, "TargetUser"),
+                BranchLocation = GetSafeString(r, "BranchLocation"),
+                RequestedBy = GetSafeString(r, "RequestedBy"),
+                RequestedAtUtc = GetSafeString(r, "RequestedAtUtc"),
+                CommandDeliveredAtUtc = GetSafeString(r, "CommandDeliveredAtUtc"),
+                CompletedAtUtc = GetSafeString(r, "CompletedAtUtc"),
+                Status = GetSafeString(r, "Status"),
+                Notes = GetSafeString(r, "Notes")
+            });
+        }
+        return list;
+    }
+
+    public void MarkUninstallDelivered(string hostname)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE PendingAgentUninstalls
+            SET CommandDeliveredAtUtc = CASE WHEN CommandDeliveredAtUtc = '' THEN $ts ELSE CommandDeliveredAtUtc END,
+                Status = CASE WHEN Status = 'Completed' THEN 'Completed' ELSE 'CommandDelivered' END
+            WHERE lower(Hostname) = lower($h);
+            """;
+        cmd.Parameters.AddWithValue("$h", hostname.Trim());
+        cmd.Parameters.AddWithValue("$ts", DateTime.UtcNow.ToString("O"));
+        cmd.ExecuteNonQuery();
+    }
+
+    public void MarkUninstallCompleted(string hostname, string? details)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE PendingAgentUninstalls
+            SET CompletedAtUtc = $ts,
+                Status = 'Completed',
+                Notes = CASE WHEN $details != '' THEN $details ELSE Notes END
+            WHERE lower(Hostname) = lower($h);
+            """;
+        cmd.Parameters.AddWithValue("$h", hostname.Trim());
+        cmd.Parameters.AddWithValue("$ts", DateTime.UtcNow.ToString("O"));
+        cmd.Parameters.AddWithValue("$details", details ?? "");
+        cmd.ExecuteNonQuery();
+    }
+
+    public bool DeletePendingUninstall(string hostname)
+    {
+        using var conn = GetConnection();
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM PendingAgentUninstalls WHERE lower(Hostname)=lower($h);";
+        cmd.Parameters.AddWithValue("$h", hostname.Trim());
+        return cmd.ExecuteNonQuery() > 0;
     }
 
     private static int GetSafeInt(SqliteDataReader r, string col, int fallback = 0)
@@ -1099,6 +1604,10 @@ public class DeviceRecord
     public int MonitorCount { get; set; } = 1;
     public long UptimeSeconds { get; set; } = 0;
     public string AppVersion { get; set; } = "";
+    public bool IsLocked { get; set; }
+    public string LockedBy { get; set; } = "";
+    public string LockedAtUtc { get; set; } = "";
+    public bool HasCustomLockPassword { get; set; }
 }
 
 public class TicketRecord
@@ -1162,5 +1671,67 @@ public class ServerSettingsUpdateRequest
     public int? MaxFailedAttempts { get; set; }
     public int? LockoutSeconds { get; set; }
     public string? NewPassword { get; set; }
+    public string? MasterUsername { get; set; }
+    public PanelCustomizationSettings? Customization { get; set; }
+}
+
+public class DeviceLockRequest
+{
+    public string Hostname { get; set; } = "";
+    public bool Locked { get; set; }
+    public string? DevicePassword { get; set; }
+    public string? Password { get; set; }
+}
+
+public class DeviceAccessVerifyRequest
+{
+    public string Hostname { get; set; } = "";
+    public string Password { get; set; } = "";
+}
+
+public class PanelUserUpsertRequest
+{
+    public string? Username { get; set; }
+    public string? DisplayName { get; set; }
+    public string? Role { get; set; }
+    public string? Password { get; set; }
+    public bool CanRemoteControl { get; set; } = true;
+    public bool CanEditDevices { get; set; } = false;
+    public bool CanManageTickets { get; set; } = true;
+    public string? AllowedBranches { get; set; } = "*";
+    public bool Enabled { get; set; } = true;
+}
+
+public class AgentSelfUninstallRequest
+{
+    public string Hostname { get; set; } = "";
+    public string? TargetUser { get; set; }
+    public string AdminPassword { get; set; } = "";
+    public string? Reason { get; set; }
+}
+
+public class AgentAllowReenrollRequest
+{
+    public string Hostname { get; set; } = "";
+    public string? AdminPassword { get; set; }
+}
+
+public class AgentUninstallAckRequest
+{
+    public string Hostname { get; set; } = "";
+    public string? Details { get; set; }
+}
+
+public class PendingUninstallRecord
+{
+    public string Hostname { get; set; } = "";
+    public string TargetUser { get; set; } = "";
+    public string BranchLocation { get; set; } = "";
+    public string RequestedBy { get; set; } = "";
+    public string RequestedAtUtc { get; set; } = "";
+    public string CommandDeliveredAtUtc { get; set; } = "";
+    public string CompletedAtUtc { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string Notes { get; set; } = "";
 }
 
