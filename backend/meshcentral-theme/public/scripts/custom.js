@@ -6,6 +6,50 @@
 (function () {
     'use strict';
 
+    // Immediate per-tab security guard: prevents copy-pasting console URL into another tab
+    // from silently bypassing the login page using shared browser cookies.
+    var TAB_AUTH_KEY = 'nc_tab_authed_v1';
+    function isPopupFromActiveTab() {
+        try {
+            return !!(window.opener && window.opener !== window && document.referrer && document.referrer.indexOf(window.location.origin) === 0);
+        } catch (e) {
+            return false;
+        }
+    }
+    function hasActiveTabAuth() {
+        try {
+            if (typeof sessionStorage === 'undefined') return true;
+            if (sessionStorage.getItem(TAB_AUTH_KEY) === '1') return true;
+            if (isPopupFromActiveTab()) {
+                sessionStorage.setItem(TAB_AUTH_KEY, '1');
+                return true;
+            }
+            return false;
+        } catch (e) {
+            return false;
+        }
+    }
+    function markTabAuthorized() {
+        try {
+            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(TAB_AUTH_KEY, '1');
+        } catch (e) { }
+    }
+    function clearTabAuthorized() {
+        try {
+            if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(TAB_AUTH_KEY);
+        } catch (e) { }
+    }
+
+    try {
+        var curPath = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+        if (curPath !== '/logout' && !hasActiveTabAuth() && document.documentElement) {
+            document.documentElement.style.visibility = 'hidden';
+            setTimeout(function () {
+                if (document.documentElement) document.documentElement.style.visibility = '';
+            }, 3000);
+        }
+    } catch (e) { }
+
     // Default fresh browsers to Obsidian Dark while keeping Dark/Light switching unlocked.
     try {
         if (typeof localStorage !== 'undefined' && localStorage.getItem('nightMode') === null) {
@@ -94,6 +138,29 @@
         }
 
         if (document.body && document.body.classList.contains('login')) {
+            clearTabAuthorized();
+            if (document.documentElement) document.documentElement.style.visibility = '';
+
+            var hookLoginSubmit = function () {
+                markTabAuthorized();
+            };
+            var lForm = byId('loginpanelform');
+            if (lForm) lForm.addEventListener('submit', hookLoginSubmit, true);
+            var lBtn = byId('loginButton');
+            if (lBtn) lBtn.addEventListener('click', hookLoginSubmit, true);
+            var tForm = byId('tokenpanelform');
+            if (tForm) tForm.addEventListener('submit', hookLoginSubmit, true);
+            var tBtn = byId('tokenButton');
+            if (tBtn) tBtn.addEventListener('click', hookLoginSubmit, true);
+            if (typeof window.submitButtonClicked === 'function' && !window.submitButtonClicked._ncWrapped) {
+                var origSubmitClicked = window.submitButtonClicked;
+                window.submitButtonClicked = function (v) {
+                    if (v === 'loginpanelform' || v === 'tokenpanelform') markTabAuthorized();
+                    return origSubmitClicked.apply(this, arguments);
+                };
+                window.submitButtonClicked._ncWrapped = true;
+            }
+
             var wt = byId('welcomeText');
             if (wt && /MeshCentral/i.test(wt.textContent || '')) {
                 wt.innerHTML = 'Connect securely to your approved office or branch workstations through <strong>' + esc(brand) + '</strong>. Team members sign in with their assigned User ID and password to access admin-approved computers.';
@@ -185,6 +252,31 @@
     var p70RefreshTimer = null;
 
     function initSeventhCategory() {
+        var isLoginScreen = !!(document.body && document.body.classList.contains('login'));
+        var pName = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+        if (!isLoginScreen && pName !== '/logout') {
+            if (!hasActiveTabAuth()) {
+                clearTabAuthorized();
+                window.location.replace('/logout');
+                return;
+            }
+            markTabAuthorized();
+            if (pName === '/login' && window.history && window.history.replaceState) {
+                try {
+                    window.history.replaceState({}, document.title, '/' + (window.location.search || ''));
+                } catch (e) { }
+            }
+        }
+        if (document.documentElement) document.documentElement.style.visibility = '';
+
+        // Clear tab authorization whenever the user signs out
+        document.addEventListener('click', function (ev) {
+            var a = ev.target && ev.target.closest ? ev.target.closest('a') : null;
+            if (a && a.getAttribute('href') && a.getAttribute('href').toLowerCase().indexOf('logout') >= 0) {
+                clearTabAuthorized();
+            }
+        }, true);
+
         applyNeonCentralBranding();
 
         var leftbar = byId('page_leftbar');
@@ -282,7 +374,7 @@
 
                 try {
                     if (window.location && window.history && window.history.replaceState) {
-                        window.history.replaceState({}, document.title, window.location.pathname + '?viewmode=70');
+                        window.history.replaceState({}, document.title, '/?viewmode=70');
                     }
                 } catch (e) { }
 

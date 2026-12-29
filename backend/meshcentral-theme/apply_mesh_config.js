@@ -27,6 +27,9 @@ if (!cfg.settings || typeof cfg.settings !== 'object') {
 cfg.settings.title = 'NeonCentral (SVLL)';
 cfg.settings.title2 = 'Shree Vasu Logistics Limited';
 // Enable WebRTC direct P2P data channel (post-WebSocket upgrade) with STUN so LAN & NAT peers bypass double DERP hops
+cfg.settings.allowLoginToken = false;
+cfg.settings.sessionsamesite = 'strict';
+cfg.settings.sessionTime = 15;
 cfg.settings.webrtc = true;
 cfg.settings.webrtcConfig = {
     iceServers: [
