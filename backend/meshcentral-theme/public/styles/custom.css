@@ -802,22 +802,36 @@ body.login #logincell a {
 }
 
 /* ============================================================================
-   7th Category Panel (#p70 — NeonCentral Team Access & Workspace Controls)
+   Fix MeshCentral Grid & Universal Panel Scrolling (keeps Desktop/Terminal locked)
    ============================================================================ */
-#p70 {
-    height: calc(100vh - 106px);
-    max-height: calc(100vh - 106px);
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
+.fullscreen #container {
+    grid-template-rows: 66px minmax(24px, max-content) minmax(0, 1fr) 45px !important;
+}
+
+.fullscreen.nofooter #container,
+.nofooter.fullscreen.menu_stack #container {
+    grid-template-rows: 66px minmax(24px, max-content) minmax(0, 1fr) 0px !important;
+}
+
+#column_l {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
+}
+
+#p1, #p2, #p3, #p4, #p5, #p6, #p10, #p20, #p30, #p50, #p70 {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     box-sizing: border-box;
     width: 100%;
 }
 
-.menu_stack #p70 {
-    height: calc(100vh - 144px);
-    max-height: calc(100vh - 144px);
-}
+/* ============================================================================
+   7th Category Panel (#p70 — NeonCentral Team Access & Workspace Controls)
+   ============================================================================ */
 
 .svll-adv-wrap {
     padding: 18px 24px 64px;
@@ -1560,19 +1574,18 @@ body.nc-role-subuser #p1 #NewGroupButton {
 }
 
 /* ============================================================================
-   Figma My Devices Fleet Card Grid (#ncFleetWrap) + Quick Launch Buttons
+   Simple My Devices Fleet Card Grid (#ncFleetWrap) + Quick Launch Buttons
+   Keeps #devListToolbar (Select All, Group Action, Multi-Desktop, Map, Sort) accessible
    ============================================================================ */
-#p1.nc-cards-mode #devListToolbar,
-#p1.nc-cards-mode #kvmListToolbar,
 #p1.nc-cards-mode #xdevices {
     display: none !important;
 }
 
 #ncFleetWrap {
-    margin: 0 16px 24px;
+    margin: 0 16px 32px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
 }
 
 .nc-fleet-toolbar {

@@ -376,6 +376,8 @@
             var canDesk = isFull || (((r & 65536) === 0) && ((r & 8) !== 0 || (r & 256) !== 0));
             var canShell = isFull || ((r & 8) !== 0 && (r & 512) === 0);
             var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
+            var canConsole = isFull || ((r & 16) !== 0 && (r & 8) !== 0);
+            var canApps = isFull || ((r & 8) !== 0 && (r & 8388608) === 0);
 
             var statusChip = isOnline
                 ? '<span class="nc-chip nc-chip-green"><span class="nc-dot nc-dot-on"></span> Online</span>'
@@ -391,7 +393,13 @@
             var filesBtn = canFiles
                 ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="13"' + (!isOnline ? ' disabled' : '') + '>📁 Files</button>'
                 : '';
-            var detBtn = '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="10">⚙️ Details</button>';
+            var consoleBtn = canConsole
+                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="15">🔌 Console</button>'
+                : '';
+            var appsBtn = canApps
+                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="18">📦 Apps</button>'
+                : '';
+            var detBtn = '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="10" title="Open General, Registry, Events, Info &amp; All Tools">⚙️ All Tools</button>';
 
             return '<div class="nc-dev-card ' + (isOnline ? 'online' : '') + '">' +
                 '<div class="nc-dev-top">' +
@@ -406,7 +414,7 @@
                 '<div><div class="nc-dev-meta-k">OS / Agent</div><div class="nc-dev-meta-v">' + esc(n.osdesc || (isOnline ? 'Neon Agent Connected' : 'Standby')) + '</div></div>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' + permChip + '</div>' +
-                '<div class="nc-dev-actions">' + deskBtn + shellBtn + filesBtn + detBtn + '</div>' +
+                '<div class="nc-dev-actions">' + deskBtn + shellBtn + filesBtn + consoleBtn + appsBtn + detBtn + '</div>' +
                 '</div>';
         }).join('');
     }
@@ -446,8 +454,28 @@
     }
 
     var lastRoleSig = '';
+    function hookDeviceViewSelectorOnce() {
+        try {
+            if (typeof window.onDeviceViewChange === 'function' && !window.onDeviceViewChange._ncWrapped) {
+                var origDvc = window.onDeviceViewChange;
+                window.onDeviceViewChange = function (viewIdx) {
+                    if (viewIdx != null && Number(viewIdx) > 1) {
+                        try { localStorage.setItem('nc_fleet_cards', '0'); } catch (e) { }
+                    }
+                    var r = origDvc.apply(this, arguments);
+                    lastRoleSig = '';
+                    lastFleetCardsSig = '';
+                    syncRoleExperience();
+                    return r;
+                };
+                window.onDeviceViewChange._ncWrapped = true;
+            }
+        } catch (e) { }
+    }
+
     function syncRoleExperience() {
         if (!document.body || document.body.classList.contains('login')) return;
+        hookDeviceViewSelectorOnce();
         var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
         if (!hasUser) return;
 
@@ -519,7 +547,8 @@
                         '<div class="nc-role-banner-sub">Click Desktop on any computer below to take instant remote control, or manage Team Access.</div>' +
                         '</div>' +
                         '<div class="nc-role-banner-r">' +
-                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">👥 Neon Access Center</button>' +
+                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">👥 Neon Access</button>' +
+                        '<button type="button" onclick="window.svllAdv.openDevicesView(3)">🖥️ Multi-Desktop</button>' +
                         '<button type="button" onclick="window.svllAdv.openRelayPortal()">🛡️ Relay (:5000)</button>' +
                         viewBtn +
                         '</div>';
@@ -1651,6 +1680,7 @@
             if (accSel && targetId) accSel.value = targetId;
             window.svllAdv.renderSystemChecklist();
             if (byId('p70')) byId('p70').scrollTop = 0;
+            if (byId('column_l')) byId('column_l').scrollTop = 0;
             flashMsg('Managing approved systems for selected target');
         },
         onAccessTargetChange: function () {
