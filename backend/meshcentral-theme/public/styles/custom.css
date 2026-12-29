@@ -801,11 +801,28 @@ body.login #logincell a {
 }
 
 /* ============================================================================
-   7th Category Panel (#p70 — Advanced Features & Workspace Controls)
+   7th Category Panel (#p70 — NeonCentral Team Access & Workspace Controls)
    ============================================================================ */
+#p70 {
+    height: calc(100vh - 106px);
+    max-height: calc(100vh - 106px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.menu_stack #p70 {
+    height: calc(100vh - 144px);
+    max-height: calc(100vh - 144px);
+}
+
 .svll-adv-wrap {
-    padding: 18px 22px 28px;
-    max-width: 1320px;
+    padding: 18px 24px 64px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .svll-adv-header {
