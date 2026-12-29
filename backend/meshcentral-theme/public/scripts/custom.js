@@ -323,37 +323,27 @@
             else row.appendChild(td);
         }
 
-        // 3. Create Panel #p70 inside #column_l
+        // 3. Create Panel #p70 inside #column_l + top-level modals on document.body
         var p70 = document.createElement('div');
         p70.id = 'p70';
         p70.style.display = 'none';
         p70.innerHTML = buildPanelHtml();
         col.appendChild(p70);
+        ensureBodyModals();
 
-        // 3b. Delegated click handler for all Team Members / Team Groups row buttons
-        p70.addEventListener('click', function (ev) {
-            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-nc-act]') : null;
+        // 3b. Unified capture+direct action handler for Team Members / Team Groups row buttons
+        document.addEventListener('click', function (ev) {
+            if (!ev || ev._ncHandled) return;
+            var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
+            var btn = tgt && tgt.closest ? tgt.closest('[data-nc-act]') : null;
             if (!btn) return;
+            var p70El = byId('p70');
+            if (!p70El || !p70El.contains(btn)) return;
+            ev._ncHandled = true;
             ev.preventDefault();
-            var act = btn.getAttribute('data-nc-act');
-            var uid = btn.getAttribute('data-nc-uid') || '';
-            var uname = btn.getAttribute('data-nc-uname') || '';
-            var gid = btn.getAttribute('data-nc-gid') || '';
-
-            if (act === 'access') {
-                window.svllAdv.manageUserAccess(uid);
-            } else if (act === 'password') {
-                window.svllAdv.openPasswordModal(uid, uname);
-            } else if (act === 'lock') {
-                window.svllAdv.toggleLockUser(uid);
-            } else if (act === 'delete-user') {
-                window.svllAdv.openConfirmModal('user', uid, uname);
-            } else if (act === 'delete-group') {
-                window.svllAdv.openConfirmModal('group', uid, uname);
-            } else if (act === 'remove-member') {
-                window.svllAdv.removeMemberFromGroup(gid, uid);
-            }
-        });
+            ev.stopPropagation();
+            handleNcActionButton(btn);
+        }, true);
 
         // 4. Wrap window.go cleanly so built-in views 1..6 and 70 interoperate seamlessly
         var origGo = window.go;
@@ -683,32 +673,98 @@
             '</div>' +
             '</div>' +
 
-            /* MODALS FOR PASSWORD RESET & SAFE DELETE CONFIRMATION */
-            '<div id="ncPassModal" class="nc-modal-bg">' +
-            '<div class="nc-modal">' +
-            '<h3>Reset Team User Password</h3>' +
-            '<p id="ncPassModalDesc"></p>' +
-            '<div class="nc-field"><label>New Password (min 4 characters)</label><input id="ncPassModalInput" type="password" placeholder="Enter new password" autocomplete="new-password"></div>' +
-            '<div class="nc-modal-foot">' +
-            '<button type="button" onclick="window.svllAdv.closeModal(\'ncPassModal\')">Cancel</button>' +
-            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.submitPasswordModal()">Save Password</button>' +
-            '</div>' +
-            '</div>' +
-            '</div>' +
-
-            '<div id="ncConfirmModal" class="nc-modal-bg">' +
-            '<div class="nc-modal">' +
-            '<h3 id="ncConfirmTitle">Confirm Removal</h3>' +
-            '<p id="ncConfirmDesc"></p>' +
-            '<div class="nc-modal-foot">' +
-            '<button type="button" onclick="window.svllAdv.closeModal(\'ncConfirmModal\')">Cancel</button>' +
-            '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.submitConfirmModal()">Delete Permanently</button>' +
-            '</div>' +
-            '</div>' +
-            '</div>' +
-
             '</div>'
         );
+    }
+
+    function handleNcActionButton(btn) {
+        if (!btn) return;
+        var act = btn.getAttribute('data-nc-act');
+        var uid = btn.getAttribute('data-nc-uid') || '';
+        var uname = btn.getAttribute('data-nc-uname') || '';
+        var gid = btn.getAttribute('data-nc-gid') || '';
+        if (act === 'access') {
+            window.svllAdv.manageUserAccess(uid);
+        } else if (act === 'password') {
+            window.svllAdv.openPasswordModal(uid, uname);
+        } else if (act === 'lock') {
+            window.svllAdv.toggleLockUser(uid);
+        } else if (act === 'delete-user') {
+            window.svllAdv.openConfirmModal('user', uid, uname);
+        } else if (act === 'delete-group') {
+            window.svllAdv.openConfirmModal('group', uid, uname);
+        } else if (act === 'remove-member') {
+            window.svllAdv.removeMemberFromGroup(gid, uid);
+        }
+    }
+
+    function bindNcActionButtons(rootEl) {
+        if (!rootEl) return;
+        Array.prototype.forEach.call(rootEl.querySelectorAll('[data-nc-act]'), function (btn) {
+            btn.onclick = function (ev) {
+                if (ev) {
+                    if (ev._ncHandled) return false;
+                    ev._ncHandled = true;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                }
+                handleNcActionButton(btn);
+                return false;
+            };
+        });
+    }
+
+    function ensureBodyModals() {
+        if (!document.body) return;
+        var toast = byId('svllAdvToast');
+        if (toast && toast.parentElement !== document.body) {
+            document.body.appendChild(toast);
+        }
+        if (!byId('ncPassModal')) {
+            var passBg = document.createElement('div');
+            passBg.id = 'ncPassModal';
+            passBg.className = 'nc-modal-bg';
+            passBg.innerHTML =
+                '<div class="nc-modal">' +
+                '<h3>Reset Team User Password</h3>' +
+                '<p id="ncPassModalDesc"></p>' +
+                '<div class="nc-field"><label>New Password (min 4 characters)</label><input id="ncPassModalInput" type="password" placeholder="Enter new password" autocomplete="new-password"></div>' +
+                '<div class="nc-modal-foot">' +
+                '<button type="button" id="ncPassModalCancel">Cancel</button>' +
+                '<button type="button" id="ncPassModalSave" class="svll-btn-primary">Save Password</button>' +
+                '</div>' +
+                '</div>';
+            document.body.appendChild(passBg);
+            passBg.addEventListener('click', function (ev) {
+                if (ev.target === passBg) window.svllAdv.closeModal('ncPassModal');
+            });
+            byId('ncPassModalCancel').addEventListener('click', function () { window.svllAdv.closeModal('ncPassModal'); });
+            byId('ncPassModalSave').addEventListener('click', function () { window.svllAdv.submitPasswordModal(); });
+            byId('ncPassModalInput').addEventListener('keydown', function (ev) {
+                if (ev.key === 'Enter') window.svllAdv.submitPasswordModal();
+                else if (ev.key === 'Escape') window.svllAdv.closeModal('ncPassModal');
+            });
+        }
+        if (!byId('ncConfirmModal')) {
+            var confBg = document.createElement('div');
+            confBg.id = 'ncConfirmModal';
+            confBg.className = 'nc-modal-bg';
+            confBg.innerHTML =
+                '<div class="nc-modal">' +
+                '<h3 id="ncConfirmTitle">Confirm Removal</h3>' +
+                '<p id="ncConfirmDesc"></p>' +
+                '<div class="nc-modal-foot">' +
+                '<button type="button" id="ncConfirmModalCancel">Cancel</button>' +
+                '<button type="button" id="ncConfirmModalOk" class="nc-btn-danger">Delete Permanently</button>' +
+                '</div>' +
+                '</div>';
+            document.body.appendChild(confBg);
+            confBg.addEventListener('click', function (ev) {
+                if (ev.target === confBg) window.svllAdv.closeModal('ncConfirmModal');
+            });
+            byId('ncConfirmModalCancel').addEventListener('click', function () { window.svllAdv.closeModal('ncConfirmModal'); });
+            byId('ncConfirmModalOk').addEventListener('click', function () { window.svllAdv.submitConfirmModal(); });
+        }
     }
 
     function flashMsg(txt) {
@@ -834,6 +890,7 @@
                         '<td><div class="svll-btn-row">' + actionsHtml + '</div></td></tr>';
                 }).join('');
             }
+            bindNcActionButtons(uBody);
         }
 
         // Populate Group & User Selects
@@ -885,7 +942,7 @@
                     var memberHtml = members.length
                         ? members.map(function (m) {
                             return '<span class="nc-chip nc-chip-blue" style="margin:2px;">' + esc(m.name) +
-                                ' <a href="#" data-nc-act="remove-member" data-nc-gid="' + esc(g._id) + '" data-nc-uid="' + esc(m.id) + '" style="color:#ef4444;margin-left:4px;text-decoration:none;">×</a></span>';
+                                '<button type="button" class="nc-chip-x" data-nc-act="remove-member" data-nc-gid="' + esc(g._id) + '" data-nc-uid="' + esc(m.id) + '" title="Remove ' + esc(m.name) + ' from ' + esc(g.name) + '">×</button></span>';
                         }).join('')
                         : '<span style="opacity:0.7;">No members yet</span>';
                     return '<tr>' +
@@ -898,6 +955,7 @@
                         '</div></td></tr>';
                 }).join('');
             }
+            bindNcActionButtons(gBody);
         }
 
         // Populate Approved Systems Target Select
@@ -1052,6 +1110,7 @@
             if (el) el.classList.remove('open');
         },
         openPasswordModal: function (uid, uname) {
+            ensureBodyModals();
             window._ncPassTargetUid = uid;
             window._ncPassTargetName = uname;
             if (byId('ncPassModalDesc')) byId('ncPassModalDesc').innerText = 'Set a new login password for "' + uname + '":';
@@ -1069,6 +1128,7 @@
             flashMsg('Password updated for "' + uname + '"');
         },
         openConfirmModal: function (kind, uid, uname) {
+            ensureBodyModals();
             window._ncConfirmKind = kind;
             window._ncConfirmUid = uid;
             window._ncConfirmName = uname;
@@ -1083,16 +1143,43 @@
             window.svllAdv.closeModal('ncConfirmModal');
             if (kind === 'group') {
                 sendWs({ action: 'deleteusergroup', ugrpid: uid });
-                try { if (typeof usergroups !== 'undefined' && usergroups) delete usergroups[uid]; } catch (e) { }
+                try {
+                    if (typeof usergroups !== 'undefined' && usergroups) delete usergroups[uid];
+                    if (typeof users !== 'undefined' && users) {
+                        Object.keys(users).forEach(function (k) {
+                            if (users[k] && users[k].links) delete users[k].links[uid];
+                        });
+                    }
+                    getAllNodesList().forEach(function (n) { if (n.links) delete n.links[uid]; });
+                    getAllMeshesList().forEach(function (m) { if (m.links) delete m.links[uid]; });
+                } catch (e) { }
+                if (selectedTargetId === uid) selectedTargetId = '';
+                if (selectedGroupId === uid) selectedGroupId = '';
                 flashMsg('Deleted Team Group "' + uname + '"');
                 refreshDynamicTables(true);
-                setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 450);
+                setTimeout(function () {
+                    sendWs({ action: 'usergroups' });
+                    sendWs({ action: 'users' });
+                    setTimeout(function () { refreshDynamicTables(true); }, 450);
+                }, 350);
             } else {
                 sendWs({ action: 'deleteuser', userid: uid, username: uname });
-                try { if (typeof users !== 'undefined' && users) delete users[uid]; } catch (e) { }
+                try {
+                    if (typeof users !== 'undefined' && users) delete users[uid];
+                    if (typeof usergroups !== 'undefined' && usergroups) {
+                        Object.keys(usergroups).forEach(function (k) {
+                            if (usergroups[k] && usergroups[k].links) delete usergroups[k].links[uid];
+                        });
+                    }
+                } catch (e) { }
+                if (selectedTargetId === uid) selectedTargetId = '';
                 flashMsg('Deleted team user "' + uname + '"');
                 refreshDynamicTables(true);
-                setTimeout(function () { sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 450);
+                setTimeout(function () {
+                    sendWs({ action: 'users' });
+                    sendWs({ action: 'usergroups' });
+                    setTimeout(function () { refreshDynamicTables(true); }, 450);
+                }, 350);
             }
         },
         prefillUserPassword: function (username) {
@@ -1154,24 +1241,42 @@
         },
         removeMemberFromGroup: function (ugrpid, userid) {
             sendWs({ action: 'removeuserfromusergroup', ugrpid: ugrpid, userid: userid });
+            try {
+                if (typeof usergroups !== 'undefined' && usergroups && usergroups[ugrpid] && usergroups[ugrpid].links) {
+                    delete usergroups[ugrpid].links[userid];
+                }
+                if (typeof users !== 'undefined' && users && users[userid] && users[userid].links) {
+                    delete users[userid].links[ugrpid];
+                }
+            } catch (e) { }
+            refreshDynamicTables(true);
             flashMsg('Removed member from Team Group');
-            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(function () { refreshDynamicTables(true); }, 450); }, 450);
+            setTimeout(function () {
+                sendWs({ action: 'usergroups' });
+                sendWs({ action: 'users' });
+                setTimeout(function () { refreshDynamicTables(true); }, 450);
+            }, 350);
         },
         openAccessForGroup: function () {
             var ugrpid = byId('ncGroupSelect').value;
-            if (ugrpid) selectedTargetId = ugrpid;
-            window.svllAdv.switchSubTab('access');
+            if (ugrpid) window.svllAdv.manageUserAccess(ugrpid);
+            else window.svllAdv.switchSubTab('access');
         },
         manageUserAccess: function (targetId) {
             selectedTargetId = targetId;
+            ncCheckedNodes = {};
+            ncCheckedMeshes = {};
             window.svllAdv.switchSubTab('access');
             var accSel = byId('ncAccessTarget');
             if (accSel && targetId) accSel.value = targetId;
+            window.svllAdv.renderSystemChecklist();
             if (byId('p70')) byId('p70').scrollTop = 0;
             flashMsg('Managing approved systems for selected target');
         },
         onAccessTargetChange: function () {
             selectedTargetId = byId('ncAccessTarget').value;
+            ncCheckedNodes = {};
+            ncCheckedMeshes = {};
             window.svllAdv.renderSystemChecklist();
         },
         applyPermPreset: function () {
