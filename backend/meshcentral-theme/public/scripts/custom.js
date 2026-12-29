@@ -189,6 +189,140 @@
         }
     }
 
+    function getUserAssignedGroupNames() {
+        var names = [];
+        try {
+            var uMap = (typeof userinfo !== 'undefined' && userinfo && userinfo.links) ? userinfo.links : {};
+            var gMap = (typeof usergroups !== 'undefined' && usergroups) ? usergroups : {};
+            Object.keys(uMap).forEach(function (k) {
+                if (k.indexOf('ugrp/') === 0) {
+                    var nm = (gMap[k] && gMap[k].name) ? gMap[k].name : k.split('/').pop();
+                    if (nm && names.indexOf(nm) < 0) names.push(nm);
+                }
+            });
+            Object.keys(gMap).forEach(function (gid) {
+                var g = gMap[gid];
+                if (g && g.links && typeof userinfo !== 'undefined' && userinfo && g.links[userinfo._id] && names.indexOf(g.name) < 0) {
+                    names.push(g.name);
+                }
+            });
+        } catch (e) { }
+        return names;
+    }
+
+    var lastRoleSig = '';
+    function syncRoleExperience() {
+        if (!document.body || document.body.classList.contains('login')) return;
+        var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
+        if (!hasUser) return;
+
+        var admin = isMasterAdminUser();
+        document.body.classList.toggle('nc-role-admin', admin);
+        document.body.classList.toggle('nc-role-subuser', !admin);
+
+        // Update 7th rail/top-tab label based on role
+        var lbLbl = document.querySelector('#LeftMenuSvllAdvanced .svll-lb7-lbl');
+        if (lbLbl) lbLbl.textContent = admin ? 'Neon Access' : 'Display';
+        var mmBtn = byId('MainMenuSvllAdvanced');
+        if (mmBtn) mmBtn.textContent = admin ? 'Neon Access' : 'Display & Speed';
+
+        // Customize #p70 heading & KPI strip cleanly for Sub-Users vs Admins
+        var pHead = byId('ncPanelHeading');
+        if (pHead) {
+            pHead.textContent = admin
+                ? (getBrandTitle() + ' — Team Access & Governance')
+                : (getBrandTitle() + ' — Display & Remote Speed');
+        }
+        var statsWrap = document.querySelector('#p70 .svll-adv-stats');
+        if (statsWrap) statsWrap.style.display = admin ? '' : 'none';
+        var syncTopBtn = document.querySelector('#p70 .svll-adv-header button');
+        if (syncTopBtn) syncTopBtn.style.display = admin ? '' : 'none';
+
+        // Masthead Role Badge
+        var logCtrl = byId('logoutControlSpan2') || byId('logoncontrolspan');
+        if (logCtrl && !byId('ncRoleHeaderBadge')) {
+            var badge = document.createElement('span');
+            badge.id = 'ncRoleHeaderBadge';
+            logCtrl.parentNode.insertBefore(badge, logCtrl);
+        }
+        var hdrBadge = byId('ncRoleHeaderBadge');
+        if (hdrBadge) {
+            hdrBadge.className = 'nc-hdr-pill ' + (admin ? 'nc-hdr-pill-admin' : 'nc-hdr-pill-sub');
+            hdrBadge.textContent = admin ? ('Master Admin · ' + userinfo.name) : ('Team User · ' + userinfo.name);
+        }
+
+        // My Devices (#p1) role banner + Sub-User Empty State
+        var p1 = byId('p1');
+        var xdev = byId('xdevices');
+        if (p1) {
+            var nList = getAllNodesList();
+            var onCount = 0;
+            for (var i = 0; i < nList.length; i++) {
+                if (nList[i].conn && (nList[i].conn & 1) !== 0) onCount++;
+            }
+            var groups = admin ? [] : getUserAssignedGroupNames();
+            var sig = (admin ? 'A' : 'S') + ':' + userinfo.name + ':' + nList.length + ':' + onCount + ':' + groups.join(',');
+
+            var banner = byId('ncRoleBanner');
+            if (!banner) {
+                banner = document.createElement('div');
+                banner.id = 'ncRoleBanner';
+                banner.className = 'nc-role-banner';
+                if (xdev && xdev.parentNode === p1) p1.insertBefore(banner, xdev);
+                else p1.insertBefore(banner, p1.firstChild);
+            }
+            if (sig !== lastRoleSig) {
+                lastRoleSig = sig;
+                if (admin) {
+                    banner.innerHTML =
+                        '<div class="nc-role-banner-l">' +
+                        '<div class="nc-role-banner-title"><span>Workstation Fleet Command Center</span>' +
+                        '<span class="nc-chip nc-chip-blue">' + nList.length + ' Computers</span>' +
+                        '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span></div>' +
+                        '<div class="nc-role-banner-sub">Manage all SVLL computers, assign Team Users &amp; Groups, and lock admin-only devices.</div>' +
+                        '</div>' +
+                        '<div class="nc-role-banner-r">' +
+                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">👥 Neon Access Center</button>' +
+                        '<button type="button" onclick="window.svllAdv.openRelayPortal()">🛡️ Relay (:5000)</button>' +
+                        '</div>';
+                } else {
+                    var grpPills = groups.length
+                        ? groups.map(function (gn) { return '<span class="nc-chip nc-chip-blue">👥 ' + esc(gn) + '</span>'; }).join(' ')
+                        : '<span class="nc-chip nc-chip-muted">Direct PC Grants Only</span>';
+                    banner.innerHTML =
+                        '<div class="nc-role-banner-l">' +
+                        '<div class="nc-role-banner-title"><span>My Approved Systems</span>' +
+                        '<span class="nc-chip nc-chip-blue">' + nList.length + ' Approved</span>' +
+                        '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span> ' + grpPills + '</div>' +
+                        '<div class="nc-role-banner-sub">Showing Admin-approved computers only. Select a computer below to connect Screen, Files, or Shell.</div>' +
+                        '</div>' +
+                        '<div class="nc-role-banner-r">' +
+                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">🎨 Display &amp; Speed</button>' +
+                        '</div>';
+                }
+            }
+
+            // Friendly 0-Approved Empty State for Sub-Users
+            var emptyEl = byId('ncSubUserEmpty');
+            if (!admin && nList.length === 0) {
+                if (!emptyEl) {
+                    emptyEl = document.createElement('div');
+                    emptyEl.id = 'ncSubUserEmpty';
+                    emptyEl.className = 'nc-empty-state';
+                    emptyEl.innerHTML =
+                        '<span class="nc-chip nc-chip-muted">ACCESS RESTRICTED TO APPROVED DEVICES</span>' +
+                        '<h3>No computers approved for your account yet</h3>' +
+                        '<p>Contact your SVLL Master Admin to approve workstations for your User ID or add you to a Team Group (such as IT_TEAM).</p>' +
+                        '<button type="button" class="svll-btn-primary" onclick="if(typeof meshserver!==\'undefined\'&&meshserver)meshserver.send({action:\'nodes\',id:\'\',filter:\'\',skip:0});">↻ Refresh My Approved Systems</button>';
+                    p1.appendChild(emptyEl);
+                }
+                emptyEl.style.display = 'flex';
+            } else if (emptyEl) {
+                emptyEl.style.display = 'none';
+            }
+        }
+    }
+
     function sendWs(payload) {
         try {
             if (typeof meshserver !== 'undefined' && meshserver && typeof meshserver.send === 'function') {
@@ -412,6 +546,9 @@
                 setTimeout(function () { window.go(70); }, 300);
             }
         } catch (e) { }
+
+        syncRoleExperience();
+        setInterval(syncRoleExperience, 1500);
     }
 
     function computeStateSignature() {

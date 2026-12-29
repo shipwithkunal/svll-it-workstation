@@ -14,14 +14,15 @@ public static class DashboardHtml
     <title>SVLL Neon Control Panel</title>
     <style>
         :root {
-            --bg: #0b1120;
-            --surface: #111827;
-            --surface-2: #1e293b;
-            --border: rgba(148, 163, 184, 0.2);
+            --bg: #070b14;
+            --surface: #0f172a;
+            --surface-2: #162038;
+            --border: #24324d;
             --text: #f8fafc;
             --muted: #94a3b8;
-            --blue: #3b82f6;
-            --blue-bg: rgba(59, 130, 246, 0.14);
+            --blue: #2563eb;
+            --cyan: #38bdf8;
+            --blue-bg: rgba(56, 189, 248, 0.14);
             --green: #10b981;
             --green-bg: rgba(16, 185, 129, 0.14);
             --amber: #f59e0b;
@@ -30,17 +31,17 @@ public static class DashboardHtml
             --red-bg: rgba(239, 68, 68, 0.14);
             --purple: #a855f7;
             --purple-bg: rgba(168, 85, 247, 0.16);
-            --radius: 12px;
+            --radius: 14px;
         }
         [data-theme="light"] {
             --bg: #f1f5f9;
             --surface: #ffffff;
             --surface-2: #f8fafc;
-            --border: rgba(15, 23, 42, 0.12);
+            --border: #cbd5e1;
             --text: #0f172a;
             --muted: #64748b;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; }
         body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
         /* Top Bar */
@@ -298,10 +299,18 @@ public static class DashboardHtml
             </div>
         </div>
 
+        <div id="subUserScopeBanner" class="deploy-strip hidden" style="border-color:rgba(16,185,129,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.08),var(--surface));">
+            <div>
+                <strong>Team Member Scoped Portal:</strong>
+                <span id="subUserScopeText" style="color:var(--muted); font-size:12.5px; margin-left:6px;">Showing Admin-approved workstations only</span>
+            </div>
+            <div id="subUserPermPills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+
         <div class="stats-grid">
-            <div class="stat-card"><div class="stat-label">Visible Computers</div><div class="stat-val" id="statTotal">0</div></div>
+            <div class="stat-card"><div class="stat-label" id="statTotalLabel">Visible Computers</div><div class="stat-val" id="statTotal">0</div></div>
             <div class="stat-card"><div class="stat-label">Online Right Now</div><div class="stat-val" style="color:var(--green);" id="statOnline">0</div></div>
-            <div class="stat-card"><div class="stat-label">Admin Locked Devices</div><div class="stat-val" style="color:var(--purple);" id="statLocked">0</div></div>
+            <div class="stat-card" id="statLockedCard"><div class="stat-label">Admin Locked Devices</div><div class="stat-val" style="color:var(--purple);" id="statLocked">0</div></div>
             <div class="stat-card"><div class="stat-label">Open Support Tickets</div><div class="stat-val" style="color:var(--amber);" id="statTickets">0</div></div>
         </div>
 
@@ -684,8 +693,21 @@ public static class DashboardHtml
             const c = m.customization || {};
             document.getElementById('uiPanelTitle').innerText = c.panelTitle || 'SVLL Neon Control Panel';
             document.title = c.panelTitle || 'SVLL Neon Control Panel';
-            document.getElementById('uiPanelSubtitle').innerText = c.subtitle || 'Simple Workstation Remote & Fleet Management';
-            document.getElementById('deployStrip').classList.toggle('hidden', c.showDeployBanner === false);
+            document.getElementById('uiPanelSubtitle').innerText = m.isMasterAdmin
+                ? (c.subtitle || 'Master Admin NOC & Fleet Governance')
+                : 'Approved Systems Portal · Managed by SVLL Master Admin';
+            document.getElementById('deployStrip').classList.toggle('hidden', !m.isMasterAdmin || c.showDeployBanner === false);
+            document.getElementById('subUserScopeBanner').classList.toggle('hidden', !!m.isMasterAdmin);
+            document.getElementById('statLockedCard').classList.toggle('hidden', !m.isMasterAdmin);
+            document.getElementById('statTotalLabel').innerText = m.isMasterAdmin ? 'All Fleet Computers' : 'Approved Computers';
+            if (!m.isMasterAdmin) {
+                const perms = [];
+                if (m.canRemoteControl) perms.push('<span class="tag tag-online">Remote Screen / Files / Shell</span>');
+                else perms.push('<span class="tag tag-offline">View Only</span>');
+                if (m.canEditDevices) perms.push('<span class="tag" style="background:var(--blue-bg);color:var(--cyan);">Edit Metadata</span>');
+                if (m.canManageTickets) perms.push('<span class="tag tag-help">Reply Tickets</span>');
+                document.getElementById('subUserPermPills').innerHTML = perms.join('');
+            }
             document.getElementById('pcGrid').classList.toggle('compact', !!c.compactCards);
 
             const savedTheme = localStorage.getItem('svll_theme');
@@ -786,7 +808,9 @@ public static class DashboardHtml
 
             const grid = document.getElementById('pcGrid');
             if (!filtered.length) {
-                grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--muted); text-align:center;">No workstations match your filter.</div>';
+                grid.innerHTML = me.isMasterAdmin
+                    ? '<div class="card" style="grid-column:1/-1; color:var(--muted); text-align:center;">No workstations match your filter.</div>'
+                    : '<div class="card" style="grid-column:1/-1; text-align:center; padding:32px;"><span class="tag tag-offline">ACCESS RESTRICTED TO APPROVED SYSTEMS</span><div style="font-size:16px;font-weight:800;margin-top:10px;">No approved workstations available</div><p style="color:var(--muted);font-size:13px;margin-top:4px;">Ask your SVLL Master Admin to grant access or check your filter criteria.</p></div>';
                 return;
             }
 
