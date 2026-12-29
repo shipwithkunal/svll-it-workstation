@@ -590,6 +590,11 @@
             '<label><input type="checkbox" id="ncPermFull"> Full Control</label>' +
             '</div>' +
 
+            '<div id="ncGroupLeakWarn" style="display:none;padding:11px 14px;border-radius:10px;border:1px solid rgba(239,68,68,0.5);background:rgba(239,68,68,0.1);margin-bottom:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">' +
+            '<div style="font-size:12.5px;"><strong style="color:#ef4444;">⚠ Entire Device Group Access Active:</strong> <span id="ncGroupLeakText">This account currently inherits access to ALL computers inside a device group even if individual computers are unchecked.</span></div>' +
+            '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.revokeAllMeshAccess()">🔒 Remove Device Group Access</button>' +
+            '</div>' +
+
             '<div class="nc-sys-toolbar">' +
             '<div class="svll-btn-row">' +
             '<button type="button" onclick="window.svllAdv.selectAllVisibleSystems()">☑ Select All Devices</button>' +
@@ -599,6 +604,7 @@
             '<div class="svll-btn-row">' +
             '<button type="button" class="nc-btn-green" onclick="window.svllAdv.applySelectedSystems(true)">✓ Approve Selected Systems</button>' +
             '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.applySelectedSystems(false)">✕ Revoke Selected Systems</button>' +
+            '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.revokeAllTargetAccess()" title="Remove all approved PCs and device group grants for this target">Reset Target to 0 PCs</button>' +
             '</div>' +
             '</div>' +
 
@@ -809,7 +815,9 @@
                     var isLocked = (!isFullAdmin && (sa & 32) !== 0);
                     var counts = countApprovedDevicesForTarget(u._id);
                     var accessTxt = isAdm ? '<span class="nc-chip nc-chip-blue">All Systems (Admin)</span>'
-                        : '<span class="nc-chip nc-chip-green">' + counts.nodes + ' PCs, ' + counts.meshes + ' Groups</span>';
+                        : (counts.meshes > 0
+                            ? '<span class="nc-chip nc-chip-red">ALL PCs (' + counts.meshes + ' Device Group) · ' + counts.nodes + ' PCs</span>'
+                            : '<span class="nc-chip nc-chip-green">' + counts.nodes + ' Approved PCs</span>');
 
                     var actionsHtml = '<button type="button" data-nc-act="access" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">Approved PCs</button>' +
                         '<button type="button" data-nc-act="password" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">Password</button>';
@@ -1188,19 +1196,57 @@
             updateSelectedCountUi();
         },
         selectAllVisibleSystems: function () {
+            // Select individual computers only — NEVER auto-check Entire Device Group boxes
             Array.prototype.forEach.call(document.querySelectorAll('.nc-node-chk'), function (c) {
                 c.checked = true;
                 ncCheckedNodes[c.value] = true;
                 var card = c.closest('.nc-sys-item');
                 if (card) card.classList.add('selected');
             });
-            Array.prototype.forEach.call(document.querySelectorAll('.nc-mesh-chk'), function (c) {
-                c.checked = true;
-                ncCheckedMeshes[c.value] = true;
-                var card = c.closest('.nc-sys-item');
-                if (card) card.classList.add('selected');
-            });
             updateSelectedCountUi();
+        },
+        revokeAllMeshAccess: function () {
+            var targetId = selectedTargetId || (byId('ncAccessTarget') ? byId('ncAccessTarget').value : '');
+            if (!targetId) return;
+            var mList = getAllMeshesList();
+            var removed = 0;
+            mList.forEach(function (m) {
+                if (m.links && m.links[targetId] != null) {
+                    sendWs({ action: 'removemeshuser', meshid: m._id, userid: targetId });
+                    delete m.links[targetId];
+                    removed++;
+                }
+            });
+            ncCheckedMeshes = {};
+            refreshDynamicTables(true);
+            flashMsg('Removed ' + removed + ' Entire Device Group grant(s)');
+            setTimeout(function () { sendWs({ action: 'meshes' }); sendWs({ action: 'nodes', id: '', filter: '', skip: 0 }); sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 600); }, 500);
+        },
+        revokeAllTargetAccess: function () {
+            var targetId = selectedTargetId || (byId('ncAccessTarget') ? byId('ncAccessTarget').value : '');
+            if (!targetId) return;
+            var mList = getAllMeshesList();
+            var nList = getAllNodesList();
+            var removed = 0;
+            mList.forEach(function (m) {
+                if (m.links && m.links[targetId] != null) {
+                    sendWs({ action: 'removemeshuser', meshid: m._id, userid: targetId });
+                    delete m.links[targetId];
+                    removed++;
+                }
+            });
+            nList.forEach(function (n) {
+                if (n.links && n.links[targetId] != null) {
+                    sendWs({ action: 'adddeviceuser', nodeid: n._id, nodename: n.name, userids: [targetId], rights: 0, remove: true });
+                    delete n.links[targetId];
+                    removed++;
+                }
+            });
+            ncCheckedNodes = {};
+            ncCheckedMeshes = {};
+            refreshDynamicTables(true);
+            flashMsg('Reset target access (removed ' + removed + ' grant(s))');
+            setTimeout(function () { sendWs({ action: 'meshes' }); sendWs({ action: 'nodes', id: '', filter: '', skip: 0 }); sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 700); }, 500);
         },
         clearSelectedSystems: function () {
             ncCheckedNodes = {};
@@ -1225,6 +1271,38 @@
             var nList = getAllNodesList();
             var mList = getAllMeshesList();
             var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+            var gObj = (typeof usergroups !== 'undefined' && usergroups) ? usergroups : {};
+
+            // Collect Team Groups this user belongs to so inherited access is never hidden
+            var inheritedGroupIds = [];
+            if (targetId && targetId.indexOf('user/') === 0) {
+                Object.keys(gObj).forEach(function (gid) {
+                    var g = gObj[gid];
+                    if (g && g.links && g.links[targetId] != null) inheritedGroupIds.push(g._id);
+                });
+            }
+
+            // Detect direct or inherited Entire Device Group grants (explains seeing unselected PCs)
+            var activeMeshGrants = [];
+            mList.forEach(function (m) {
+                if (m.links && targetId && m.links[targetId] != null) {
+                    activeMeshGrants.push(m.name);
+                } else if (m.links) {
+                    for (var i = 0; i < inheritedGroupIds.length; i++) {
+                        if (m.links[inheritedGroupIds[i]] != null) {
+                            activeMeshGrants.push(m.name + ' (via Team Group)');
+                            break;
+                        }
+                    }
+                }
+            });
+            var warnEl = byId('ncGroupLeakWarn');
+            if (warnEl) {
+                warnEl.style.display = activeMeshGrants.length ? 'flex' : 'none';
+                if (byId('ncGroupLeakText') && activeMeshGrants.length) {
+                    byId('ncGroupLeakText').innerText = 'Currently granted Entire Device Group access to "' + activeMeshGrants.join(', ') + '" — this allows access to ALL computers inside it even when unchecked below.';
+                }
+            }
 
             var nHtml = [];
             var onlineTotal = 0;
@@ -1232,8 +1310,19 @@
                 var isOnline = !!(n.conn && (n.conn & 1) !== 0);
                 if (isOnline) onlineTotal++;
 
-                var link = (n.links && targetId && n.links[targetId] != null) ? n.links[targetId] : null;
-                var approved = (link != null);
+                var directLink = (n.links && targetId && n.links[targetId] != null) ? n.links[targetId] : null;
+                var viaMesh = !!(mObj[n.meshid] && mObj[n.meshid].links && targetId && mObj[n.meshid].links[targetId] != null);
+                var viaTeamGroup = false;
+                if (!directLink && targetId && targetId.indexOf('user/') === 0) {
+                    for (var gi = 0; gi < inheritedGroupIds.length; gi++) {
+                        if ((n.links && n.links[inheritedGroupIds[gi]] != null) ||
+                            (mObj[n.meshid] && mObj[n.meshid].links && mObj[n.meshid].links[inheritedGroupIds[gi]] != null)) {
+                            viaTeamGroup = true;
+                            break;
+                        }
+                    }
+                }
+                var approved = !!(directLink || viaMesh || viaTeamGroup);
                 var meshName = (mObj[n.meshid] && mObj[n.meshid].name) ? mObj[n.meshid].name : 'Default Group';
 
                 if (groupFilter && n.meshid !== groupFilter) return;
@@ -1246,6 +1335,19 @@
                     if (hay.indexOf(q) < 0) return;
                 }
 
+                var badgeTxt = 'Not Approved';
+                var badgeClass = 'nc-chip-muted';
+                if (directLink) {
+                    badgeTxt = describeRights(directLink.rights);
+                    badgeClass = 'nc-chip-green';
+                } else if (viaMesh) {
+                    badgeTxt = 'ALL via Device Group';
+                    badgeClass = 'nc-chip-blue';
+                } else if (viaTeamGroup) {
+                    badgeTxt = 'Via Team Group';
+                    badgeClass = 'nc-chip-blue';
+                }
+
                 var isSel = !!ncCheckedNodes[n._id];
                 nHtml.push(
                     '<label class="nc-sys-item ' + (approved ? 'approved ' : '') + (isSel ? 'selected' : '') + '">' +
@@ -1254,7 +1356,7 @@
                     '<span class="nc-dot ' + (isOnline ? 'nc-dot-on' : 'nc-dot-off') + '" title="' + (isOnline ? 'Online' : 'Offline') + '"></span>' +
                     '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>' + esc(n.name) + '</strong><br><span style="font-size:11px;opacity:0.75;">' + esc(meshName) + (isOnline ? ' · Online' : ' · Offline') + '</span></span>' +
                     '</span>' +
-                    '<span class="nc-chip ' + (approved ? 'nc-chip-green' : 'nc-chip-muted') + '">' + (approved ? esc(describeRights(link.rights)) : 'Not Approved') + '</span>' +
+                    '<span class="nc-chip ' + badgeClass + '">' + esc(badgeTxt) + '</span>' +
                     '</label>'
                 );
             });
@@ -1294,30 +1396,48 @@
             getAllNodesList().forEach(function (n) { nodeById[n._id] = n; });
             var meshById = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
 
+            var checkedMeshIds = Object.keys(ncCheckedMeshes).filter(function (mid) { return !!ncCheckedMeshes[mid] && !!meshById[mid]; });
+            if (approve && checkedMeshIds.length > 0) {
+                if (!confirm('You checked an Entire Device Group. That will grant access to EVERY computer inside that group. Continue?')) {
+                    return;
+                }
+            }
+
             var count = 0;
             Object.keys(ncCheckedNodes).forEach(function (nid) {
                 if (!ncCheckedNodes[nid]) return;
                 var n = nodeById[nid];
                 if (n) {
                     sendWs({ action: 'adddeviceuser', nodeid: n._id, nodename: n.name, userids: [targetId], rights: rights, remove: !approve });
+                    n.links = n.links || {};
+                    if (approve) n.links[targetId] = { rights: rights };
+                    else delete n.links[targetId];
                     count++;
                 }
             });
-            Object.keys(ncCheckedMeshes).forEach(function (mid) {
-                if (!ncCheckedMeshes[mid]) return;
+            checkedMeshIds.forEach(function (mid) {
                 var m = meshById[mid];
                 if (m) {
+                    m.links = m.links || {};
                     if (approve) {
                         sendWs({ action: 'addmeshuser', meshid: m._id, meshname: m.name, userids: [targetId], meshadmin: rights, remove: false });
+                        m.links[targetId] = { rights: rights };
                     } else {
                         sendWs({ action: 'removemeshuser', meshid: m._id, userid: targetId });
+                        delete m.links[targetId];
                     }
                     count++;
                 }
             });
             if (!count) { alert('Select one or more computers or device groups first.'); return; }
+            refreshDynamicTables(true);
             flashMsg((approve ? 'Approved ' : 'Revoked ') + count + ' system(s)');
-            setTimeout(function () { refreshDynamicTables(true); }, 650);
+            setTimeout(function () {
+                sendWs({ action: 'meshes' });
+                sendWs({ action: 'nodes', id: '', filter: '', skip: 0 });
+                sendWs({ action: 'users' });
+                setTimeout(function () { refreshDynamicTables(true); }, 650);
+            }, 500);
         },
         saveBrandTitle: function () {
             var v = (byId('ncCustomBrandInput').value || '').trim() || 'NeonCentral';
