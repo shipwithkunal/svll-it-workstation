@@ -57,37 +57,55 @@
         }
     } catch (e) { }
 
-    // Fast JPEG + 87.5% LAN scaling profiles to minimize Agent CPU/RAM & remote lag
+    // Valid native #d7framelimiter options: 20 (Very fast = 50fps), 50 (Fast), 100 (Medium)
+    // Valid native #d7encoding options: 1 (JPEG fast low-CPU), 4 (WebP)
     var DESKTOP_PROFILES = {
-        turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 35, label: 'Turbo Low-CPU (JPEG 87.5%)' },
-        balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 50, label: 'Balanced Sharp (JPEG 100%)' },
-        ultralow: { agentencoding: 1, quality: 30, scaling: 768, framerate: 50, label: 'Ultra Light (JPEG 75%)' },
+        turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 20, label: 'Turbo Low-CPU (JPEG 87.5% · 50fps)' },
+        balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 20, label: 'Balanced Sharp (JPEG 100% · 50fps)' },
+        ultralow: { agentencoding: 1, quality: 30, scaling: 768, framerate: 50, label: 'Ultra Light (JPEG 75% · Low BW)' },
         webp: { agentencoding: 4, quality: 40, scaling: 1024, framerate: 50, label: 'WebP Legacy' }
     };
+
+    function syncDesktopPerfGlobals() {
+        try {
+            var key = (typeof localStorage !== 'undefined' && localStorage.getItem('svll_perf_profile_v2')) || 'turbo';
+            var prof = DESKTOP_PROFILES[key] || DESKTOP_PROFILES.turbo;
+            if (typeof desktopsettings !== 'undefined' && desktopsettings) {
+                if (String(desktopsettings.framerate) === '35' || !desktopsettings.framerate) desktopsettings.framerate = prof.framerate;
+                if (key === 'turbo' && (String(desktopsettings.agentencoding) === '4' || String(desktopsettings.framerate) !== String(prof.framerate))) {
+                    desktopsettings.agentencoding = prof.agentencoding;
+                    desktopsettings.quality = prof.quality;
+                    desktopsettings.scaling = prof.scaling;
+                    desktopsettings.framerate = prof.framerate;
+                }
+                if (typeof applyDesktopSettings === 'function') applyDesktopSettings();
+            }
+        } catch (e) { }
+    }
 
     (function seedLowLatencyDesktopDefaults() {
         if (typeof localStorage === 'undefined') return;
         try {
-            var perfVer = localStorage.getItem('svll_perf_profile_v1');
+            var perfVer = localStorage.getItem('svll_perf_profile_v2');
             var raw = localStorage.getItem('desktopsettings');
             if (raw === null) {
                 localStorage.setItem('desktopsettings', JSON.stringify({
                     encoding: 2, showfocus: false, showmouse: true, showcad: true,
-                    quality: 40, scaling: 896, framerate: 35,
+                    quality: 40, scaling: 896, framerate: 20,
                     localkeymap: false, swapmouse: false, remotekeymap: false,
                     autoclipboard: false, autolock: false, agentencoding: 1
                 }));
-                localStorage.setItem('svll_perf_profile_v1', 'turbo');
+                localStorage.setItem('svll_perf_profile_v2', 'turbo');
             } else if (perfVer === null) {
                 var ds = JSON.parse(raw);
-                if (ds && (String(ds.agentencoding) === '4' || !ds.agentencoding) && String(ds.scaling) === '1024') {
+                if (ds && (String(ds.agentencoding) === '4' || !ds.agentencoding || String(ds.framerate) === '35' || String(ds.framerate) === '50')) {
                     ds.agentencoding = 1;
                     ds.quality = 40;
                     ds.scaling = 896;
-                    ds.framerate = 35;
+                    ds.framerate = 20;
                     localStorage.setItem('desktopsettings', JSON.stringify(ds));
                 }
-                localStorage.setItem('svll_perf_profile_v1', 'turbo');
+                localStorage.setItem('svll_perf_profile_v2', localStorage.getItem('svll_perf_profile_v1') || 'turbo');
             }
             if (localStorage.getItem('multidesktopsettings') === null) {
                 localStorage.setItem('multidesktopsettings', JSON.stringify({
@@ -280,7 +298,7 @@
 
     function svgIcon(name, size) {
         var s = size || 15;
-        return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">' + (SVG_PATHS[name] || '') + '</svg>';
+        return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;pointer-events:none;">' + (SVG_PATHS[name] || '') + '</svg>';
     }
 
     var proState = {
@@ -853,10 +871,19 @@
 
     var lastProShellSig = '';
     var lastProCanvasSig = '';
+    var ncPointerLockUntil = 0;
+    var ncRenderLock = false;
+
+    function isUiPointerBusy() {
+        return Date.now() < ncPointerLockUntil;
+    }
+
     function renderProShell(force) {
         if (!document.body || document.body.classList.contains('login')) return;
         var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
         if (!hasUser) return;
+        if (ncRenderLock) return;
+        if (!force && isUiPointerBusy()) return;
 
         var admin = isMasterAdminUser();
         var nList = getAllNodesList();
@@ -867,12 +894,25 @@
         var xv = (typeof window.xxcurrentView !== 'undefined') ? Number(window.xxcurrentView) : 1;
         var isDark = document.body.classList.contains('night');
 
+        // During live KVM Desktop / Terminal, keep background main-thread pauses minimal
+        if (!force && (xv === 11 || xv === 12)) {
+            var kvmSig = [
+                xv,
+                (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : '',
+                (typeof deskState !== 'undefined' ? deskState : 0)
+            ].join('|');
+            if (kvmSig === window._ncLastKvmSig) return;
+            window._ncLastKvmSig = kvmSig;
+        }
+
         var railEl = byId('ncProRail');
         var topEl = byId('ncProTopbar');
         var shellSig = [
             admin ? 'A' : 'S', userinfo.name, nList.length, onCount, mList.length,
             activeId, xv, proState.railCollapsed ? '1' : '0', proState.accent, isDark ? 'D' : 'L',
-            getBrandTitle(), (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : ''
+            getBrandTitle(),
+            (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : '',
+            (typeof deskState !== 'undefined' ? deskState : 0)
         ].join('|');
 
         if (force || shellSig !== lastProShellSig) {
@@ -989,6 +1029,124 @@
     function renderFleetCards(force) { renderProShell(!!force); }
     function syncP10QuickBar() { renderInspectorBar(); }
 
+    var kvmMouseState = {
+        installed: false,
+        lastMoveTs: 0,
+        pendingEvent: null,
+        moveTimer: null,
+        downButtons: 0
+    };
+
+    function installKvmMouseGuardOnce() {
+        if (kvmMouseState.installed) return;
+        kvmMouseState.installed = true;
+
+        var cloneMouseEvt = function (e) {
+            return {
+                pageX: e.pageX, pageY: e.pageY, clientX: e.clientX, clientY: e.clientY,
+                which: e.which, button: e.button, buttons: e.buttons,
+                addx: e.addx || 0, addy: e.addy || 0
+            };
+        };
+
+        var flushPendingMove = function (origMove) {
+            if (!kvmMouseState.pendingEvent) return;
+            var pe = kvmMouseState.pendingEvent;
+            kvmMouseState.pendingEvent = null;
+            if (kvmMouseState.moveTimer) { clearTimeout(kvmMouseState.moveTimer); kvmMouseState.moveTimer = null; }
+            kvmMouseState.lastMoveTs = Date.now();
+            if (typeof origMove === 'function') origMove.call(window, pe);
+        };
+
+        try {
+            if (typeof window.dmousemove === 'function' && !window.dmousemove._ncGuarded) {
+                var origMove = window.dmousemove;
+                var origDown = window.dmousedown;
+                var origUp = window.dmouseup;
+
+                window.dmousemove = function (e) {
+                    var now = Date.now();
+                    if ((now - kvmMouseState.lastMoveTs) >= 16) {
+                        kvmMouseState.pendingEvent = null;
+                        if (kvmMouseState.moveTimer) { clearTimeout(kvmMouseState.moveTimer); kvmMouseState.moveTimer = null; }
+                        kvmMouseState.lastMoveTs = now;
+                        return origMove.call(this, e);
+                    }
+                    kvmMouseState.pendingEvent = cloneMouseEvt(e);
+                    if (!kvmMouseState.moveTimer) {
+                        kvmMouseState.moveTimer = setTimeout(function () {
+                            flushPendingMove(origMove);
+                        }, 16 - (now - kvmMouseState.lastMoveTs));
+                    }
+                };
+                window.dmousemove._ncGuarded = true;
+
+                if (typeof origDown === 'function') {
+                    window.dmousedown = function (e) {
+                        flushPendingMove(origMove);
+                        kvmMouseState.downButtons = e.buttons || (e.which === 1 ? 1 : (e.which === 3 ? 4 : 2));
+                        return origDown.call(this, e);
+                    };
+                    window.dmousedown._ncGuarded = true;
+                }
+
+                if (typeof origUp === 'function') {
+                    window.dmouseup = function (e) {
+                        flushPendingMove(origMove);
+                        kvmMouseState.downButtons = 0;
+                        return origUp.call(this, e);
+                    };
+                    window.dmouseup._ncGuarded = true;
+                }
+
+                // Prevent stuck mouse button if user drags off canvas and releases outside #Desk
+                window.addEventListener('mouseup', function (ev) {
+                    if (!kvmMouseState.downButtons) return;
+                    var tgt = ev.target;
+                    if (tgt && (tgt.id === 'Desk' || tgt.id === 'DeskFocus')) return;
+                    kvmMouseState.downButtons = 0;
+                    kvmMouseState.pendingEvent = null;
+                    try {
+                        if (typeof desktop !== 'undefined' && desktop && desktop.State === 3 && desktop.m && typeof desktop.m.mouseup === 'function') {
+                            desktop.m.mouseup(ev);
+                        }
+                    } catch (e) { }
+                }, true);
+
+                // Prevent stuck keys or buttons when switching browser tabs / losing focus
+                window.addEventListener('blur', function () {
+                    kvmMouseState.downButtons = 0;
+                    kvmMouseState.pendingEvent = null;
+                    try {
+                        if (typeof desktop !== 'undefined' && desktop && desktop.State === 3 && desktop.m) {
+                            if (typeof desktop.m.handleReleaseKeys === 'function') desktop.m.handleReleaseKeys();
+                        }
+                    } catch (e) { }
+                });
+            }
+
+            if (typeof window.connectDesktop === 'function' && !window.connectDesktop._ncPerfWrapped) {
+                var origCd = window.connectDesktop;
+                window.connectDesktop = function () {
+                    syncDesktopPerfGlobals();
+                    var res = origCd.apply(this, arguments);
+                    setTimeout(function () {
+                        try {
+                            if (typeof desktop !== 'undefined' && desktop && desktop.State !== 0 && desktop.m && desktop.m.SendCompressionLevel) {
+                                desktop.m.SendCompressionLevel(desktopsettings.agentencoding, desktopsettings.quality, desktopsettings.scaling, desktopsettings.framerate);
+                            }
+                            if (typeof webRtcDesktop !== 'undefined' && webRtcDesktop && webRtcDesktop.softdesktop && webRtcDesktop.softdesktop.m && webRtcDesktop.softdesktop.m.SendCompressionLevel) {
+                                webRtcDesktop.softdesktop.m.SendCompressionLevel(desktopsettings.agentencoding, desktopsettings.quality, desktopsettings.scaling, desktopsettings.framerate);
+                            }
+                        } catch (e) { }
+                    }, 350);
+                    return res;
+                };
+                window.connectDesktop._ncPerfWrapped = true;
+            }
+        } catch (e) { }
+    }
+
     function hookDeviceViewSelectorOnce() {
         try {
             if (typeof window.onDeviceViewChange === 'function' && !window.onDeviceViewChange._ncWrapped) {
@@ -1003,7 +1161,9 @@
             if (typeof window.gotoDevice === 'function' && !window.gotoDevice._ncWrapped) {
                 var origGd = window.gotoDevice;
                 window.gotoDevice = function () {
-                    var r = origGd.apply(this, arguments);
+                    ncRenderLock = true;
+                    var r;
+                    try { r = origGd.apply(this, arguments); } finally { ncRenderLock = false; }
                     renderProShell(true);
                     return r;
                 };
@@ -1014,6 +1174,8 @@
 
     function syncRoleExperience() {
         if (!document.body || document.body.classList.contains('login')) return;
+        syncDesktopPerfGlobals();
+        installKvmMouseGuardOnce();
         hookDeviceViewSelectorOnce();
         var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
         if (!hasUser) return;
@@ -1142,6 +1304,17 @@
             document.body.appendChild(cmd);
             cmd.addEventListener('click', function (ev) { if (ev.target === cmd) closeCmdPalette(); });
         }
+
+        // Freeze background DOM replacement during user pointer down -> tap
+        document.addEventListener('pointerdown', function () {
+            ncPointerLockUntil = Date.now() + 550;
+        }, true);
+        document.addEventListener('pointerup', function () {
+            ncPointerLockUntil = Date.now() + 60;
+        }, true);
+        document.addEventListener('pointercancel', function () {
+            ncPointerLockUntil = 0;
+        }, true);
 
         document.addEventListener('click', function (ev) {
             var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
@@ -2003,6 +2176,7 @@
     }
 
     function refreshPanelState(forceRender) {
+        if (!forceRender && isUiPointerBusy()) return;
         applyNeonCentralBranding();
 
         var curTheme = '1';
@@ -2625,16 +2799,19 @@
                 } else if (typeof window.go === 'function') {
                     window.go(viewNum || 10);
                 }
-                renderProShell(true);
                 if (autoConnect && viewNum === 11) {
-                    setTimeout(function () {
+                    var tries = 0;
+                    var tryConnect = function () {
                         try {
                             var cb = byId('connectbutton1');
                             if (cb && !cb.disabled && typeof connectDesktop === 'function' && (typeof deskState === 'undefined' || deskState === 0)) {
                                 connectDesktop(null, 3);
+                                return;
                             }
                         } catch (e) { }
-                    }, 300);
+                        if (++tries < 25) setTimeout(tryConnect, 20);
+                    };
+                    tryConnect();
                 }
             } catch (e) { }
         },

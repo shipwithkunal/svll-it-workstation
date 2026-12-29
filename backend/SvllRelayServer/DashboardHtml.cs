@@ -166,8 +166,10 @@ public static class DashboardHtml
             height: 30px; padding: 0 11px; border-radius: 6px; font-size: 12px; font-weight: 500;
             border: 1px solid var(--border-default); background: var(--bg-hover); color: var(--txt-primary);
             display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-            cursor: pointer; text-decoration: none; transition: 0.14s; white-space: nowrap;
+            cursor: pointer; text-decoration: none; transition: background-color 0.06s, border-color 0.06s; white-space: nowrap;
+            touch-action: manipulation; user-select: none;
         }
+        .rail-item, .tab-pill { touch-action: manipulation; user-select: none; }
         .btn:hover { border-color: var(--border-active); filter: brightness(1.08); }
         .btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .btn-primary {
@@ -881,11 +883,30 @@ public static class DashboardHtml
         }
     }
 
+    let lastFleetDigest = '';
+    let lastTicketDigest = '';
+    let relayPointerBusyUntil = 0;
+    document.addEventListener('pointerdown', () => { relayPointerBusyUntil = Date.now() + 550; }, true);
+    document.addEventListener('pointerup', () => { relayPointerBusyUntil = Date.now() + 60; }, true);
+
     async function refreshAll() {
         try {
             const [fData, tData] = await Promise.all([apiJson('/panel/api/fleet'), apiJson('/panel/api/tickets')]);
-            if (fData) { fleet = fData; updateFleetStats(); renderDevices(); populateRemoveHosts(); }
-            if (tData) { tickets = tData; updateTicketStats(); renderTickets(); }
+            if (Date.now() < relayPointerBusyUntil) return;
+            if (fData) {
+                const fd = JSON.stringify(fData);
+                if (fd !== lastFleetDigest) {
+                    lastFleetDigest = fd;
+                    fleet = fData; updateFleetStats(); renderDevices(); populateRemoveHosts();
+                }
+            }
+            if (tData) {
+                const td = JSON.stringify(tData);
+                if (td !== lastTicketDigest) {
+                    lastTicketDigest = td;
+                    tickets = tData; updateTicketStats(); renderTickets();
+                }
+            }
             if (me.isMasterAdmin && document.getElementById('tab-remove').classList.contains('active')) loadUninstallQueue();
         } catch (e) { console.error(e); }
     }

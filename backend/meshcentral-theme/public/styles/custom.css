@@ -857,3 +857,42 @@ body.fulldesk #ncInspectorBar,
 body.fulldesk .nc-bulk-dock { display: none !important; }
 body.fulldesk #ncProScroll { padding: 0 !important; overflow: hidden !important; }
 body.fulldesk #ncNativeHost { max-width: none !important; height: 100vh !important; }
+
+/* Responsive Buttons & Lag-Free KVM Mouse Viewport */
+.nc-btn, .nc-rail-item, .nc-itab, .nc-tab-btn, .svll-btn-primary, .svll-seg button, .svll-btn-row button {
+    touch-action: manipulation;
+    user-select: none;
+    transition: background-color 0.06s ease, border-color 0.06s ease, color 0.06s ease !important;
+}
+.nc-btn:active:not(:disabled), .nc-rail-item:active, .nc-itab:active {
+    transform: translateY(0.5px);
+}
+body.nc-pro-active .nc-native-desktop-mode #p11,
+body.nc-pro-active .nc-native-desktop-mode #deskarea0 {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #deskarea3x {
+    flex: 1 1 auto !important;
+    min-height: 360px !important;
+    height: calc(100vh - 208px) !important;
+    max-height: calc(100vh - 180px) !important;
+    overflow: hidden !important;
+    user-select: none !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #DeskParent {
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    user-select: none !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #Desk,
+body.nc-pro-active .nc-native-desktop-mode #DeskFocus {
+    touch-action: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
