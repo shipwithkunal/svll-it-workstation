@@ -210,6 +210,241 @@
         return names;
     }
 
+    function getEffectiveNodeRights(node) {
+        if (!node) return 0;
+        if (isMasterAdminUser()) return 0xFFFFFFFF;
+        try {
+            if (typeof GetNodeRights === 'function') return GetNodeRights(node);
+        } catch (e) { }
+        var r = 0;
+        try {
+            var uid = (typeof userinfo !== 'undefined' && userinfo) ? userinfo._id : '';
+            var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+            var gObj = (typeof usergroups !== 'undefined' && usergroups) ? usergroups : {};
+            var uLinks = (typeof userinfo !== 'undefined' && userinfo && userinfo.links) ? userinfo.links : {};
+            var m = mObj[node.meshid];
+            if (m && m.links) {
+                if (uid && m.links[uid] != null) r |= m.links[uid].rights;
+                Object.keys(m.links).forEach(function (k) {
+                    if (k.indexOf('ugrp/') === 0 && (uLinks[k] || (gObj[k] && gObj[k].links && uid && gObj[k].links[uid]))) {
+                        r |= m.links[k].rights;
+                    }
+                });
+            }
+            if (node.links) {
+                if (uid && node.links[uid] != null) r |= node.links[uid].rights;
+                Object.keys(node.links).forEach(function (k) {
+                    if (k.indexOf('ugrp/') === 0 && (uLinks[k] || (gObj[k] && gObj[k].links && uid && gObj[k].links[uid]))) {
+                        r |= node.links[k].rights;
+                    }
+                });
+            }
+        } catch (e) { }
+        return r;
+    }
+
+    function isCardsModeEnabled() {
+        try {
+            return localStorage.getItem('nc_fleet_cards') !== '0';
+        } catch (e) {
+            return true;
+        }
+    }
+
+    var lastFleetCardsSig = '';
+    function renderFleetCards(force) {
+        var p1 = byId('p1');
+        if (!p1) return;
+        var cardsOn = isCardsModeEnabled();
+        p1.classList.toggle('nc-cards-mode', cardsOn);
+
+        var wrap = byId('ncFleetWrap');
+        if (!cardsOn) {
+            if (wrap) wrap.style.display = 'none';
+            return;
+        }
+
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'ncFleetWrap';
+            wrap.innerHTML =
+                '<div class="nc-fleet-toolbar">' +
+                '<div class="nc-fleet-filters">' +
+                '<input id="ncFleetSearch" type="text" placeholder="Search computer name, user, IP, or group...">' +
+                '<select id="ncFleetGroupFilter"><option value="">All Device Groups</option></select>' +
+                '<select id="ncFleetStatusFilter">' +
+                '<option value="all">All Statuses</option>' +
+                '<option value="online">Online Only</option>' +
+                '<option value="offline">Offline Only</option>' +
+                '</select>' +
+                '</div>' +
+                '<div class="svll-btn-row">' +
+                '<span class="nc-sel-pill" id="ncFleetShownPill">0 Shown</span>' +
+                '<button type="button" id="ncFleetSyncBtn">↻ Sync</button>' +
+                '</div>' +
+                '</div>' +
+                '<div id="ncFleetGrid" class="nc-fleet-grid"></div>';
+            var xdev = byId('xdevices');
+            if (xdev && xdev.parentNode === p1) p1.insertBefore(wrap, xdev);
+            else p1.appendChild(wrap);
+
+            byId('ncFleetSearch').addEventListener('input', function () { renderFleetCards(true); });
+            byId('ncFleetGroupFilter').addEventListener('change', function () { renderFleetCards(true); });
+            byId('ncFleetStatusFilter').addEventListener('change', function () { renderFleetCards(true); });
+            byId('ncFleetSyncBtn').addEventListener('click', function () {
+                sendWs({ action: 'nodes', id: '', filter: '', skip: 0 });
+                renderFleetCards(true);
+            });
+            wrap.addEventListener('click', function (ev) {
+                var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
+                var actBtn = tgt && tgt.closest ? tgt.closest('[data-nc-node]') : null;
+                if (!actBtn) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                var nid = actBtn.getAttribute('data-nc-node');
+                var view = parseInt(actBtn.getAttribute('data-nc-view') || '10', 10);
+                var auto = actBtn.getAttribute('data-nc-autoconn') === '1';
+                if (window.svllAdv && window.svllAdv.openNodeTab) {
+                    window.svllAdv.openNodeTab(nid, view, auto);
+                }
+            });
+        }
+        wrap.style.display = 'flex';
+
+        var nList = getAllNodesList();
+        var mList = getAllMeshesList();
+        var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+        var q = (byId('ncFleetSearch') ? byId('ncFleetSearch').value : '').toLowerCase().trim();
+        var gf = byId('ncFleetGroupFilter') ? byId('ncFleetGroupFilter').value : '';
+        var sf = byId('ncFleetStatusFilter') ? byId('ncFleetStatusFilter').value : 'all';
+
+        var gSel = byId('ncFleetGroupFilter');
+        if (gSel) {
+            var curG = gSel.value;
+            var gOpts = '<option value="">All Device Groups (' + mList.length + ')</option>' +
+                mList.map(function (m) { return '<option value="' + esc(m._id) + '">' + esc(m.name) + '</option>'; }).join('');
+            if (gSel.dataset.optLen !== String(mList.length)) {
+                gSel.innerHTML = gOpts;
+                gSel.dataset.optLen = String(mList.length);
+                if (curG && mObj[curG]) gSel.value = curG;
+            }
+        }
+
+        var cardsSig = q + '::' + gf + '::' + sf + '::' + nList.map(function (n) {
+            return n._id + ':' + (n.conn || 0) + ':' + (n.users ? n.users.join(',') : '') + ':' + (n.ip || '');
+        }).join('|');
+        if (!force && cardsSig === lastFleetCardsSig) return;
+        lastFleetCardsSig = cardsSig;
+
+        var admin = isMasterAdminUser();
+        var filtered = [];
+        nList.forEach(function (n) {
+            var isOnline = !!(n.conn && (n.conn & 1) !== 0);
+            if (gf && n.meshid !== gf) return;
+            if (sf === 'online' && !isOnline) return;
+            if (sf === 'offline' && isOnline) return;
+            var meshName = (mObj[n.meshid] && mObj[n.meshid].name) ? mObj[n.meshid].name : 'Default Group';
+            var uTxt = (n.users && n.users.length) ? n.users.join(', ') : '';
+            if (q) {
+                var hay = (String(n.name || '') + ' ' + uTxt + ' ' + String(n.ip || '') + ' ' + meshName + ' ' + String(n.osdesc || '')).toLowerCase();
+                if (hay.indexOf(q) < 0) return;
+            }
+            filtered.push({ n: n, isOnline: isOnline, meshName: meshName, uTxt: uTxt });
+        });
+
+        var shownPill = byId('ncFleetShownPill');
+        if (shownPill) shownPill.innerText = filtered.length + ' of ' + nList.length + ' Shown';
+
+        var grid = byId('ncFleetGrid');
+        if (!grid) return;
+
+        if (!admin && nList.length === 0) {
+            grid.innerHTML = '';
+            return;
+        }
+        if (!filtered.length) {
+            grid.innerHTML = '<div class="nc-empty-state" style="grid-column:1/-1;margin:4px 0;"><h3>No matching computers</h3><p>Adjust your search or status filter above, or click Sync.</p></div>';
+            return;
+        }
+
+        grid.innerHTML = filtered.map(function (item) {
+            var n = item.n;
+            var isOnline = item.isOnline;
+            var r = getEffectiveNodeRights(n);
+            var ur = (r >>> 0);
+            var isFull = admin || (ur === 0xFFFFFFFF);
+            var canDesk = isFull || (((r & 65536) === 0) && ((r & 8) !== 0 || (r & 256) !== 0));
+            var canShell = isFull || ((r & 8) !== 0 && (r & 512) === 0);
+            var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
+
+            var statusChip = isOnline
+                ? '<span class="nc-chip nc-chip-green"><span class="nc-dot nc-dot-on"></span> Online</span>'
+                : '<span class="nc-chip nc-chip-muted"><span class="nc-dot nc-dot-off"></span> Offline</span>';
+            var permTxt = isFull ? 'Full Control' : describeRights(r);
+            var permChip = '<span class="nc-chip nc-chip-blue">' + esc(permTxt) + '</span>';
+
+            var deskBtn = '<button type="button" class="svll-btn-primary" data-nc-node="' + esc(n._id) + '" data-nc-view="11" data-nc-autoconn="1"' +
+                ((!isOnline || !canDesk) ? ' disabled title="' + (!canDesk ? 'Remote Desktop not granted' : 'Workstation is offline') + '"' : ' title="Launch Remote Desktop"') + '>🖥️ Desktop</button>';
+            var shellBtn = canShell
+                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="12"' + (!isOnline ? ' disabled' : '') + '>💻 Shell</button>'
+                : '';
+            var filesBtn = canFiles
+                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="13"' + (!isOnline ? ' disabled' : '') + '>📁 Files</button>'
+                : '';
+            var detBtn = '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="10">⚙️ Details</button>';
+
+            return '<div class="nc-dev-card ' + (isOnline ? 'online' : '') + '">' +
+                '<div class="nc-dev-top">' +
+                '<div style="min-width:0;">' +
+                '<div class="nc-dev-name" data-nc-node="' + esc(n._id) + '" data-nc-view="10">' + esc(n.name) + '</div>' +
+                '<div class="nc-dev-sub">🏢 ' + esc(item.meshName) + (item.uTxt ? ' · 👤 ' + esc(item.uTxt) : '') + '</div>' +
+                '</div>' +
+                statusChip +
+                '</div>' +
+                '<div class="nc-dev-meta">' +
+                '<div><div class="nc-dev-meta-k">IP Address</div><div class="nc-dev-meta-v">' + esc(n.ip || 'Cloud / WAN') + '</div></div>' +
+                '<div><div class="nc-dev-meta-k">OS / Agent</div><div class="nc-dev-meta-v">' + esc(n.osdesc || (isOnline ? 'Neon Agent Connected' : 'Standby')) + '</div></div>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' + permChip + '</div>' +
+                '<div class="nc-dev-actions">' + deskBtn + shellBtn + filesBtn + detBtn + '</div>' +
+                '</div>';
+        }).join('');
+    }
+
+    function syncP10QuickBar() {
+        var p10 = byId('p10');
+        var p10Html = byId('p10html');
+        if (!p10 || !p10Html || p10.style.display === 'none') return;
+        if (typeof currentNode === 'undefined' || !currentNode || !currentNode._id) return;
+        var qb = byId('ncP10QuickBar');
+        if (!qb) {
+            qb = document.createElement('div');
+            qb.id = 'ncP10QuickBar';
+            qb.className = 'nc-p10-quickbar';
+            p10Html.parentNode.insertBefore(qb, p10Html);
+            qb.addEventListener('click', function (ev) {
+                var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
+                var b = tgt && tgt.closest ? tgt.closest('[data-nc-p10view]') : null;
+                if (!b || !currentNode) return;
+                ev.preventDefault();
+                var v = parseInt(b.getAttribute('data-nc-p10view') || '11', 10);
+                window.svllAdv.openNodeTab(currentNode._id, v, v === 11);
+            });
+        }
+        var isOn = !!(currentNode.conn && (currentNode.conn & 1) !== 0);
+        var r = getEffectiveNodeRights(currentNode);
+        var isFull = isMasterAdminUser() || (r >>> 0) === 0xFFFFFFFF;
+        var canDesk = isFull || (((r & 65536) === 0) && ((r & 8) !== 0 || (r & 256) !== 0));
+        var canShell = isFull || ((r & 8) !== 0 && (r & 512) === 0);
+        var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
+
+        qb.innerHTML =
+            '<strong style="margin-right:6px;">Quick Remote:</strong>' +
+            '<button type="button" class="svll-btn-primary" data-nc-p10view="11"' + ((!isOn || !canDesk) ? ' disabled' : '') + '>🖥️ Connect Desktop</button>' +
+            (canShell ? '<button type="button" data-nc-p10view="12"' + (!isOn ? ' disabled' : '') + '>💻 Terminal Shell</button>' : '') +
+            (canFiles ? '<button type="button" data-nc-p10view="13"' + (!isOn ? ' disabled' : '') + '>📁 File Transfer</button>' : '');
+    }
+
     var lastRoleSig = '';
     function syncRoleExperience() {
         if (!document.body || document.body.classList.contains('login')) return;
@@ -251,7 +486,7 @@
             hdrBadge.textContent = admin ? ('Master Admin · ' + userinfo.name) : ('Team User · ' + userinfo.name);
         }
 
-        // My Devices (#p1) role banner + Sub-User Empty State
+        // My Devices (#p1) role banner + Figma Device Cards + Sub-User Empty State
         var p1 = byId('p1');
         var xdev = byId('xdevices');
         if (p1) {
@@ -261,7 +496,8 @@
                 if (nList[i].conn && (nList[i].conn & 1) !== 0) onCount++;
             }
             var groups = admin ? [] : getUserAssignedGroupNames();
-            var sig = (admin ? 'A' : 'S') + ':' + userinfo.name + ':' + nList.length + ':' + onCount + ':' + groups.join(',');
+            var cardsOn = isCardsModeEnabled();
+            var sig = (admin ? 'A' : 'S') + ':' + userinfo.name + ':' + nList.length + ':' + onCount + ':' + groups.join(',') + ':' + (cardsOn ? '1' : '0');
 
             var banner = byId('ncRoleBanner');
             if (!banner) {
@@ -273,17 +509,19 @@
             }
             if (sig !== lastRoleSig) {
                 lastRoleSig = sig;
+                var viewBtn = '<button type="button" onclick="window.svllAdv.toggleFleetViewMode()">' + (cardsOn ? '🎛️ Classic View' : '✨ Neon Cards') + '</button>';
                 if (admin) {
                     banner.innerHTML =
                         '<div class="nc-role-banner-l">' +
                         '<div class="nc-role-banner-title"><span>Workstation Fleet Command Center</span>' +
                         '<span class="nc-chip nc-chip-blue">' + nList.length + ' Computers</span>' +
                         '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span></div>' +
-                        '<div class="nc-role-banner-sub">Manage all SVLL computers, assign Team Users &amp; Groups, and lock admin-only devices.</div>' +
+                        '<div class="nc-role-banner-sub">Click Desktop on any computer below to take instant remote control, or manage Team Access.</div>' +
                         '</div>' +
                         '<div class="nc-role-banner-r">' +
                         '<button type="button" class="svll-btn-primary" onclick="window.go(70)">👥 Neon Access Center</button>' +
                         '<button type="button" onclick="window.svllAdv.openRelayPortal()">🛡️ Relay (:5000)</button>' +
+                        viewBtn +
                         '</div>';
                 } else {
                     var grpPills = groups.length
@@ -294,13 +532,16 @@
                         '<div class="nc-role-banner-title"><span>My Approved Systems</span>' +
                         '<span class="nc-chip nc-chip-blue">' + nList.length + ' Approved</span>' +
                         '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span> ' + grpPills + '</div>' +
-                        '<div class="nc-role-banner-sub">Showing Admin-approved computers only. Select a computer below to connect Screen, Files, or Shell.</div>' +
+                        '<div class="nc-role-banner-sub">Showing Admin-approved computers only. Click Desktop, Shell, or Files to connect.</div>' +
                         '</div>' +
                         '<div class="nc-role-banner-r">' +
                         '<button type="button" class="svll-btn-primary" onclick="window.go(70)">🎨 Display &amp; Speed</button>' +
+                        viewBtn +
                         '</div>';
                 }
             }
+
+            renderFleetCards(false);
 
             // Friendly 0-Approved Empty State for Sub-Users
             var emptyEl = byId('ncSubUserEmpty');
@@ -321,6 +562,8 @@
                 emptyEl.style.display = 'none';
             }
         }
+
+        syncP10QuickBar();
     }
 
     function sendWs(payload) {
@@ -1721,8 +1964,38 @@
             flashMsg('Device tile OS Name visibility updated');
         },
         openDevicesView: function (viewIdx) {
+            try { localStorage.setItem('nc_fleet_cards', '0'); } catch (e) { }
             window.go(1);
             try { if (typeof onDeviceViewChange === 'function') onDeviceViewChange(viewIdx); } catch (e) { }
+            syncRoleExperience();
+        },
+        toggleFleetViewMode: function () {
+            try {
+                var next = isCardsModeEnabled() ? '0' : '1';
+                localStorage.setItem('nc_fleet_cards', next);
+            } catch (e) { }
+            lastRoleSig = '';
+            lastFleetCardsSig = '';
+            syncRoleExperience();
+        },
+        openNodeTab: function (nodeId, viewNum, autoConnect) {
+            try {
+                if (typeof gotoDevice === 'function') {
+                    gotoDevice(nodeId, viewNum || 10);
+                } else if (typeof window.go === 'function') {
+                    window.go(viewNum || 10);
+                }
+                if (autoConnect && viewNum === 11) {
+                    setTimeout(function () {
+                        try {
+                            var cb = byId('connectbutton1');
+                            if (cb && !cb.disabled && typeof connectDesktop === 'function' && (typeof deskState === 'undefined' || deskState === 0)) {
+                                connectDesktop(null, 3);
+                            }
+                        } catch (e) { }
+                    }, 300);
+                }
+            } catch (e) { }
         },
         openRelayPortal: function () {
             var base = window.location.hostname.indexOf('.ts.net') >= 0

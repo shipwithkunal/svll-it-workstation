@@ -1559,5 +1559,201 @@ body.nc-role-subuser #p1 #NewGroupButton {
     display: none !important;
 }
 
+/* ============================================================================
+   Figma My Devices Fleet Card Grid (#ncFleetWrap) + Quick Launch Buttons
+   ============================================================================ */
+#p1.nc-cards-mode #devListToolbar,
+#p1.nc-cards-mode #kvmListToolbar,
+#p1.nc-cards-mode #xdevices {
+    display: none !important;
+}
+
+#ncFleetWrap {
+    margin: 0 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.nc-fleet-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.night .nc-fleet-toolbar {
+    background: #0f172a;
+    border-color: #24324d;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.nc-fleet-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+}
+
+.nc-fleet-filters input {
+    min-width: 220px;
+    flex: 1;
+    max-width: 340px;
+    height: 36px !important;
+    padding: 6px 12px !important;
+    border-radius: 9px !important;
+}
+
+.nc-fleet-filters select {
+    height: 36px !important;
+    padding: 6px 10px !important;
+    border-radius: 9px !important;
+}
+
+.nc-fleet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 14px;
+}
+
+.nc-dev-card {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.night .nc-dev-card {
+    background: #0f172a;
+    color: #f8fafc;
+    border-color: #24324d;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.nc-dev-card:hover {
+    border-color: #38bdf8;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.18);
+}
+
+.nc-dev-card.online {
+    border-color: rgba(16, 185, 129, 0.42);
+}
+
+.nc-dev-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.nc-dev-name {
+    font-size: 15.5px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    cursor: pointer;
+    word-break: break-word;
+}
+
+.nc-dev-name:hover {
+    color: #38bdf8;
+}
+
+.nc-dev-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.night .nc-dev-sub {
+    color: #94a3b8;
+}
+
+.nc-dev-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 11.5px;
+}
+
+.night .nc-dev-meta {
+    background: #080f1d;
+    border-color: #1e293b;
+}
+
+.nc-dev-meta-k {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.night .nc-dev-meta-k {
+    color: #94a3b8;
+}
+
+.nc-dev-meta-v {
+    font-weight: 700;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nc-dev-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding-top: 2px;
+}
+
+.nc-dev-actions button {
+    height: 32px !important;
+    padding: 0 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.nc-p10-quickbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.nc-p10-quickbar button {
+    height: 34px !important;
+    padding: 0 14px !important;
+    border-radius: 9px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+}
+
 
 
