@@ -245,230 +245,769 @@
 
     function isCardsModeEnabled() {
         try {
-            return localStorage.getItem('nc_fleet_cards') !== '0';
+            return localStorage.getItem('nc_device_view_mode') === 'cards';
         } catch (e) {
-            return true;
+            return false;
         }
     }
 
-    var lastFleetCardsSig = '';
-    function renderFleetCards(force) {
-        var p1 = byId('p1');
-        if (!p1) return;
-        var cardsOn = isCardsModeEnabled();
-        p1.classList.toggle('nc-cards-mode', cardsOn);
+    var SVG_PATHS = {
+        server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>',
+        layout: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+        monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+        layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+        activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+        folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+        settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+        sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+        moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+        bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+        cast: '<path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/>',
+        chevL: '<polyline points="15 18 9 12 15 6"/>',
+        chevR: '<polyline points="9 18 15 12 9 6"/>',
+        close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+        refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+        ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+        logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
+    };
 
-        var wrap = byId('ncFleetWrap');
-        if (!cardsOn) {
-            if (wrap) wrap.style.display = 'none';
-            return;
+    function svgIcon(name, size) {
+        var s = size || 15;
+        return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">' + (SVG_PATHS[name] || '') + '</svg>';
+    }
+
+    var proState = {
+        route: 'overview',
+        lastPrimary: 'overview',
+        deviceSearch: '',
+        deviceStatus: 'all',
+        deviceGroup: '',
+        deviceViewMode: (function () { try { return localStorage.getItem('nc_device_view_mode') === 'cards' ? 'cards' : 'table'; } catch (e) { return 'table'; } })(),
+        railCollapsed: (function () { try { return localStorage.getItem('nc_rail_collapsed') === '1'; } catch (e) { return false; } })(),
+        accent: (function () { try { return localStorage.getItem('nc_accent') || 'cobalt'; } catch (e) { return 'cobalt'; } })(),
+        bulkNodes: {},
+        cmdOpen: false,
+        cmdQuery: '',
+        cmdIdx: 0,
+        notifOpen: false,
+        origGo: null
+    };
+
+    function applyProAccent(accent) {
+        var valid = { cobalt: 1, cyan: 1, emerald: 1, violet: 1 };
+        proState.accent = valid[accent] ? accent : 'cobalt';
+        try { localStorage.setItem('nc_accent', proState.accent); } catch (e) { }
+        if (document.body) {
+            document.body.classList.remove('nc-accent-cyan', 'nc-accent-emerald', 'nc-accent-violet');
+            if (proState.accent !== 'cobalt') document.body.classList.add('nc-accent-' + proState.accent);
         }
+    }
 
-        if (!wrap) {
-            wrap = document.createElement('div');
-            wrap.id = 'ncFleetWrap';
-            wrap.innerHTML =
-                '<div class="nc-fleet-toolbar">' +
-                '<div class="nc-fleet-filters">' +
-                '<input id="ncFleetSearch" type="text" placeholder="Search computer name, user, IP, or group...">' +
-                '<select id="ncFleetGroupFilter"><option value="">All Device Groups</option></select>' +
-                '<select id="ncFleetStatusFilter">' +
-                '<option value="all">All Statuses</option>' +
-                '<option value="online">Online Only</option>' +
-                '<option value="offline">Offline Only</option>' +
-                '</select>' +
-                '</div>' +
-                '<div class="svll-btn-row">' +
-                '<span class="nc-sel-pill" id="ncFleetShownPill">0 Shown</span>' +
-                '<button type="button" id="ncFleetSyncBtn">↻ Sync</button>' +
-                '</div>' +
-                '</div>' +
-                '<div id="ncFleetGrid" class="nc-fleet-grid"></div>';
-            var xdev = byId('xdevices');
-            if (xdev && xdev.parentNode === p1) p1.insertBefore(wrap, xdev);
-            else p1.appendChild(wrap);
+    function detectOsFamily(n) {
+        var d = String((n && (n.osdesc || n.ostype)) || '').toLowerCase();
+        if (d.indexOf('win') >= 0 || (n && n.agent && n.agent.id === 4)) return 'Windows';
+        if (d.indexOf('mac') >= 0 || d.indexOf('darwin') >= 0 || d.indexOf('os x') >= 0) return 'macOS';
+        if (d.indexOf('linux') >= 0 || d.indexOf('ubuntu') >= 0 || d.indexOf('debian') >= 0 || d.indexOf('centos') >= 0) return 'Linux';
+        return 'Other';
+    }
 
-            byId('ncFleetSearch').addEventListener('input', function () { renderFleetCards(true); });
-            byId('ncFleetGroupFilter').addEventListener('change', function () { renderFleetCards(true); });
-            byId('ncFleetStatusFilter').addEventListener('change', function () { renderFleetCards(true); });
-            byId('ncFleetSyncBtn').addEventListener('click', function () {
-                sendWs({ action: 'nodes', id: '', filter: '', skip: 0 });
-                renderFleetCards(true);
-            });
-            wrap.addEventListener('click', function (ev) {
-                var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
-                var actBtn = tgt && tgt.closest ? tgt.closest('[data-nc-node]') : null;
-                if (!actBtn) return;
-                ev.preventDefault();
-                ev.stopPropagation();
-                var nid = actBtn.getAttribute('data-nc-node');
-                var view = parseInt(actBtn.getAttribute('data-nc-view') || '10', 10);
-                var auto = actBtn.getAttribute('data-nc-autoconn') === '1';
-                if (window.svllAdv && window.svllAdv.openNodeTab) {
-                    window.svllAdv.openNodeTab(nid, view, auto);
+    function getNavSections(admin, nodeCount, meshCount) {
+        if (admin) {
+            return [
+                {
+                    title: 'Operations',
+                    items: [
+                        { id: 'overview', label: 'Overview', icon: 'layout' },
+                        { id: 'devices', label: 'Devices', icon: 'monitor', badge: String(nodeCount) },
+                        { id: 'groups', label: 'Device Groups', icon: 'layers', badge: String(meshCount) }
+                    ]
+                },
+                {
+                    title: 'Remote Ops',
+                    items: [
+                        { id: 'multi', label: 'Multi-Desktop', icon: 'grid' },
+                        { id: 'events', label: 'Live Events', icon: 'activity' }
+                    ]
+                },
+                {
+                    title: 'Governance',
+                    items: [
+                        { id: 'p70:users', label: 'Team Users & Access', icon: 'users' },
+                        { id: 'p70:groups', label: 'Team Groups', icon: 'layers' },
+                        { id: 'p70:access', label: 'Approved Systems', icon: 'shield' },
+                        { id: 'server', label: 'Server & Files', icon: 'settings' },
+                        { id: 'relay', label: 'Relay Console (:5000)', icon: 'ext' }
+                    ]
+                },
+                {
+                    title: 'Preferences',
+                    items: [
+                        { id: 'p70:ui', label: 'Appearance & Speed', icon: 'sliders' },
+                        { id: 'account', label: 'My Account', icon: 'user' }
+                    ]
                 }
-            });
+            ];
         }
-        wrap.style.display = 'flex';
+        return [
+            {
+                title: 'My Workspace',
+                items: [
+                    { id: 'overview', label: 'Overview', icon: 'layout' },
+                    { id: 'devices', label: 'Approved Devices', icon: 'monitor', badge: String(nodeCount) }
+                ]
+            },
+            {
+                title: 'Preferences',
+                items: [
+                    { id: 'p70:ui', label: 'Display & Speed', icon: 'sliders' },
+                    { id: 'account', label: 'My Account', icon: 'user' }
+                ]
+            }
+        ];
+    }
 
-        var nList = getAllNodesList();
-        var mList = getAllMeshesList();
-        var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
-        var q = (byId('ncFleetSearch') ? byId('ncFleetSearch').value : '').toLowerCase().trim();
-        var gf = byId('ncFleetGroupFilter') ? byId('ncFleetGroupFilter').value : '';
-        var sf = byId('ncFleetStatusFilter') ? byId('ncFleetStatusFilter').value : 'all';
+    function getActiveNavId() {
+        var xv = (typeof window.xxcurrentView !== 'undefined') ? Number(window.xxcurrentView) : 1;
+        if (xv === 70) return 'p70:' + (activeSubTab || 'users');
+        if (xv === 2) return 'account';
+        if (xv === 3) return 'events';
+        if (xv === 5 || xv === 6) return 'server';
+        if (xv >= 9 && xv <= 19) return 'devices';
+        if (xv === 1 && proState.route === 'multi') return 'multi';
+        return proState.route || 'overview';
+    }
 
-        var gSel = byId('ncFleetGroupFilter');
-        if (gSel) {
-            var curG = gSel.value;
-            var gOpts = '<option value="">All Device Groups (' + mList.length + ')</option>' +
-                mList.map(function (m) { return '<option value="' + esc(m._id) + '">' + esc(m.name) + '</option>'; }).join('');
-            if (gSel.dataset.optLen !== String(mList.length)) {
-                gSel.innerHTML = gOpts;
-                gSel.dataset.optLen = String(mList.length);
-                if (curG && mObj[curG]) gSel.value = curG;
+    function updateNativeVsProContainers() {
+        var proView = byId('ncProView');
+        var nativeHost = byId('ncNativeHost');
+        var scrollEl = byId('ncProScroll');
+        var bulkDock = byId('ncBulkDock');
+        if (!proView || !nativeHost) return;
+
+        var xv = (typeof window.xxcurrentView !== 'undefined') ? Number(window.xxcurrentView) : 1;
+        var isProCanvas = (xv === 1 && proState.route !== 'multi');
+
+        proView.style.display = isProCanvas ? 'flex' : 'none';
+        nativeHost.classList.toggle('active', !isProCanvas);
+
+        var desktopLock = (!isProCanvas && (xv === 11 || xv === 12));
+        if (scrollEl) scrollEl.classList.toggle('nc-native-desktop-mode', desktopLock);
+
+        var selKeys = Object.keys(proState.bulkNodes).filter(function (k) { return !!proState.bulkNodes[k]; });
+        if (bulkDock) {
+            if (isProCanvas && proState.route === 'devices' && selKeys.length > 0) {
+                bulkDock.style.display = 'flex';
+                bulkDock.innerHTML =
+                    '<span class="nc-chip nc-chip-blue nc-mono">' + selKeys.length + ' selected</span>' +
+                    '<button type="button" class="nc-btn nc-btn-primary nc-btn-sm" data-pro-act="bulk-multi">' + svgIcon('grid', 13) + ' Multi-Desktop</button>' +
+                    '<button type="button" class="nc-btn nc-btn-sm" data-pro-act="bulk-classic">Classic Toolbar</button>' +
+                    '<button type="button" class="nc-btn nc-btn-sm" data-pro-act="bulk-clear">Clear</button>';
+            } else {
+                bulkDock.style.display = 'none';
             }
         }
+    }
 
-        var cardsSig = q + '::' + gf + '::' + sf + '::' + nList.map(function (n) {
-            return n._id + ':' + (n.conn || 0) + ':' + (n.users ? n.users.join(',') : '') + ':' + (n.ip || '');
-        }).join('|');
-        if (!force && cardsSig === lastFleetCardsSig) return;
-        lastFleetCardsSig = cardsSig;
+    function proNavigate(routeId) {
+        proState.notifOpen = false;
+        var notifEl = byId('ncNotifDrawer');
+        if (notifEl) notifEl.classList.remove('open');
 
-        var admin = isMasterAdminUser();
-        var filtered = [];
-        nList.forEach(function (n) {
-            var isOnline = !!(n.conn && (n.conn & 1) !== 0);
-            if (gf && n.meshid !== gf) return;
-            if (sf === 'online' && !isOnline) return;
-            if (sf === 'offline' && isOnline) return;
-            var meshName = (mObj[n.meshid] && mObj[n.meshid].name) ? mObj[n.meshid].name : 'Default Group';
-            var uTxt = (n.users && n.users.length) ? n.users.join(', ') : '';
-            if (q) {
-                var hay = (String(n.name || '') + ' ' + uTxt + ' ' + String(n.ip || '') + ' ' + meshName + ' ' + String(n.osdesc || '')).toLowerCase();
-                if (hay.indexOf(q) < 0) return;
-            }
-            filtered.push({ n: n, isOnline: isOnline, meshName: meshName, uTxt: uTxt });
-        });
-
-        var shownPill = byId('ncFleetShownPill');
-        if (shownPill) shownPill.innerText = filtered.length + ' of ' + nList.length + ' Shown';
-
-        var grid = byId('ncFleetGrid');
-        if (!grid) return;
-
-        if (!admin && nList.length === 0) {
-            grid.innerHTML = '';
+        if (routeId === 'relay') {
+            if (window.svllAdv && window.svllAdv.openRelayPortal) window.svllAdv.openRelayPortal();
             return;
         }
-        if (!filtered.length) {
-            grid.innerHTML = '<div class="nc-empty-state" style="grid-column:1/-1;margin:4px 0;"><h3>No matching computers</h3><p>Adjust your search or status filter above, or click Sync.</p></div>';
+        if (routeId.indexOf('p70:') === 0) {
+            var sub = routeId.split(':')[1] || 'users';
+            if (!isMasterAdminUser() && sub !== 'ui') sub = 'ui';
+            activeSubTab = sub;
+            window.go(70);
+            if (window.svllAdv && window.svllAdv.switchSubTab) window.svllAdv.switchSubTab(sub);
+            renderProShell(true);
+            return;
+        }
+        if (routeId === 'events') { if (!isMasterAdminUser()) return proNavigate('overview'); window.go(3); renderProShell(true); return; }
+        if (routeId === 'server') { if (!isMasterAdminUser()) return proNavigate('overview'); window.go(6); renderProShell(true); return; }
+        if (routeId === 'account') { window.go(2); renderProShell(true); return; }
+        if (routeId === 'multi') {
+            if (!isMasterAdminUser()) return proNavigate('devices');
+            proState.route = 'multi';
+            window.go(1);
+            try { if (typeof window.onDeviceViewChange === 'function') window.onDeviceViewChange(3); } catch (e) { }
+            renderProShell(true);
+            return;
+        }
+        if (routeId === 'groups' && !isMasterAdminUser()) routeId = 'devices';
+        proState.route = routeId;
+        if (routeId === 'overview' || routeId === 'devices' || routeId === 'groups') {
+            proState.lastPrimary = routeId;
+        }
+        if ((typeof window.xxcurrentView !== 'undefined' && Number(window.xxcurrentView) !== 1) && typeof window.go === 'function') {
+            window.go(1);
+        }
+        renderProShell(true);
+    }
+
+    function renderInspectorBar() {
+        var bar = byId('ncInspectorBar');
+        if (!bar) return;
+        var xv = (typeof window.xxcurrentView !== 'undefined') ? Number(window.xxcurrentView) : 1;
+        var isProCanvas = (xv === 1 && proState.route !== 'multi');
+        if (isProCanvas || xv === 70) {
+            bar.style.display = 'none';
             return;
         }
 
-        grid.innerHTML = filtered.map(function (item) {
-            var n = item.n;
-            var isOnline = item.isOnline;
-            var r = getEffectiveNodeRights(n);
-            var ur = (r >>> 0);
-            var isFull = admin || (ur === 0xFFFFFFFF);
+        if (xv >= 9 && xv <= 19 && typeof currentNode !== 'undefined' && currentNode && currentNode._id) {
+            var cn = currentNode;
+            var isOn = !!(cn.conn && (cn.conn & 1) !== 0);
+            var r = getEffectiveNodeRights(cn);
+            var admin = isMasterAdminUser();
+            var isFull = admin || ((r >>> 0) === 0xFFFFFFFF);
             var canDesk = isFull || (((r & 65536) === 0) && ((r & 8) !== 0 || (r & 256) !== 0));
             var canShell = isFull || ((r & 8) !== 0 && (r & 512) === 0);
             var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
             var canConsole = isFull || ((r & 16) !== 0 && (r & 8) !== 0);
             var canApps = isFull || ((r & 8) !== 0 && (r & 8388608) === 0);
+            var isKvmRunning = (xv === 11 && typeof deskState !== 'undefined' && deskState > 0);
 
-            var statusChip = isOnline
-                ? '<span class="nc-chip nc-chip-green"><span class="nc-dot nc-dot-on"></span> Online</span>'
-                : '<span class="nc-chip nc-chip-muted"><span class="nc-dot nc-dot-off"></span> Offline</span>';
-            var permTxt = isFull ? 'Full Control' : describeRights(r);
-            var permChip = '<span class="nc-chip nc-chip-blue">' + esc(permTxt) + '</span>';
+            var tabs = [
+                { v: 10, lbl: 'Overview', show: true },
+                { v: 11, lbl: 'KVM Desktop', show: canDesk },
+                { v: 12, lbl: 'Terminal', show: canShell },
+                { v: 13, lbl: 'File Manager', show: canFiles },
+                { v: 9, lbl: 'Registry', show: admin || canShell },
+                { v: 18, lbl: 'Software', show: canApps },
+                { v: 15, lbl: 'Console', show: canConsole },
+                { v: 16, lbl: 'Events', show: admin },
+                { v: 17, lbl: 'Details', show: true }
+            ];
 
-            var deskBtn = '<button type="button" class="svll-btn-primary" data-nc-node="' + esc(n._id) + '" data-nc-view="11" data-nc-autoconn="1"' +
-                ((!isOnline || !canDesk) ? ' disabled title="' + (!canDesk ? 'Remote Desktop not granted' : 'Workstation is offline') + '"' : ' title="Launch Remote Desktop"') + '>🖥️ Desktop</button>';
-            var shellBtn = canShell
-                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="12"' + (!isOnline ? ' disabled' : '') + '>💻 Shell</button>'
-                : '';
-            var filesBtn = canFiles
-                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="13"' + (!isOnline ? ' disabled' : '') + '>📁 Files</button>'
-                : '';
-            var consoleBtn = canConsole
-                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="15">🔌 Console</button>'
-                : '';
-            var appsBtn = canApps
-                ? '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="18">📦 Apps</button>'
-                : '';
-            var detBtn = '<button type="button" data-nc-node="' + esc(n._id) + '" data-nc-view="10" title="Open General, Registry, Events, Info &amp; All Tools">⚙️ All Tools</button>';
-
-            return '<div class="nc-dev-card ' + (isOnline ? 'online' : '') + '">' +
-                '<div class="nc-dev-top">' +
-                '<div style="min-width:0;">' +
-                '<div class="nc-dev-name" data-nc-node="' + esc(n._id) + '" data-nc-view="10">' + esc(n.name) + '</div>' +
-                '<div class="nc-dev-sub">🏢 ' + esc(item.meshName) + (item.uTxt ? ' · 👤 ' + esc(item.uTxt) : '') + '</div>' +
+            bar.style.display = 'flex';
+            bar.innerHTML =
+                '<div class="nc-inspector-top">' +
+                '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">' +
+                '<button type="button" class="nc-btn nc-btn-sm" data-pro-nav="devices">' + svgIcon('chevL', 13) + ' Devices</button>' +
+                '<span class="nc-dot ' + (isOn ? 'nc-dot-on' : 'nc-dot-off') + '"></span>' +
+                '<strong style="font-size:14px;">' + esc(cn.name) + '</strong>' +
+                '<span class="nc-chip ' + (isOn ? 'nc-chip-green' : 'nc-chip-muted') + '">' + (isOn ? 'Online' : 'Offline') + '</span>' +
+                '<span class="nc-chip nc-chip-blue">' + esc(isFull ? 'Full Control' : describeRights(r)) + '</span>' +
+                (cn.ip ? '<span class="nc-mono" style="font-size:11px;color:var(--txt-muted);">' + esc(cn.ip) + '</span>' : '') +
                 '</div>' +
-                statusChip +
+                '<div style="display:flex;align-items:center;gap:8px;">' +
+                (canDesk ? ('<button type="button" class="nc-btn nc-btn-primary nc-btn-sm" data-pro-act="inspector-kvm"' + (!isOn ? ' disabled' : '') + '>' + svgIcon('cast', 13) + ' ' + (isKvmRunning ? 'Disconnect KVM' : 'Launch KVM') + '</button>') : '') +
                 '</div>' +
-                '<div class="nc-dev-meta">' +
-                '<div><div class="nc-dev-meta-k">IP Address</div><div class="nc-dev-meta-v">' + esc(n.ip || 'Cloud / WAN') + '</div></div>' +
-                '<div><div class="nc-dev-meta-k">OS / Agent</div><div class="nc-dev-meta-v">' + esc(n.osdesc || (isOnline ? 'Neon Agent Connected' : 'Standby')) + '</div></div>' +
                 '</div>' +
-                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' + permChip + '</div>' +
-                '<div class="nc-dev-actions">' + deskBtn + shellBtn + filesBtn + consoleBtn + appsBtn + detBtn + '</div>' +
+                '<div class="nc-inspector-tabs">' +
+                tabs.filter(function (t) { return t.show; }).map(function (t) {
+                    return '<button type="button" class="nc-itab ' + (xv === t.v ? 'active' : '') + '" data-pro-node="' + esc(cn._id) + '" data-pro-view="' + t.v + '"' + (t.v === 11 ? ' data-pro-autoconn="1"' : '') + '>' + esc(t.lbl) + '</button>';
+                }).join('') +
                 '</div>';
-        }).join('');
+            return;
+        }
+
+        var titleMap = { 1: 'Multi-Desktop Wall', 2: 'My Account Settings', 3: 'Live Fleet Events', 5: 'Server File Storage', 6: 'MeshCentral Server Settings' };
+        bar.style.display = 'flex';
+        bar.innerHTML =
+            '<div class="nc-inspector-top">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<button type="button" class="nc-btn nc-btn-sm" data-pro-nav="devices">' + svgIcon('chevL', 13) + ' Back to Devices</button>' +
+            '<strong style="font-size:14px;">' + esc(titleMap[xv] || 'Workspace') + '</strong>' +
+            '</div>' +
+            (xv === 1 ? '<span class="nc-chip nc-chip-blue">Live Multi-Screen View</span>' : '') +
+            '</div>';
     }
 
-    function syncP10QuickBar() {
-        var p10 = byId('p10');
-        var p10Html = byId('p10html');
-        if (!p10 || !p10Html || p10.style.display === 'none') return;
-        if (typeof currentNode === 'undefined' || !currentNode || !currentNode._id) return;
-        var qb = byId('ncP10QuickBar');
-        if (!qb) {
-            qb = document.createElement('div');
-            qb.id = 'ncP10QuickBar';
-            qb.className = 'nc-p10-quickbar';
-            p10Html.parentNode.insertBefore(qb, p10Html);
-            qb.addEventListener('click', function (ev) {
-                var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
-                var b = tgt && tgt.closest ? tgt.closest('[data-nc-p10view]') : null;
-                if (!b || !currentNode) return;
-                ev.preventDefault();
-                var v = parseInt(b.getAttribute('data-nc-p10view') || '11', 10);
-                window.svllAdv.openNodeTab(currentNode._id, v, v === 11);
-            });
-        }
-        var isOn = !!(currentNode.conn && (currentNode.conn & 1) !== 0);
-        var r = getEffectiveNodeRights(currentNode);
-        var isFull = isMasterAdminUser() || (r >>> 0) === 0xFFFFFFFF;
+    function filterDevicesList(nList, mObj) {
+        var q = (proState.deviceSearch || '').toLowerCase().trim();
+        var sf = proState.deviceStatus || 'all';
+        var gf = proState.deviceGroup || '';
+        var out = [];
+        nList.forEach(function (n) {
+            var isOn = !!(n.conn && (n.conn & 1) !== 0);
+            if (gf && n.meshid !== gf) return;
+            if (sf === 'online' && !isOn) return;
+            if (sf === 'offline' && isOn) return;
+            var mName = (mObj[n.meshid] && mObj[n.meshid].name) ? mObj[n.meshid].name : 'Default Group';
+            var uTxt = (n.users && n.users.length) ? n.users.join(', ') : '';
+            if (q) {
+                var hay = (String(n.name || '') + ' ' + uTxt + ' ' + String(n.ip || '') + ' ' + mName + ' ' + String(n.osdesc || '')).toLowerCase();
+                if (hay.indexOf(q) < 0) return;
+            }
+            out.push({ n: n, isOn: isOn, mName: mName, uTxt: uTxt });
+        });
+        return out;
+    }
+
+    function buildDeviceActionButtons(n, isOn, compact) {
+        var admin = isMasterAdminUser();
+        var r = getEffectiveNodeRights(n);
+        var isFull = admin || ((r >>> 0) === 0xFFFFFFFF);
         var canDesk = isFull || (((r & 65536) === 0) && ((r & 8) !== 0 || (r & 256) !== 0));
         var canShell = isFull || ((r & 8) !== 0 && (r & 512) === 0);
         var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
+        var canApps = isFull || ((r & 8) !== 0 && (r & 8388608) === 0);
 
-        qb.innerHTML =
-            '<strong style="margin-right:6px;">Quick Remote:</strong>' +
-            '<button type="button" class="svll-btn-primary" data-nc-p10view="11"' + ((!isOn || !canDesk) ? ' disabled' : '') + '>🖥️ Connect Desktop</button>' +
-            (canShell ? '<button type="button" data-nc-p10view="12"' + (!isOn ? ' disabled' : '') + '>💻 Terminal Shell</button>' : '') +
-            (canFiles ? '<button type="button" data-nc-p10view="13"' + (!isOn ? ' disabled' : '') + '>📁 File Transfer</button>' : '');
+        var deskBtn = '<button type="button" class="nc-btn nc-btn-primary nc-btn-sm" data-pro-node="' + esc(n._id) + '" data-pro-view="11" data-pro-autoconn="1"' + ((!isOn || !canDesk) ? ' disabled' : '') + '>' + svgIcon('cast', 12) + ' Desktop</button>';
+        var shellBtn = canShell ? '<button type="button" class="nc-btn nc-btn-sm" data-pro-node="' + esc(n._id) + '" data-pro-view="12"' + (!isOn ? ' disabled' : '') + '>' + svgIcon('terminal', 12) + (compact ? '' : ' Shell') + '</button>' : '';
+        var filesBtn = canFiles ? '<button type="button" class="nc-btn nc-btn-sm" data-pro-node="' + esc(n._id) + '" data-pro-view="13"' + (!isOn ? ' disabled' : '') + '>' + svgIcon('folder', 12) + (compact ? '' : ' Files') + '</button>' : '';
+        var appsBtn = (!compact && canApps) ? '<button type="button" class="nc-btn nc-btn-sm" data-pro-node="' + esc(n._id) + '" data-pro-view="18">Apps</button>' : '';
+        var inspBtn = '<button type="button" class="nc-btn nc-btn-sm" data-pro-node="' + esc(n._id) + '" data-pro-view="10">' + (compact ? 'Inspect' : 'All Tools') + '</button>';
+        return deskBtn + shellBtn + filesBtn + appsBtn + inspBtn;
     }
 
-    var lastRoleSig = '';
+    function renderOverviewView(nList, mList, mObj) {
+        var admin = isMasterAdminUser();
+        var onList = nList.filter(function (n) { return !!(n.conn && (n.conn & 1) !== 0); });
+        var pct = nList.length ? Math.round((onList.length * 1000) / nList.length) / 10 : 0;
+        var uMap = (typeof users !== 'undefined' && users) ? users : {};
+        var gMap = (typeof usergroups !== 'undefined' && usergroups) ? usergroups : {};
+        var prof = DESKTOP_PROFILES[detectDesktopProfile()] || DESKTOP_PROFILES.turbo;
+        var myGroups = admin ? [] : getUserAssignedGroupNames();
+
+        var osCounts = { Windows: 0, Linux: 0, macOS: 0, Other: 0 };
+        nList.forEach(function (n) { osCounts[detectOsFamily(n)]++; });
+        var totOs = Math.max(nList.length, 1);
+        var osColors = { Windows: '#3B82F6', Linux: '#10B981', macOS: '#A855F7', Other: '#71717A' };
+
+        var osTrack = Object.keys(osCounts).filter(function (k) { return osCounts[k] > 0; }).map(function (k) {
+            var w = Math.max(3, Math.round((osCounts[k] * 100) / totOs));
+            return '<div class="nc-os-seg" style="width:' + w + '%;background:' + osColors[k] + ';" title="' + k + ': ' + osCounts[k] + '"></div>';
+        }).join('') || '<div class="nc-os-seg" style="width:100%;background:var(--border-default);"></div>';
+
+        var osLegend = Object.keys(osCounts).map(function (k) {
+            return '<span class="nc-os-leg-item"><span class="nc-dot" style="background:' + osColors[k] + ';"></span><span>' + k + '</span><strong class="nc-mono">' + osCounts[k] + '</strong></span>';
+        }).join('');
+
+        var topOnline = nList.slice(0, 8);
+        var recentRows = topOnline.map(function (n) {
+            var isOn = !!(n.conn && (n.conn & 1) !== 0);
+            var mName = (mObj[n.meshid] && mObj[n.meshid].name) ? mObj[n.meshid].name : 'Default';
+            var uTxt = (n.users && n.users.length) ? n.users.join(', ') : '-';
+            return '<tr>' +
+                '<td><div style="display:flex;align-items:center;gap:8px;"><span class="nc-dot ' + (isOn ? 'nc-dot-on' : 'nc-dot-off') + '"></span><div><strong style="cursor:pointer;" data-pro-node="' + esc(n._id) + '" data-pro-view="10">' + esc(n.name) + '</strong><div style="font-size:11px;color:var(--txt-muted);">' + esc(mName) + '</div></div></div></td>' +
+                '<td class="nc-mono" style="font-size:11.5px;color:var(--txt-secondary);">' + esc(n.ip || 'Cloud WAN') + '</td>' +
+                '<td style="font-size:11.5px;color:var(--txt-secondary);">' + esc(uTxt) + '</td>' +
+                '<td style="text-align:right;white-space:nowrap;"><div style="display:inline-flex;gap:5px;">' + buildDeviceActionButtons(n, isOn, true) + '</div></td>' +
+                '</tr>';
+        }).join('');
+
+        var kpi3 = admin
+            ? ('<div class="nc-kpi-card"><div class="nc-kpi-lbl"><span>Team Governance</span>' + svgIcon('users', 14) + '</div><div class="nc-kpi-val">' + Object.keys(uMap).length + '</div><div class="nc-kpi-sub"><span class="nc-chip nc-chip-blue">' + Object.keys(gMap).length + ' Team Groups</span><span style="cursor:pointer;color:var(--accent);" data-pro-nav="p70:users">Manage &rarr;</span></div></div>')
+            : ('<div class="nc-kpi-card"><div class="nc-kpi-lbl"><span>My Team Groups</span>' + svgIcon('users', 14) + '</div><div class="nc-kpi-val">' + myGroups.length + '</div><div class="nc-kpi-sub">' + (myGroups.length ? myGroups.map(function (g) { return '<span class="nc-chip nc-chip-blue">' + esc(g) + '</span>'; }).join('') : '<span class="nc-chip nc-chip-muted">Direct PC Grants</span>') + '</div></div>');
+
+        return '<div class="nc-page-head">' +
+            '<div><h1 class="nc-page-title">' + (admin ? 'Operations Overview' : 'My Approved Workspace') + '</h1>' +
+            '<p class="nc-page-sub">' + (admin ? 'Live NeonCentral fleet telemetry, agent availability & instant remote access.' : 'Showing only Admin-approved computers for your User ID & Team Groups.') + '</p></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="nc-btn" data-pro-act="sync-nodes">' + svgIcon('refresh', 13) + ' Sync Fleet</button>' +
+            (admin ? '<button type="button" class="nc-btn" data-pro-nav="multi">' + svgIcon('grid', 13) + ' Multi-Desktop</button>' : '') +
+            '<button type="button" class="nc-btn nc-btn-primary" data-pro-nav="devices">' + svgIcon('monitor', 13) + ' View All Devices</button>' +
+            '</div></div>' +
+
+            '<div class="nc-kpi-grid">' +
+            '<div class="nc-kpi-card"><div class="nc-kpi-lbl"><span>' + (admin ? 'Managed Fleet' : 'Approved PCs') + '</span>' + svgIcon('monitor', 14) + '</div><div class="nc-kpi-val">' + nList.length + '</div><div class="nc-kpi-sub"><span class="nc-chip nc-chip-green">' + pct + '% online</span><span>' + mList.length + ' device groups</span></div></div>' +
+            '<div class="nc-kpi-card"><div class="nc-kpi-lbl"><span>Online Agents</span>' + svgIcon('activity', 14) + '</div><div class="nc-kpi-val" style="color:var(--status-online);">' + onList.length + '</div><div class="nc-kpi-sub"><span class="nc-dot nc-dot-on"></span><span>Ready for 1-click KVM</span></div></div>' +
+            kpi3 +
+            '<div class="nc-kpi-card"><div class="nc-kpi-lbl"><span>Remote Profile</span>' + svgIcon('sliders', 14) + '</div><div class="nc-kpi-val" style="font-size:17px;">' + esc(prof.label) + '</div><div class="nc-kpi-sub"><span style="cursor:pointer;color:var(--accent);" data-pro-nav="p70:ui">Tune quality &amp; theme &rarr;</span></div></div>' +
+            '</div>' +
+
+            '<div class="nc-three-col">' +
+            '<div class="nc-card nc-card-p">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div><strong style="font-size:13.5px;">Workstation Quick Connect</strong><div style="font-size:11.5px;color:var(--txt-muted);">Top ' + topOnline.length + ' endpoints sorted by live availability</div></div><button type="button" class="nc-btn nc-btn-sm" data-pro-nav="devices">All ' + nList.length + ' &rarr;</button></div>' +
+            (topOnline.length ? ('<div class="nc-table-wrap"><table class="nc-table"><thead><tr><th>Workstation</th><th>IP</th><th>Active User</th><th style="text-align:right;">Connect</th></tr></thead><tbody>' + recentRows + '</tbody></table></div>') : '<div class="nc-empty-state"><h3>No computers available</h3><p>' + (admin ? 'Enroll a Neon Agent workstation or click Sync Fleet.' : 'Ask your Master Admin to approve workstations for your account.') + '</p></div>') +
+            '</div>' +
+
+            '<div style="display:flex;flex-direction:column;gap:14px;">' +
+            '<div class="nc-card nc-card-p">' +
+            '<strong style="font-size:13.5px;display:block;margin-bottom:4px;">OS Distribution</strong>' +
+            '<div style="font-size:11.5px;color:var(--txt-muted);margin-bottom:12px;">' + nList.length + ' total agent endpoints</div>' +
+            '<div class="nc-os-track">' + osTrack + '</div>' +
+            '<div class="nc-os-legend">' + osLegend + '</div>' +
+            '</div>' +
+            '<div class="nc-card nc-card-p">' +
+            '<strong style="font-size:13.5px;display:block;margin-bottom:8px;">Quick Workspace Jump</strong>' +
+            '<div style="display:flex;flex-direction:column;gap:7px;">' +
+            (admin
+                ? ('<button type="button" class="nc-btn" style="justify-content:flex-start;" data-pro-nav="p70:users">' + svgIcon('users', 13) + ' Create User ID &amp; Manage Team</button>' +
+                   '<button type="button" class="nc-btn" style="justify-content:flex-start;" data-pro-nav="p70:access">' + svgIcon('shield', 13) + ' Approve Computers per User / Group</button>' +
+                   '<button type="button" class="nc-btn" style="justify-content:flex-start;" data-pro-nav="relay">' + svgIcon('ext', 13) + ' Open SVLL Relay Panel (:5000)</button>')
+                : ('<button type="button" class="nc-btn" style="justify-content:flex-start;" data-pro-nav="devices">' + svgIcon('monitor', 13) + ' Open My Approved Devices</button>' +
+                   '<button type="button" class="nc-btn" style="justify-content:flex-start;" data-pro-nav="p70:ui">' + svgIcon('sliders', 13) + ' Display Theme &amp; Speed Presets</button>')) +
+            '</div></div></div></div>';
+    }
+
+    function renderDevicesDataHtml(nList, mObj) {
+        var admin = isMasterAdminUser();
+        var filtered = filterDevicesList(nList, mObj);
+
+        if (!admin && nList.length === 0) {
+            return '<div class="nc-empty-state">' +
+                '<span class="nc-chip nc-chip-muted">ACCESS RESTRICTED TO APPROVED DEVICES</span>' +
+                '<h3>No computers approved for your account yet</h3>' +
+                '<p>Contact your SVLL Master Admin to approve workstations for your User ID or add you to a Team Group (such as IT_TEAM).</p>' +
+                '<button type="button" class="nc-btn nc-btn-primary" data-pro-act="sync-nodes">' + svgIcon('refresh', 13) + ' Refresh Approved Systems</button>' +
+                '</div>';
+        }
+        if (!filtered.length) {
+            return '<div class="nc-empty-state"><h3>No matching workstations</h3><p>Clear your search query or status filter above to see all ' + nList.length + ' computers.</p></div>';
+        }
+
+        if (proState.deviceViewMode === 'cards') {
+            return '<div class="nc-cards-grid">' + filtered.map(function (item) {
+                var n = item.n;
+                var isOn = item.isOn;
+                var r = getEffectiveNodeRights(n);
+                var isFull = admin || ((r >>> 0) === 0xFFFFFFFF);
+                var isSel = !!proState.bulkNodes[n._id];
+                return '<div class="nc-dev-card ' + (isOn ? 'online' : '') + '">' +
+                    '<div class="nc-dev-top">' +
+                    '<div style="display:flex;align-items:flex-start;gap:9px;min-width:0;flex:1;">' +
+                    '<input type="checkbox" data-pro-chk="' + esc(n._id) + '"' + (isSel ? ' checked' : '') + ' style="margin-top:3px;cursor:pointer;">' +
+                    '<div style="min-width:0;">' +
+                    '<div class="nc-dev-name" data-pro-node="' + esc(n._id) + '" data-pro-view="10">' + esc(n.name) + '</div>' +
+                    '<div class="nc-dev-sub">' + esc(item.mName) + (item.uTxt ? ' &middot; ' + esc(item.uTxt) : '') + '</div>' +
+                    '</div></div>' +
+                    '<span class="nc-chip ' + (isOn ? 'nc-chip-green' : 'nc-chip-muted') + '"><span class="nc-dot ' + (isOn ? 'nc-dot-on' : 'nc-dot-off') + '"></span>' + (isOn ? 'Online' : 'Offline') + '</span>' +
+                    '</div>' +
+                    '<div class="nc-dev-meta">' +
+                    '<div><div class="nc-dev-meta-k">IP Address</div><div class="nc-dev-meta-v">' + esc(n.ip || 'Cloud WAN') + '</div></div>' +
+                    '<div><div class="nc-dev-meta-k">OS / Rights</div><div class="nc-dev-meta-v">' + esc(n.osdesc || (isFull ? 'Full Control' : describeRights(r))) + '</div></div>' +
+                    '</div>' +
+                    '<div class="nc-dev-actions">' + buildDeviceActionButtons(n, isOn, false) + '</div>' +
+                    '</div>';
+            }).join('') + '</div>';
+        }
+
+        var rows = filtered.map(function (item) {
+            var n = item.n;
+            var isOn = item.isOn;
+            var r = getEffectiveNodeRights(n);
+            var isFull = admin || ((r >>> 0) === 0xFFFFFFFF);
+            var isSel = !!proState.bulkNodes[n._id];
+            return '<tr>' +
+                '<td style="width:32px;"><input type="checkbox" data-pro-chk="' + esc(n._id) + '"' + (isSel ? ' checked' : '') + ' style="cursor:pointer;"></td>' +
+                '<td><div style="display:flex;align-items:center;gap:9px;"><span class="nc-dot ' + (isOn ? 'nc-dot-on' : 'nc-dot-off') + '"></span><div><strong style="cursor:pointer;" data-pro-node="' + esc(n._id) + '" data-pro-view="10">' + esc(n.name) + '</strong><div style="font-size:11px;color:var(--txt-muted);">' + esc(item.mName) + '</div></div></div></td>' +
+                '<td><div>' + esc(item.uTxt || 'No local user') + '</div><div style="font-size:11px;color:var(--txt-muted);">' + esc(n.osdesc || 'Neon Agent') + '</div></td>' +
+                '<td class="nc-mono" style="font-size:11.5px;">' + esc(n.ip || 'Cloud WAN') + '</td>' +
+                '<td><span class="nc-chip nc-chip-blue">' + esc(isFull ? 'Full Control' : describeRights(r)) + '</span></td>' +
+                '<td style="text-align:right;white-space:nowrap;"><div style="display:inline-flex;gap:5px;">' + buildDeviceActionButtons(n, isOn, true) + '</div></td>' +
+                '</tr>';
+        }).join('');
+
+        return '<div class="nc-card"><div class="nc-table-wrap"><table class="nc-table">' +
+            '<thead><tr><th style="width:32px;"><input type="checkbox" id="ncProDevAllChk" style="cursor:pointer;" title="Select all shown"></th><th>Workstation / Group</th><th>Logged User / OS</th><th>Endpoint IP</th><th>Access Rights</th><th style="text-align:right;">Quick Actions</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div></div>';
+    }
+
+    function renderDevicesView(nList, mList, mObj) {
+        var admin = isMasterAdminUser();
+        var onCount = nList.filter(function (n) { return !!(n.conn && (n.conn & 1) !== 0); }).length;
+        var grpOpts = '<option value="">All Device Groups (' + mList.length + ')</option>' +
+            mList.map(function (m) {
+                return '<option value="' + esc(m._id) + '"' + (proState.deviceGroup === m._id ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+            }).join('');
+
+        return '<div class="nc-page-head">' +
+            '<div><h1 class="nc-page-title">' + (admin ? 'Workstation Fleet Directory' : 'My Approved Devices') + '</h1>' +
+            '<p class="nc-page-sub">' + nList.length + ' workstations (' + onCount + ' online, ' + (nList.length - onCount) + ' offline) &middot; Instant 1-click KVM, Shell &amp; Files</p></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            (admin ? '<button type="button" class="nc-btn" data-pro-nav="multi">' + svgIcon('grid', 13) + ' Multi-Desktop</button>' : '') +
+            '<button type="button" class="nc-btn" data-pro-act="sync-nodes">' + svgIcon('refresh', 13) + ' Sync</button>' +
+            '</div></div>' +
+
+            '<div class="nc-toolbar">' +
+            '<div class="nc-toolbar-l">' +
+            '<input id="ncProDevSearch" class="nc-input" type="text" placeholder="Search computer, IP, logged user, OS..." value="' + esc(proState.deviceSearch) + '" style="min-width:230px;flex:1;max-width:340px;">' +
+            '<div class="nc-seg">' +
+            '<button type="button" class="' + (proState.deviceStatus === 'all' ? 'active' : '') + '" data-pro-status="all">All (' + nList.length + ')</button>' +
+            '<button type="button" class="' + (proState.deviceStatus === 'online' ? 'active' : '') + '" data-pro-status="online">Online (' + onCount + ')</button>' +
+            '<button type="button" class="' + (proState.deviceStatus === 'offline' ? 'active' : '') + '" data-pro-status="offline">Offline (' + (nList.length - onCount) + ')</button>' +
+            '</div>' +
+            (mList.length > 0 ? '<select id="ncProDevGroupSel" class="nc-input">' + grpOpts + '</select>' : '') +
+            '</div>' +
+            '<div class="nc-toolbar-r">' +
+            '<div class="nc-seg">' +
+            '<button type="button" class="' + (proState.deviceViewMode === 'table' ? 'active' : '') + '" data-pro-viewmode="table">Table</button>' +
+            '<button type="button" class="' + (proState.deviceViewMode === 'cards' ? 'active' : '') + '" data-pro-viewmode="cards">Cards</button>' +
+            '</div>' +
+            '</div></div>' +
+
+            '<div id="ncDevDataSlot">' + renderDevicesDataHtml(nList, mObj) + '</div>';
+    }
+
+    function renderGroupsView(nList, mList) {
+        var cards = mList.map(function (m) {
+            var members = nList.filter(function (n) { return n.meshid === m._id; });
+            var onC = members.filter(function (n) { return !!(n.conn && (n.conn & 1) !== 0); }).length;
+            return '<div class="nc-card nc-card-p" style="display:flex;flex-direction:column;gap:12px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
+                '<div><strong style="font-size:14px;">' + esc(m.name) + '</strong><div style="font-size:11.5px;color:var(--txt-muted);margin-top:2px;">' + esc(m.desc || 'Agent Device Group') + '</div></div>' +
+                '<span class="nc-chip ' + (onC > 0 ? 'nc-chip-green' : 'nc-chip-muted') + '">' + onC + ' / ' + members.length + ' online</span>' +
+                '</div>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border-default);">' +
+                '<button type="button" class="nc-btn nc-btn-primary nc-btn-sm" data-pro-filtergrp="' + esc(m._id) + '">Filter in Devices (' + members.length + ')</button>' +
+                '<button type="button" class="nc-btn nc-btn-sm" data-pro-nav="p70:access">Manage Permissions</button>' +
+                '</div></div>';
+        }).join('');
+
+        return '<div class="nc-page-head">' +
+            '<div><h1 class="nc-page-title">Device Groups</h1><p class="nc-page-sub">' + mList.length + ' MeshCentral agent groups across your fleet</p></div>' +
+            '<button type="button" class="nc-btn" data-pro-act="sync-nodes">' + svgIcon('refresh', 13) + ' Sync Groups</button>' +
+            '</div>' +
+            '<div class="nc-cards-grid">' + (cards || '<div class="nc-empty-state"><h3>No device groups found</h3></div>') + '</div>';
+    }
+
+    function renderCmdPaletteList() {
+        var listEl = byId('ncCmdList');
+        if (!listEl) return;
+        var admin = isMasterAdminUser();
+        var q = (proState.cmdQuery || '').toLowerCase().trim();
+        var entries = [
+            { kind: 'view', id: 'overview', label: 'Overview Dashboard', sub: 'Navigation', show: true },
+            { kind: 'view', id: 'devices', label: admin ? 'Workstation Fleet Directory' : 'My Approved Devices', sub: 'Navigation', show: true },
+            { kind: 'view', id: 'groups', label: 'Device Groups', sub: 'Navigation', show: admin },
+            { kind: 'view', id: 'multi', label: 'Multi-Desktop Wall', sub: 'Remote Ops', show: admin },
+            { kind: 'view', id: 'p70:users', label: 'Team Users & Access', sub: 'Governance', show: admin },
+            { kind: 'view', id: 'p70:groups', label: 'Team Groups', sub: 'Governance', show: admin },
+            { kind: 'view', id: 'p70:access', label: 'Approved Systems Matrix', sub: 'Governance', show: admin },
+            { kind: 'view', id: 'p70:ui', label: 'Appearance & Remote Speed', sub: 'Preferences', show: true },
+            { kind: 'view', id: 'account', label: 'My Account', sub: 'Preferences', show: true }
+        ].filter(function (e) { return e.show; });
+
+        getAllNodesList().forEach(function (n) {
+            var isOn = !!(n.conn && (n.conn & 1) !== 0);
+            entries.push({
+                kind: 'node',
+                id: n._id,
+                label: n.name,
+                sub: (isOn ? 'Online' : 'Offline') + ' &middot; ' + (n.ip || 'Cloud WAN') + ' (Launch KVM)',
+                online: isOn
+            });
+        });
+
+        var matches = entries.filter(function (e) {
+            if (!q) return true;
+            return (e.label + ' ' + e.sub).toLowerCase().indexOf(q) >= 0;
+        }).slice(0, 14);
+
+        if (proState.cmdIdx >= matches.length) proState.cmdIdx = 0;
+        window._ncCmdMatches = matches;
+
+        listEl.innerHTML = matches.map(function (m, idx) {
+            var tag = m.kind === 'node'
+                ? '<span class="nc-chip ' + (m.online ? 'nc-chip-green' : 'nc-chip-muted') + '">' + (m.online ? 'KVM Ready' : 'Inspect') + '</span>'
+                : '<span class="nc-chip nc-chip-blue">' + esc(m.sub) + '</span>';
+            return '<button type="button" class="nc-cmd-item ' + (idx === proState.cmdIdx ? 'sel' : '') + '" data-cmd-idx="' + idx + '">' +
+                '<span style="display:flex;align-items:center;gap:8px;min-width:0;">' + svgIcon(m.kind === 'node' ? 'monitor' : 'layout', 14) + '<strong style="color:var(--txt-primary);">' + esc(m.label) + '</strong></span>' +
+                tag + '</button>';
+        }).join('') || '<div style="padding:18px;text-align:center;font-size:12px;color:var(--txt-muted);">No matching views or devices.</div>';
+    }
+
+    function openCmdPalette() {
+        var modal = byId('ncCmdModal');
+        if (!modal) return;
+        proState.cmdOpen = true;
+        proState.cmdQuery = '';
+        proState.cmdIdx = 0;
+        modal.classList.add('open');
+        var inp = byId('ncCmdInput');
+        if (inp) { inp.value = ''; setTimeout(function () { inp.focus(); }, 20); }
+        renderCmdPaletteList();
+    }
+
+    function closeCmdPalette() {
+        proState.cmdOpen = false;
+        var modal = byId('ncCmdModal');
+        if (modal) modal.classList.remove('open');
+    }
+
+    function execCmdIdx(idx) {
+        var matches = window._ncCmdMatches || [];
+        var item = matches[idx];
+        if (!item) return;
+        closeCmdPalette();
+        if (item.kind === 'node') {
+            var n = getAllNodesList().filter(function (x) { return x._id === item.id; })[0];
+            var isOn = !!(n && n.conn && (n.conn & 1) !== 0);
+            window.svllAdv.openNodeTab(item.id, isOn ? 11 : 10, isOn);
+        } else {
+            proNavigate(item.id);
+        }
+    }
+
+    function onListItems(nList) {
+        return nList.filter(function (n) { return !!(n.conn && (n.conn & 1) !== 0); }).slice(0, 8).map(function (n) {
+            return '<div class="nc-notif-item" data-pro-node="' + esc(n._id) + '" data-pro-view="11" data-pro-autoconn="1">' +
+                '<div><strong>' + esc(n.name) + '</strong><div style="font-size:11px;color:var(--txt-muted);">' + esc(n.ip || 'Cloud WAN') + '</div></div>' +
+                '<span class="nc-chip nc-chip-green">Connect</span></div>';
+        }).join('');
+    }
+
+    var lastProShellSig = '';
+    var lastProCanvasSig = '';
+    function renderProShell(force) {
+        if (!document.body || document.body.classList.contains('login')) return;
+        var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
+        if (!hasUser) return;
+
+        var admin = isMasterAdminUser();
+        var nList = getAllNodesList();
+        var mList = getAllMeshesList();
+        var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+        var onCount = nList.filter(function (n) { return !!(n.conn && (n.conn & 1) !== 0); }).length;
+        var activeId = getActiveNavId();
+        var xv = (typeof window.xxcurrentView !== 'undefined') ? Number(window.xxcurrentView) : 1;
+        var isDark = document.body.classList.contains('night');
+
+        var railEl = byId('ncProRail');
+        var topEl = byId('ncProTopbar');
+        var shellSig = [
+            admin ? 'A' : 'S', userinfo.name, nList.length, onCount, mList.length,
+            activeId, xv, proState.railCollapsed ? '1' : '0', proState.accent, isDark ? 'D' : 'L',
+            getBrandTitle(), (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : ''
+        ].join('|');
+
+        if (force || shellSig !== lastProShellSig) {
+            lastProShellSig = shellSig;
+            if (railEl) {
+                railEl.classList.toggle('collapsed', !!proState.railCollapsed);
+                var secs = getNavSections(admin, nList.length, mList.length);
+                var navHtml = secs.map(function (sec) {
+                    return '<div><div class="nc-rail-sec nc-rail-hide">' + esc(sec.title) + '</div>' +
+                        sec.items.map(function (it) {
+                            var isAct = (activeId === it.id);
+                            return '<button type="button" class="nc-rail-item ' + (isAct ? 'active' : '') + '" data-pro-nav="' + esc(it.id) + '" title="' + esc(it.label) + '">' +
+                                '<span class="nc-rail-item-l">' + svgIcon(it.icon, 15) + '<span class="nc-rail-lbl nc-rail-hide">' + esc(it.label) + '</span></span>' +
+                                (it.badge != null ? '<span class="nc-rail-badge nc-rail-hide">' + esc(it.badge) + '</span>' : '') +
+                                '</button>';
+                        }).join('') + '</div>';
+                }).join('');
+
+                railEl.innerHTML =
+                    '<div class="nc-rail-head">' +
+                    '<button type="button" class="nc-brand-btn" data-pro-nav="overview">' +
+                    '<span class="nc-brand-ico">' + svgIcon('server', 15) + '</span>' +
+                    '<span class="nc-rail-hide"><span class="nc-brand-title" style="display:block;">' + esc(getBrandTitle()) + '</span><span class="nc-brand-sub" style="display:block;">SVLL Fleet Pro</span></span>' +
+                    '</button>' +
+                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-rail" title="Collapse sidebar">' + svgIcon(proState.railCollapsed ? 'chevR' : 'chevL', 14) + '</button>' +
+                    '</div>' +
+                    '<nav class="nc-rail-nav">' + navHtml + '</nav>' +
+                    '<div class="nc-rail-foot nc-rail-hide">' +
+                    '<div class="nc-rail-stat">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--txt-muted);">Fleet Status</span><span class="nc-dot ' + (onCount > 0 ? 'nc-dot-on' : 'nc-dot-off') + '"></span></div>' +
+                    '<div class="nc-mono" style="font-size:12px;font-weight:600;">' + onCount + ' / ' + nList.length + ' Agents Online</div>' +
+                    '</div></div>';
+            }
+
+            if (topEl) {
+                var crumbLbl = activeId === 'overview' ? 'Overview'
+                    : activeId === 'devices' ? (xv >= 9 && xv <= 19 && typeof currentNode !== 'undefined' && currentNode ? ('Devices / <strong>' + esc(currentNode.name) + '</strong>') : 'Devices')
+                    : activeId === 'groups' ? 'Device Groups'
+                    : activeId === 'multi' ? 'Multi-Desktop'
+                    : activeId === 'events' ? 'Live Events'
+                    : activeId === 'server' ? 'Server & Files'
+                    : activeId === 'account' ? 'My Account'
+                    : activeId === 'p70:users' ? 'Governance / Team Users'
+                    : activeId === 'p70:groups' ? 'Governance / Team Groups'
+                    : activeId === 'p70:access' ? 'Governance / Approved Systems'
+                    : activeId === 'p70:ui' ? 'Preferences / Display & Speed'
+                    : 'Overview';
+
+                var swatchColors = [
+                    { id: 'cobalt', hex: '#3B82F6', name: 'Cobalt' },
+                    { id: 'cyan', hex: '#06B6D4', name: 'Cyan' },
+                    { id: 'emerald', hex: '#10B981', name: 'Emerald' },
+                    { id: 'violet', hex: '#8B5CF6', name: 'Violet' }
+                ];
+                var swatches = swatchColors.map(function (c) {
+                    return '<button type="button" class="nc-swatch-dot" data-pro-accent="' + c.id + '" title="' + c.name + '" style="background:' + c.hex + ';' + (proState.accent === c.id ? 'outline:2px solid var(--txt-primary);outline-offset:1px;' : '') + '"></button>';
+                }).join('');
+
+                topEl.innerHTML =
+                    '<div class="nc-crumb"><span>' + esc(getBrandTitle()) + '</span><span>/</span><span>' + crumbLbl + '</span></div>' +
+                    '<button type="button" class="nc-cmd-trigger" data-pro-act="open-cmd">' +
+                    '<span style="display:flex;align-items:center;gap:7px;">' + svgIcon('search', 13) + '<span>Search devices &amp; jump...</span></span>' +
+                    '<span class="nc-mono" style="font-size:10px;padding:1px 5px;border-radius:4px;background:var(--bg-rail);border:1px solid var(--border-default);">Ctrl+K</span>' +
+                    '</button>' +
+                    '<div class="nc-top-actions">' +
+                    '<div class="nc-accent-strip" title="Accent theme">' + swatches + '</div>' +
+                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-theme" title="Toggle Dark / Daylight">' + svgIcon(isDark ? 'sun' : 'moon', 14) + '</button>' +
+                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-notif" title="Online Agents (' + onCount + ')">' + svgIcon('bell', 14) + '</button>' +
+                    (admin ? '<button type="button" class="nc-btn nc-btn-sm" data-pro-nav="relay">' + svgIcon('ext', 12) + ' Relay</button>' : '') +
+                    '<span class="nc-chip ' + (admin ? 'nc-chip-blue' : 'nc-chip-muted') + '">' + esc((admin ? 'Admin · ' : 'User · ') + userinfo.name) + '</span>' +
+                    '<a class="nc-btn nc-btn-sm" href="/logout" title="Sign Out">' + svgIcon('logout', 12) + ' Sign Out</a>' +
+                    '</div>';
+            }
+
+            renderInspectorBar();
+        }
+
+        var notifEl = byId('ncNotifDrawer');
+        if (notifEl && proState.notifOpen) {
+            var nItems = onListItems(nList);
+            notifEl.innerHTML =
+                '<div class="nc-card-head"><strong>Online Workstations (' + onCount + ')</strong><button type="button" class="nc-icon-btn" data-pro-act="toggle-notif">' + svgIcon('close', 13) + '</button></div>' +
+                (nItems || '<div style="padding:16px;font-size:12px;color:var(--txt-muted);">No agents currently online.</div>');
+        }
+
+        updateNativeVsProContainers();
+        var proView = byId('ncProView');
+        if (proView && xv === 1 && proState.route !== 'multi') {
+            var canvasSig = [
+                admin ? 'A' : 'S', proState.route, proState.deviceSearch, proState.deviceStatus,
+                proState.deviceGroup, proState.deviceViewMode,
+                nList.map(function (n) { return n._id + ':' + (n.conn || 0) + ':' + (n.ip || '') + ':' + (n.users ? n.users.join(',') : ''); }).join('|'),
+                mList.map(function (m) { return m._id + ':' + m.name; }).join('|'),
+                Object.keys(proState.bulkNodes).filter(function (k) { return !!proState.bulkNodes[k]; }).join(','),
+                detectDesktopProfile()
+            ].join('::');
+
+            if (force || canvasSig !== lastProCanvasSig) {
+                lastProCanvasSig = canvasSig;
+                var focusedId = (document.activeElement && document.activeElement.id) ? document.activeElement.id : '';
+                if (focusedId === 'ncProDevSearch' && proState.route === 'devices' && byId('ncDevDataSlot')) {
+                    byId('ncDevDataSlot').innerHTML = renderDevicesDataHtml(nList, mObj);
+                } else if (proState.route === 'devices') {
+                    proView.innerHTML = renderDevicesView(nList, mList, mObj);
+                } else if (proState.route === 'groups') {
+                    proView.innerHTML = renderGroupsView(nList, mList);
+                } else {
+                    proView.innerHTML = renderOverviewView(nList, mList, mObj);
+                }
+            }
+        }
+    }
+
+    function renderFleetCards(force) { renderProShell(!!force); }
+    function syncP10QuickBar() { renderInspectorBar(); }
+
     function hookDeviceViewSelectorOnce() {
         try {
             if (typeof window.onDeviceViewChange === 'function' && !window.onDeviceViewChange._ncWrapped) {
                 var origDvc = window.onDeviceViewChange;
                 window.onDeviceViewChange = function (viewIdx) {
-                    if (viewIdx != null && Number(viewIdx) > 1) {
-                        try { localStorage.setItem('nc_fleet_cards', '0'); } catch (e) { }
-                    }
                     var r = origDvc.apply(this, arguments);
-                    lastRoleSig = '';
-                    lastFleetCardsSig = '';
-                    syncRoleExperience();
+                    renderProShell(true);
                     return r;
                 };
                 window.onDeviceViewChange._ncWrapped = true;
+            }
+            if (typeof window.gotoDevice === 'function' && !window.gotoDevice._ncWrapped) {
+                var origGd = window.gotoDevice;
+                window.gotoDevice = function () {
+                    var r = origGd.apply(this, arguments);
+                    renderProShell(true);
+                    return r;
+                };
+                window.gotoDevice._ncWrapped = true;
             }
         } catch (e) { }
     }
@@ -483,13 +1022,6 @@
         document.body.classList.toggle('nc-role-admin', admin);
         document.body.classList.toggle('nc-role-subuser', !admin);
 
-        // Update 7th rail/top-tab label based on role
-        var lbLbl = document.querySelector('#LeftMenuSvllAdvanced .svll-lb7-lbl');
-        if (lbLbl) lbLbl.textContent = admin ? 'Neon Access' : 'Display';
-        var mmBtn = byId('MainMenuSvllAdvanced');
-        if (mmBtn) mmBtn.textContent = admin ? 'Neon Access' : 'Display & Speed';
-
-        // Customize #p70 heading & KPI strip cleanly for Sub-Users vs Admins
         var pHead = byId('ncPanelHeading');
         if (pHead) {
             pHead.textContent = admin
@@ -501,98 +1033,7 @@
         var syncTopBtn = document.querySelector('#p70 .svll-adv-header button');
         if (syncTopBtn) syncTopBtn.style.display = admin ? '' : 'none';
 
-        // Masthead Role Badge
-        var logCtrl = byId('logoutControlSpan2') || byId('logoncontrolspan');
-        if (logCtrl && !byId('ncRoleHeaderBadge')) {
-            var badge = document.createElement('span');
-            badge.id = 'ncRoleHeaderBadge';
-            logCtrl.parentNode.insertBefore(badge, logCtrl);
-        }
-        var hdrBadge = byId('ncRoleHeaderBadge');
-        if (hdrBadge) {
-            hdrBadge.className = 'nc-hdr-pill ' + (admin ? 'nc-hdr-pill-admin' : 'nc-hdr-pill-sub');
-            hdrBadge.textContent = admin ? ('Master Admin · ' + userinfo.name) : ('Team User · ' + userinfo.name);
-        }
-
-        // My Devices (#p1) role banner + Figma Device Cards + Sub-User Empty State
-        var p1 = byId('p1');
-        var xdev = byId('xdevices');
-        if (p1) {
-            var nList = getAllNodesList();
-            var onCount = 0;
-            for (var i = 0; i < nList.length; i++) {
-                if (nList[i].conn && (nList[i].conn & 1) !== 0) onCount++;
-            }
-            var groups = admin ? [] : getUserAssignedGroupNames();
-            var cardsOn = isCardsModeEnabled();
-            var sig = (admin ? 'A' : 'S') + ':' + userinfo.name + ':' + nList.length + ':' + onCount + ':' + groups.join(',') + ':' + (cardsOn ? '1' : '0');
-
-            var banner = byId('ncRoleBanner');
-            if (!banner) {
-                banner = document.createElement('div');
-                banner.id = 'ncRoleBanner';
-                banner.className = 'nc-role-banner';
-                if (xdev && xdev.parentNode === p1) p1.insertBefore(banner, xdev);
-                else p1.insertBefore(banner, p1.firstChild);
-            }
-            if (sig !== lastRoleSig) {
-                lastRoleSig = sig;
-                var viewBtn = '<button type="button" onclick="window.svllAdv.toggleFleetViewMode()">' + (cardsOn ? '🎛️ Classic View' : '✨ Neon Cards') + '</button>';
-                if (admin) {
-                    banner.innerHTML =
-                        '<div class="nc-role-banner-l">' +
-                        '<div class="nc-role-banner-title"><span>Workstation Fleet Command Center</span>' +
-                        '<span class="nc-chip nc-chip-blue">' + nList.length + ' Computers</span>' +
-                        '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span></div>' +
-                        '<div class="nc-role-banner-sub">Click Desktop on any computer below to take instant remote control, or manage Team Access.</div>' +
-                        '</div>' +
-                        '<div class="nc-role-banner-r">' +
-                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">👥 Neon Access</button>' +
-                        '<button type="button" onclick="window.svllAdv.openDevicesView(3)">🖥️ Multi-Desktop</button>' +
-                        '<button type="button" onclick="window.svllAdv.openRelayPortal()">🛡️ Relay (:5000)</button>' +
-                        viewBtn +
-                        '</div>';
-                } else {
-                    var grpPills = groups.length
-                        ? groups.map(function (gn) { return '<span class="nc-chip nc-chip-blue">👥 ' + esc(gn) + '</span>'; }).join(' ')
-                        : '<span class="nc-chip nc-chip-muted">Direct PC Grants Only</span>';
-                    banner.innerHTML =
-                        '<div class="nc-role-banner-l">' +
-                        '<div class="nc-role-banner-title"><span>My Approved Systems</span>' +
-                        '<span class="nc-chip nc-chip-blue">' + nList.length + ' Approved</span>' +
-                        '<span class="nc-chip nc-chip-green">' + onCount + ' Online</span> ' + grpPills + '</div>' +
-                        '<div class="nc-role-banner-sub">Showing Admin-approved computers only. Click Desktop, Shell, or Files to connect.</div>' +
-                        '</div>' +
-                        '<div class="nc-role-banner-r">' +
-                        '<button type="button" class="svll-btn-primary" onclick="window.go(70)">🎨 Display &amp; Speed</button>' +
-                        viewBtn +
-                        '</div>';
-                }
-            }
-
-            renderFleetCards(false);
-
-            // Friendly 0-Approved Empty State for Sub-Users
-            var emptyEl = byId('ncSubUserEmpty');
-            if (!admin && nList.length === 0) {
-                if (!emptyEl) {
-                    emptyEl = document.createElement('div');
-                    emptyEl.id = 'ncSubUserEmpty';
-                    emptyEl.className = 'nc-empty-state';
-                    emptyEl.innerHTML =
-                        '<span class="nc-chip nc-chip-muted">ACCESS RESTRICTED TO APPROVED DEVICES</span>' +
-                        '<h3>No computers approved for your account yet</h3>' +
-                        '<p>Contact your SVLL Master Admin to approve workstations for your User ID or add you to a Team Group (such as IT_TEAM).</p>' +
-                        '<button type="button" class="svll-btn-primary" onclick="if(typeof meshserver!==\'undefined\'&&meshserver)meshserver.send({action:\'nodes\',id:\'\',filter:\'\',skip:0});">↻ Refresh My Approved Systems</button>';
-                    p1.appendChild(emptyEl);
-                }
-                emptyEl.style.display = 'flex';
-            } else if (emptyEl) {
-                emptyEl.style.display = 'none';
-            }
-        }
-
-        syncP10QuickBar();
+        renderProShell(false);
     }
 
     function sendWs(payload) {
@@ -657,6 +1098,196 @@
     var lastDataSignature = '';
     var p70RefreshTimer = null;
 
+    function mountProShellDom() {
+        var container = byId('container');
+        var col = byId('column_l');
+        if (!container || !col || byId('ncProShell')) return;
+
+        document.body.classList.add('nc-pro-active');
+        applyProAccent(proState.accent);
+
+        var shell = document.createElement('div');
+        shell.id = 'ncProShell';
+        shell.className = 'nc-pro-shell';
+        shell.innerHTML =
+            '<aside id="ncProRail" class="nc-pro-rail"></aside>' +
+            '<div class="nc-pro-main-col">' +
+            '<header id="ncProTopbar" class="nc-pro-topbar"></header>' +
+            '<main id="ncProScroll" class="nc-pro-scroll">' +
+            '<div id="ncProView" class="nc-pro-container"><div class="nc-empty-state"><h3>Connecting to NeonCentral...</h3><p>Loading workstation telemetry and team permissions.</p></div></div>' +
+            '<div id="ncNativeHost">' +
+            '<div id="ncInspectorBar" class="nc-inspector-head" style="display:none;"></div>' +
+            '</div>' +
+            '</main>' +
+            '</div>' +
+            '<div id="ncBulkDock" class="nc-bulk-dock" style="display:none;"></div>' +
+            '<div id="ncNotifDrawer" class="nc-notif-pop"></div>';
+
+        container.insertBefore(shell, container.firstChild);
+        var host = byId('ncNativeHost');
+        if (host && col.parentNode !== host) host.appendChild(col);
+
+        if (!byId('ncCmdModal')) {
+            var cmd = document.createElement('div');
+            cmd.id = 'ncCmdModal';
+            cmd.className = 'nc-modal-bg';
+            cmd.innerHTML =
+                '<div class="nc-cmd-box">' +
+                '<div class="nc-cmd-head">' + svgIcon('search', 15) +
+                '<input id="ncCmdInput" type="text" placeholder="Type a workstation name or view (Desktop, Governance, Groups)...">' +
+                '<button type="button" class="nc-icon-btn" data-pro-act="close-cmd">' + svgIcon('close', 13) + '</button>' +
+                '</div>' +
+                '<div id="ncCmdList" class="nc-cmd-list"></div>' +
+                '</div>';
+            document.body.appendChild(cmd);
+            cmd.addEventListener('click', function (ev) { if (ev.target === cmd) closeCmdPalette(); });
+        }
+
+        document.addEventListener('click', function (ev) {
+            var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
+            if (!tgt || !tgt.closest) return;
+
+            if (tgt.closest('#p70 .nc-tab-btn')) {
+                setTimeout(function () { renderProShell(true); }, 30);
+            }
+
+            var cmdItem = tgt.closest('[data-cmd-idx]');
+            if (cmdItem) { execCmdIdx(parseInt(cmdItem.getAttribute('data-cmd-idx') || '0', 10)); return; }
+
+            var navBtn = tgt.closest('[data-pro-nav]');
+            if (navBtn) { ev.preventDefault(); proNavigate(navBtn.getAttribute('data-pro-nav')); return; }
+
+            var nodeBtn = tgt.closest('[data-pro-node]');
+            if (nodeBtn) {
+                ev.preventDefault();
+                var nid = nodeBtn.getAttribute('data-pro-node');
+                var vw = parseInt(nodeBtn.getAttribute('data-pro-view') || '10', 10);
+                var ac = nodeBtn.getAttribute('data-pro-autoconn') === '1';
+                if (window.svllAdv && window.svllAdv.openNodeTab) window.svllAdv.openNodeTab(nid, vw, ac);
+                return;
+            }
+
+            var grpBtn = tgt.closest('[data-pro-filtergrp]');
+            if (grpBtn) {
+                proState.deviceGroup = grpBtn.getAttribute('data-pro-filtergrp') || '';
+                proNavigate('devices');
+                return;
+            }
+
+            var stBtn = tgt.closest('[data-pro-status]');
+            if (stBtn) { proState.deviceStatus = stBtn.getAttribute('data-pro-status') || 'all'; renderProShell(true); return; }
+
+            var vmBtn = tgt.closest('[data-pro-viewmode]');
+            if (vmBtn) {
+                proState.deviceViewMode = vmBtn.getAttribute('data-pro-viewmode') === 'cards' ? 'cards' : 'table';
+                try { localStorage.setItem('nc_device_view_mode', proState.deviceViewMode); } catch (e) { }
+                renderProShell(true);
+                return;
+            }
+
+            var acSwatch = tgt.closest('[data-pro-accent]');
+            if (acSwatch) { applyProAccent(acSwatch.getAttribute('data-pro-accent')); renderProShell(true); return; }
+
+            var actBtn = tgt.closest('[data-pro-act]');
+            if (actBtn) {
+                var act = actBtn.getAttribute('data-pro-act');
+                if (act === 'toggle-rail') {
+                    proState.railCollapsed = !proState.railCollapsed;
+                    try { localStorage.setItem('nc_rail_collapsed', proState.railCollapsed ? '1' : '0'); } catch (e) { }
+                    renderProShell(true);
+                } else if (act === 'toggle-theme') {
+                    var nextNight = document.body.classList.contains('night') ? '2' : '1';
+                    if (window.svllAdv && window.svllAdv.setTheme) window.svllAdv.setTheme(nextNight);
+                    renderProShell(true);
+                } else if (act === 'toggle-notif') {
+                    proState.notifOpen = !proState.notifOpen;
+                    var nd = byId('ncNotifDrawer');
+                    if (nd) nd.classList.toggle('open', proState.notifOpen);
+                    renderProShell(true);
+                } else if (act === 'open-cmd') {
+                    openCmdPalette();
+                } else if (act === 'close-cmd') {
+                    closeCmdPalette();
+                } else if (act === 'sync-nodes') {
+                    sendWs({ action: 'meshes' });
+                    sendWs({ action: 'nodes', id: '', filter: '', skip: 0 });
+                    flashMsg('Fleet synced');
+                    setTimeout(function () { renderProShell(true); }, 350);
+                } else if (act === 'inspector-kvm') {
+                    var cb = byId('connectbutton1');
+                    if (cb && typeof connectDesktop === 'function') {
+                        if (typeof deskState !== 'undefined' && deskState > 0 && typeof deskDisconnect === 'function') deskDisconnect();
+                        else connectDesktop(null, 3);
+                        setTimeout(function () { renderProShell(true); }, 250);
+                    } else if (typeof currentNode !== 'undefined' && currentNode && window.svllAdv) {
+                        window.svllAdv.openNodeTab(currentNode._id, 11, true);
+                    }
+                } else if (act === 'bulk-clear') {
+                    proState.bulkNodes = {};
+                    renderProShell(true);
+                } else if (act === 'bulk-classic') {
+                    proNavigate('multi');
+                } else if (act === 'bulk-multi') {
+                    var checkedIds = Object.keys(proState.bulkNodes).filter(function (k) { return !!proState.bulkNodes[k]; });
+                    if (checkedIds.length === 1) {
+                        window.svllAdv.openNodeTab(checkedIds[0], 11, true);
+                    } else {
+                        proNavigate('multi');
+                    }
+                }
+            }
+        });
+
+        document.addEventListener('input', function (ev) {
+            if (!ev.target) return;
+            if (ev.target.id === 'ncProDevSearch') {
+                proState.deviceSearch = ev.target.value || '';
+                var slot = byId('ncDevDataSlot');
+                if (slot) slot.innerHTML = renderDevicesDataHtml(getAllNodesList(), (typeof meshes !== 'undefined' && meshes) ? meshes : {});
+            } else if (ev.target.id === 'ncCmdInput') {
+                proState.cmdQuery = ev.target.value || '';
+                proState.cmdIdx = 0;
+                renderCmdPaletteList();
+            }
+        });
+
+        document.addEventListener('change', function (ev) {
+            if (!ev.target) return;
+            if (ev.target.id === 'ncProDevGroupSel') {
+                proState.deviceGroup = ev.target.value || '';
+                renderProShell(true);
+            } else if (ev.target.id === 'ncProDevAllChk') {
+                var chkOn = !!ev.target.checked;
+                var mObj = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+                filterDevicesList(getAllNodesList(), mObj).forEach(function (it) {
+                    if (chkOn) proState.bulkNodes[it.n._id] = true;
+                    else delete proState.bulkNodes[it.n._id];
+                });
+                renderProShell(true);
+            } else if (ev.target.hasAttribute('data-pro-chk')) {
+                var id = ev.target.getAttribute('data-pro-chk');
+                if (ev.target.checked) proState.bulkNodes[id] = true;
+                else delete proState.bulkNodes[id];
+                updateNativeVsProContainers();
+            }
+        });
+
+        document.addEventListener('keydown', function (ev) {
+            if ((ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 'k') {
+                ev.preventDefault();
+                if (proState.cmdOpen) closeCmdPalette();
+                else openCmdPalette();
+                return;
+            }
+            if (!proState.cmdOpen) return;
+            var matches = window._ncCmdMatches || [];
+            if (ev.key === 'Escape') { closeCmdPalette(); }
+            else if (ev.key === 'ArrowDown' && matches.length) { ev.preventDefault(); proState.cmdIdx = (proState.cmdIdx + 1) % matches.length; renderCmdPaletteList(); }
+            else if (ev.key === 'ArrowUp' && matches.length) { ev.preventDefault(); proState.cmdIdx = (proState.cmdIdx - 1 + matches.length) % matches.length; renderCmdPaletteList(); }
+            else if (ev.key === 'Enter' && matches.length) { ev.preventDefault(); execCmdIdx(proState.cmdIdx); }
+        });
+    }
+
     function initSeventhCategory() {
         var isLoginScreen = !!(document.body && document.body.classList.contains('login'));
         var pName = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
@@ -675,7 +1306,6 @@
         }
         if (document.documentElement) document.documentElement.style.visibility = '';
 
-        // Clear tab authorization whenever the user signs out
         document.addEventListener('click', function (ev) {
             var a = ev.target && ev.target.closest ? ev.target.closest('a') : null;
             if (a && a.getAttribute('href') && a.getAttribute('href').toLowerCase().indexOf('logout') >= 0) {
@@ -694,27 +1324,13 @@
 
         if (byId('LeftMenuSvllAdvanced')) return;
 
-        // 1. Add 7th Category Icon Button ("Neon Access")
         var lbBtn = document.createElement('div');
         lbBtn.id = 'LeftMenuSvllAdvanced';
         lbBtn.tabIndex = 0;
         lbBtn.className = 'lbbutton';
-        lbBtn.title = 'NeonCentral Team Access & Controls';
-        lbBtn.innerHTML =
-            '<div class="lbtg svll-lb7">' +
-            '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>' +
-            '<circle cx="9" cy="7" r="4" stroke="#38bdf8"></circle>' +
-            '<path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke="#10b981"></path>' +
-            '<path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="#10b981"></path>' +
-            '</svg>' +
-            '<span class="svll-lb7-lbl">Neon Access</span>' +
-            '</div>';
         lbBtn.onmouseup = function (e) { window.go(70, e); };
-        lbBtn.onkeypress = function (e) { if (e.key === 'Enter') window.go(70); };
         leftbar.appendChild(lbBtn);
 
-        // 2. Add 7th Category Tab in Top Bar Menu (#MainMenuSpan)
         if (mainMenuTable && mainMenuTable.rows && mainMenuTable.rows[0]) {
             var row = mainMenuTable.rows[0];
             var endCell = row.querySelector('.topbar_td_end');
@@ -724,20 +1340,18 @@
             td.className = 'topbar_td style3x';
             td.innerText = 'Neon Access';
             td.onmouseup = function (e) { window.go(70, e); };
-            td.onkeypress = function (e) { if (e.key === 'Enter') window.go(70); };
             if (endCell) row.insertBefore(td, endCell);
             else row.appendChild(td);
         }
 
-        // 3. Create Panel #p70 inside #column_l + top-level modals on document.body
         var p70 = document.createElement('div');
         p70.id = 'p70';
         p70.style.display = 'none';
         p70.innerHTML = buildPanelHtml();
         col.appendChild(p70);
         ensureBodyModals();
+        mountProShellDom();
 
-        // 3b. Unified capture+direct action handler for Team Members / Team Groups row buttons
         document.addEventListener('click', function (ev) {
             if (!ev || ev._ncHandled) return;
             var tgt = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
@@ -751,8 +1365,8 @@
             handleNcActionButton(btn);
         }, true);
 
-        // 4. Wrap window.go cleanly so built-in views 1..6 and 70 interoperate seamlessly
         var origGo = window.go;
+        proState.origGo = origGo;
         window.go = function (x, event) {
             if (event && ((event.which === 3) || (event.button === 2))) return;
 
@@ -772,26 +1386,8 @@
                 }
                 if (p70El) p70El.style.display = '';
                 try { window.xxcurrentView = 70; } catch (e) { }
-
-                var mainBars = ['MainMenuMyDevices', 'MainMenuMyAccount', 'MainMenuMyEvents', 'MainMenuMyFiles', 'MainMenuMyUsers', 'MainMenuMyServer'];
-                mainBars.forEach(function (id) {
-                    var el = byId(id);
-                    if (el) { el.classList.remove('fullselect'); el.classList.remove('semiselect'); }
-                });
-                var leftBars = ['LeftMenuMyDevices', 'LeftMenuMyAccount', 'LeftMenuMyEvents', 'LeftMenuMyFiles', 'LeftMenuMyUsers', 'LeftMenuMyServer'];
-                leftBars.forEach(function (id) {
-                    var el = byId(id);
-                    if (el) { el.classList.remove('lbbuttonsel'); el.classList.remove('lbbuttonsel2'); }
-                });
                 if (lb7) { lb7.classList.remove('lbbuttonsel'); lb7.classList.add('lbbuttonsel2'); }
                 if (mm7) { mm7.classList.add('fullselect'); }
-
-                ['MainSubMenuSpan', 'MeshSubMenuSpan', 'UserSubMenuSpan', 'ServerSubMenuSpan', 'UsersSubMenuSpan', 'EventsSubMenuSpan'].forEach(function (id) {
-                    var el = byId(id);
-                    if (el) el.style.display = 'none';
-                });
-                var dummy = byId('UserDummyMenuSpan');
-                if (dummy) dummy.style.display = (typeof webPageFullScreen !== 'undefined' && webPageFullScreen) ? '' : 'none';
 
                 try {
                     if (window.location && window.history && window.history.replaceState) {
@@ -802,6 +1398,7 @@
                 window.svllAdv.syncDirectory(true);
                 refreshPanelState(true);
                 startP70AutoRefresh();
+                renderProShell(true);
                 return;
             }
 
@@ -810,7 +1407,14 @@
             if (lb7) { lb7.classList.remove('lbbuttonsel'); lb7.classList.remove('lbbuttonsel2'); }
             if (mm7) { mm7.classList.remove('fullselect'); mm7.classList.remove('semiselect'); }
 
-            return origGo.apply(this, arguments);
+            var res = origGo.apply(this, arguments);
+            if (x === 1 && proState.route === 'multi') {
+                // Keep multi-desktop native host
+            } else if (x === 1) {
+                proState.route = proState.lastPrimary || 'overview';
+            }
+            renderProShell(true);
+            return res;
         };
 
         try {
@@ -820,6 +1424,9 @@
         } catch (e) { }
 
         syncRoleExperience();
+        setTimeout(syncRoleExperience, 150);
+        setTimeout(syncRoleExperience, 450);
+        setTimeout(syncRoleExperience, 900);
         setInterval(syncRoleExperience, 1500);
     }
 
@@ -1958,6 +2565,7 @@
             var v = (byId('ncCustomBrandInput').value || '').trim() || 'NeonCentral';
             try { localStorage.setItem('nc_brand_title', v); } catch (e) { }
             applyNeonCentralBranding();
+            renderProShell(true);
             flashMsg('Brand updated to "' + v + '"');
         },
         setTheme: function (mode) {
@@ -1967,6 +2575,7 @@
                 if (typeof setNightMode === 'function') setNightMode();
             } catch (e) { }
             refreshPanelState(false);
+            renderProShell(true);
             flashMsg('Theme switched to ' + (mode === '1' ? 'Dark Mode' : mode === '2' ? 'Light Mode' : 'Auto'));
         },
         setLayout: function (mode) {
@@ -1975,6 +2584,7 @@
             } catch (e) { }
             window.go(70);
             refreshPanelState(false);
+            renderProShell(true);
             flashMsg('Navigation layout updated');
         },
         toggleFooter: function () {
@@ -1994,19 +2604,19 @@
             flashMsg('Device tile OS Name visibility updated');
         },
         openDevicesView: function (viewIdx) {
-            try { localStorage.setItem('nc_fleet_cards', '0'); } catch (e) { }
+            if (viewIdx != null && Number(viewIdx) > 1) {
+                proState.route = 'multi';
+            } else {
+                proState.route = 'devices';
+            }
             window.go(1);
             try { if (typeof onDeviceViewChange === 'function') onDeviceViewChange(viewIdx); } catch (e) { }
-            syncRoleExperience();
+            renderProShell(true);
         },
         toggleFleetViewMode: function () {
-            try {
-                var next = isCardsModeEnabled() ? '0' : '1';
-                localStorage.setItem('nc_fleet_cards', next);
-            } catch (e) { }
-            lastRoleSig = '';
-            lastFleetCardsSig = '';
-            syncRoleExperience();
+            proState.deviceViewMode = (proState.deviceViewMode === 'cards') ? 'table' : 'cards';
+            try { localStorage.setItem('nc_device_view_mode', proState.deviceViewMode); } catch (e) { }
+            renderProShell(true);
         },
         openNodeTab: function (nodeId, viewNum, autoConnect) {
             try {
@@ -2015,6 +2625,7 @@
                 } else if (typeof window.go === 'function') {
                     window.go(viewNum || 10);
                 }
+                renderProShell(true);
                 if (autoConnect && viewNum === 11) {
                     setTimeout(function () {
                         try {
@@ -2057,11 +2668,13 @@
                 }
             } catch (e) { }
             refreshPanelState(false);
+            renderProShell(true);
             flashMsg('Remote Desktop profile: ' + prof.label);
         },
         resetUiDefaults: function () {
             try {
                 localStorage.removeItem('nc_brand_title');
+                applyProAccent('cobalt');
                 if (typeof putstore === 'function') {
                     putstore('nightMode', '1');
                     putstore('footerBar', '1');
@@ -2072,6 +2685,7 @@
             } catch (e) { }
             window.go(70);
             refreshPanelState(true);
+            renderProShell(true);
             flashMsg('Reset to NeonCentral defaults');
         }
     };
