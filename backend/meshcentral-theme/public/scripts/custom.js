@@ -1,7 +1,7 @@
 /* ============================================================================
-   SVLL IT Fleet Support — MeshCentral (:8086) 7th Category Extension
-   Injects "Advanced & UI Controls" (#LeftMenuSvllAdvanced / #MainMenuSvllAdvanced
-   / panel #p70) cleanly via scripts/custom.js without modifying core files.
+   NeonCentral (:8086) — Redesigned UI + Team Groups & Approved Access Center
+   Upgrade-safe extension loaded via public/scripts/custom.js on both Login &
+   Main Console pages without modifying core MeshCentral source files.
    ============================================================================ */
 (function () {
     'use strict';
@@ -13,7 +13,7 @@
         }
     } catch (e) { }
 
-    // Fast JPEG + 87.5% LAN scaling profiles to minimize MeshAgent CPU/RAM & remote lag
+    // Fast JPEG + 87.5% LAN scaling profiles to minimize Agent CPU/RAM & remote lag
     var DESKTOP_PROFILES = {
         turbo: { agentencoding: 1, quality: 40, scaling: 896, framerate: 35, label: 'Turbo Low-CPU (JPEG 87.5%)' },
         balanced: { agentencoding: 1, quality: 50, scaling: 1024, framerate: 50, label: 'Balanced Sharp (JPEG 100%)' },
@@ -58,46 +58,132 @@
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function byId(id) {
         return document.getElementById(id);
     }
 
+    function getBrandTitle() {
+        try {
+            return (localStorage.getItem('nc_brand_title') || '').trim() || 'NeonCentral';
+        } catch (e) {
+            return 'NeonCentral';
+        }
+    }
+
+    function applyNeonCentralBranding() {
+        var brand = getBrandTitle();
+        try {
+            if (document.title && /MeshCentral|SVLL IT Fleet/i.test(document.title)) {
+                document.title = document.title
+                    .replace(/SVLL IT Fleet Support\s*\(MeshCentral\)/gi, brand)
+                    .replace(/SVLL IT Fleet Support/gi, brand)
+                    .replace(/MeshCentral/gi, brand);
+            } else if (document.body && !document.body.classList.contains('login')) {
+                document.title = brand + ' — Team Remote Console';
+            }
+        } catch (e) { }
+
+        var titleEl = document.querySelector('#masthead .title');
+        if (titleEl && (/MeshCentral|SVLL IT Fleet Support/i.test(titleEl.textContent || '') || titleEl.dataset.ncApplied)) {
+            titleEl.textContent = brand;
+            titleEl.dataset.ncApplied = '1';
+        }
+
+        // Clean Login page branding
+        if (document.body && document.body.classList.contains('login')) {
+            var wt = byId('welcomeText');
+            if (wt && /MeshCentral/i.test(wt.textContent || '')) {
+                wt.innerHTML = 'Connect securely to your approved office or branch workstations through <strong>' + esc(brand) + '</strong>. Team members sign in with their assigned User ID and password to access admin-approved computers.';
+            }
+            var lp = byId('loginpanel');
+            if (lp && !byId('ncLoginBadge')) {
+                var badge = document.createElement('div');
+                badge.id = 'ncLoginBadge';
+                badge.className = 'nc-badge-brand';
+                badge.textContent = brand.toUpperCase() + ' · TEAM REMOTE ACCESS';
+                lp.insertBefore(badge, lp.firstChild);
+            }
+            var footerEl = byId('flink');
+            if (footerEl && /MeshCentral/i.test(footerEl.innerHTML || '')) {
+                footerEl.innerHTML = footerEl.innerHTML.replace(/MeshCentral/gi, esc(brand));
+            }
+        }
+    }
+
+    function isMasterAdminUser() {
+        try {
+            if (typeof userinfo === 'undefined' || !userinfo) return false;
+            return (userinfo.siteadmin === -1 || userinfo.siteadmin === 0xFFFFFFFF || (userinfo.siteadmin & 2) !== 0);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function sendWs(payload) {
+        try {
+            if (typeof meshserver !== 'undefined' && meshserver && typeof meshserver.send === 'function') {
+                meshserver.send(payload);
+                return true;
+            }
+        } catch (e) { }
+        return false;
+    }
+
+    function describeRights(r) {
+        if (r == null) return 'No Access';
+        var ur = r >>> 0;
+        if (ur === 0xFFFFFFFF) return 'Full Admin';
+        if ((r & 8) === 0) return 'Limited Info';
+        var parts = [];
+        if ((r & 65536) === 0) parts.push((r & 256) !== 0 ? 'View Only' : 'Desktop');
+        if ((r & 512) === 0) parts.push('Shell');
+        if ((r & 1024) === 0) parts.push('Files');
+        if ((r & 262144) !== 0 || (r & 64) !== 0) parts.push('Power');
+        return parts.length ? parts.join(' + ') : 'Remote';
+    }
+
+    var activeSubTab = 'users';
+    var selectedTargetId = '';
+    var selectedGroupId = '';
+    var p70RefreshTimer = null;
+
     function initSeventhCategory() {
+        applyNeonCentralBranding();
+
         var leftbar = byId('page_leftbar');
         var col = byId('column_l');
         var mainMenuTable = byId('MainMenuSpan');
         if (!leftbar || !col || typeof window.go !== 'function') {
-            return; // Not on main console page (e.g. login2, player, sharing)
+            return; // Login / standalone screen
         }
 
         if (byId('LeftMenuSvllAdvanced')) return;
 
-        // 1. Add 7th Category Icon Button on #page_leftbar
+        // 1. Add 7th Category Icon Button ("Neon Access")
         var lbBtn = document.createElement('div');
         lbBtn.id = 'LeftMenuSvllAdvanced';
         lbBtn.tabIndex = 0;
         lbBtn.className = 'lbbutton';
-        lbBtn.title = 'Advanced Features & Appearance';
+        lbBtn.title = 'NeonCentral Team Access & Controls';
         lbBtn.innerHTML =
             '<div class="lbtg svll-lb7">' +
             '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
-            '<line x1="4" y1="6" x2="20" y2="6"></line>' +
-            '<circle cx="9" cy="6" r="2.2" fill="#38bdf8" stroke="#38bdf8"></circle>' +
-            '<line x1="4" y1="12" x2="20" y2="12"></line>' +
-            '<circle cx="15" cy="12" r="2.2" fill="#10b981" stroke="#10b981"></circle>' +
-            '<line x1="4" y1="18" x2="20" y2="18"></line>' +
-            '<circle cx="10" cy="18" r="2.2" fill="#8b5cf6" stroke="#8b5cf6"></circle>' +
+            '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>' +
+            '<circle cx="9" cy="7" r="4" stroke="#38bdf8"></circle>' +
+            '<path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke="#10b981"></path>' +
+            '<path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="#10b981"></path>' +
             '</svg>' +
-            '<span class="svll-lb7-lbl">Advanced</span>' +
+            '<span class="svll-lb7-lbl">Neon Access</span>' +
             '</div>';
         lbBtn.onmouseup = function (e) { window.go(70, e); };
         lbBtn.onkeypress = function (e) { if (e.key === 'Enter') window.go(70); };
         leftbar.appendChild(lbBtn);
 
-        // 2. Add 7th Category Tab in Top Bar Menu (#MainMenuSpan) for Stack/Top-bar mode
+        // 2. Add 7th Category Tab in Top Bar Menu (#MainMenuSpan)
         if (mainMenuTable && mainMenuTable.rows && mainMenuTable.rows[0]) {
             var row = mainMenuTable.rows[0];
             var endCell = row.querySelector('.topbar_td_end');
@@ -105,7 +191,7 @@
             td.id = 'MainMenuSvllAdvanced';
             td.tabIndex = 0;
             td.className = 'topbar_td style3x';
-            td.innerText = 'Advanced';
+            td.innerText = 'Neon Access';
             td.onmouseup = function (e) { window.go(70, e); };
             td.onkeypress = function (e) { if (e.key === 'Enter') window.go(70); };
             if (endCell) row.insertBefore(td, endCell);
@@ -119,7 +205,7 @@
         p70.innerHTML = buildPanelHtml();
         col.appendChild(p70);
 
-        // 4. Wrap window.go cleanly so tabs 1..6 and 70 interoperate seamlessly
+        // 4. Wrap window.go cleanly so built-in views 1..6 and 70 interoperate seamlessly
         var origGo = window.go;
         window.go = function (x, event) {
             if (event && ((event.which === 3) || (event.button === 2))) return;
@@ -167,10 +253,16 @@
                     }
                 } catch (e) { }
 
+                if (isMasterAdminUser()) {
+                    sendWs({ action: 'users' });
+                    sendWs({ action: 'usergroups' });
+                }
                 refreshPanelState();
+                startP70AutoRefresh();
                 return;
             }
 
+            stopP70AutoRefresh();
             if (p70El) p70El.style.display = 'none';
             if (lb7) { lb7.classList.remove('lbbuttonsel'); lb7.classList.remove('lbbuttonsel2'); }
             if (mm7) { mm7.classList.remove('fullselect'); mm7.classList.remove('semiselect'); }
@@ -178,12 +270,28 @@
             return origGo.apply(this, arguments);
         };
 
-        // Re-check if URL requested ?viewmode=70 on load
         try {
             if (window.location.search && window.location.search.indexOf('viewmode=70') >= 0) {
-                setTimeout(function () { window.go(70); }, 250);
+                setTimeout(function () { window.go(70); }, 300);
             }
         } catch (e) { }
+    }
+
+    function startP70AutoRefresh() {
+        stopP70AutoRefresh();
+        p70RefreshTimer = setInterval(function () {
+            var p70El = byId('p70');
+            if (p70El && p70El.style.display !== 'none') {
+                refreshDynamicTables();
+            }
+        }, 1800);
+    }
+
+    function stopP70AutoRefresh() {
+        if (p70RefreshTimer) {
+            clearInterval(p70RefreshTimer);
+            p70RefreshTimer = null;
+        }
     }
 
     function buildPanelHtml() {
@@ -191,22 +299,142 @@
             '<div class="svll-adv-wrap">' +
             '<div class="svll-adv-header">' +
             '<div>' +
-            '<h1>Advanced Features &amp; Workspace Controls</h1>' +
-            '<p>Theme switching, layout toggles, fleet shortcuts &amp; SVLL Command Center bridge</p>' +
+            '<h1 id="ncPanelHeading">NeonCentral — Team Access &amp; System Control</h1>' +
+            '<p>Manage team groups, create user IDs &amp; passwords, assign approved computers, and customize appearance</p>' +
             '</div>' +
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
             '<span id="svllAdvStatusPill" class="svll-adv-pill">Obsidian Dark Active</span>' +
+            '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
+            '</div>' +
             '</div>' +
 
-            '<div class="svll-adv-grid">' +
+            '<div class="svll-adv-stats" style="margin-bottom:14px;">' +
+            '<div class="svll-stat"><span class="svll-stat-k">Signed-In Account</span><strong id="svllStatUser">-</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Total Computers</span><strong id="svllStatNodes">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Online Right Now</span><strong id="svllStatOnline" style="color:#34d399">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Team Members</span><strong id="svllStatUsers">0</strong></div>' +
+            '<div class="svll-stat"><span class="svll-stat-k">Team Groups</span><strong id="svllStatUGroups">0</strong></div>' +
+            '</div>' +
 
-            /* Card 1: Theme & Appearance */
+            '<div class="nc-tabs" id="ncSubTabs">' +
+            '<button type="button" class="nc-tab-btn active" data-nctab="users" onclick="window.svllAdv.switchSubTab(\'users\')">👤 Team User IDs &amp; Passwords</button>' +
+            '<button type="button" class="nc-tab-btn" data-nctab="groups" onclick="window.svllAdv.switchSubTab(\'groups\')">👥 Team Groups</button>' +
+            '<button type="button" class="nc-tab-btn" data-nctab="access" onclick="window.svllAdv.switchSubTab(\'access\')">🖥️ Approved Systems &amp; Permissions</button>' +
+            '<button type="button" class="nc-tab-btn" data-nctab="ui" onclick="window.svllAdv.switchSubTab(\'ui\')">🎨 Appearance &amp; Speed</button>' +
+            '</div>' +
+
+            /* SUB-PANEL 1: TEAM USER IDS & PASSWORDS (ADMIN ONLY) */
+            '<div id="ncSub-users" class="nc-subpanel active">' +
+            '<div class="svll-adv-grid">' +
             '<div class="svll-adv-card">' +
-            '<div class="svll-adv-card-head">' +
-            '<h3>Theme &amp; Appearance</h3>' +
-            '<span class="svll-adv-sub">Switches instantly across all panels</span>' +
+            '<div class="svll-adv-card-head"><h3>Create / Update Team Member Account</h3><span class="svll-adv-sub">Separate User ID &amp; Password (Sees Approved PCs Only)</span></div>' +
+            '<div class="nc-form-grid">' +
+            '<div class="nc-field"><label>User ID / Username</label><input id="ncNewUserId" placeholder="e.g. rahul.it" autocomplete="off"></div>' +
+            '<div class="nc-field"><label>Password (min 4 chars)</label><input id="ncNewUserPass" type="password" placeholder="Enter password" autocomplete="new-password"></div>' +
+            '<div class="nc-field"><label>Account Role</label><select id="ncNewUserRole"><option value="standard">Team User (Approved PCs Only)</option><option value="admin">Master Admin (Full Access)</option></select></div>' +
+            '<div class="nc-field"><label>Email (Optional)</label><input id="ncNewUserEmail" placeholder="optional@svll.in"></div>' +
+            '</div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.createUser()">+ Create Team User</button>' +
+            '<button type="button" onclick="window.svllAdv.resetSelectedUserPassword()">Update Password for Selected User</button>' +
+            '</div>' +
+            '</div>' +
+
+            '<div class="svll-adv-card svll-adv-wide">' +
+            '<div class="svll-adv-card-head"><h3>Team Members</h3><button type="button" onclick="window.svllAdv.syncDirectory()">↻ Sync List</button></div>' +
+            '<div class="nc-table-wrap"><table class="nc-table">' +
+            '<thead><tr><th>User ID</th><th>Role</th><th>Approved Computers</th><th>Status</th><th>Quick Actions</th></tr></thead>' +
+            '<tbody id="ncUsersBody"></tbody>' +
+            '</table></div>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+
+            /* SUB-PANEL 2: TEAM GROUPS (ADMIN ONLY) */
+            '<div id="ncSub-groups" class="nc-subpanel">' +
+            '<div class="svll-adv-grid">' +
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head"><h3>Create Team Group</h3><span class="svll-adv-sub">Group users to grant shared system permissions at once</span></div>' +
+            '<div class="nc-form-grid">' +
+            '<div class="nc-field"><label>Team Group Name</label><input id="ncGroupName" placeholder="e.g. Raipur Branch IT"></div>' +
+            '<div class="nc-field"><label>Description</label><input id="ncGroupDesc" placeholder="e.g. Branch desktop support team"></div>' +
+            '</div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.createTeamGroup()">+ Create Team Group</button>' +
+            '</div>' +
+            '</div>' +
+
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head"><h3>Assign Members to Team Group</h3><span class="svll-adv-sub">Users inherit every computer approved for the group</span></div>' +
+            '<div class="nc-form-grid">' +
+            '<div class="nc-field"><label>Select Team Group</label><select id="ncGroupSelect" onchange="window.svllAdv.onSelectGroupChange()"></select></div>' +
+            '<div class="nc-field"><label>Add Team User</label><select id="ncGroupAddUserSelect"></select></div>' +
+            '</div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" class="nc-btn-green" onclick="window.svllAdv.addMemberToGroup()">+ Add User to Team Group</button>' +
+            '<button type="button" onclick="window.svllAdv.openAccessForGroup()">Set Approved Systems for Group →</button>' +
+            '</div>' +
+            '</div>' +
+
+            '<div class="svll-adv-card svll-adv-wide">' +
+            '<div class="svll-adv-card-head"><h3>Existing Team Groups &amp; Members</h3><button type="button" onclick="window.svllAdv.syncDirectory()">↻ Refresh</button></div>' +
+            '<div class="nc-table-wrap"><table class="nc-table">' +
+            '<thead><tr><th>Team Group</th><th>Members</th><th>Approved Systems / Groups</th><th>Action</th></tr></thead>' +
+            '<tbody id="ncGroupsBody"></tbody>' +
+            '</table></div>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+
+            /* SUB-PANEL 3: APPROVED SYSTEMS & PERMISSIONS (ADMIN ONLY) */
+            '<div id="ncSub-access" class="nc-subpanel">' +
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head"><h3>Approve Which Systems a User or Team Group Can Access</h3><span class="svll-adv-sub">Select a target, choose permissions, and approve or revoke systems in 1 click</span></div>' +
+            '<div class="nc-form-grid">' +
+            '<div class="nc-field"><label>Target Team User or Team Group</label><select id="ncAccessTarget" onchange="window.svllAdv.onAccessTargetChange()"></select></div>' +
+            '<div class="nc-field"><label>Permission Preset</label><select id="ncPermPreset" onchange="window.svllAdv.applyPermPreset()">' +
+            '<option value="support">Support Standard (Screen + Shell + Files)</option>' +
+            '<option value="desktop">Remote Screen Only (Mouse/Keyboard, No Files/Shell)</option>' +
+            '<option value="view">View Screen Only (Read-Only, No Input)</option>' +
+            '<option value="full">Full Device Admin</option>' +
+            '</select></div>' +
+            '<div class="nc-field"><label>Search Systems / Device Groups</label><input id="ncSysSearch" placeholder="Filter by computer name..." oninput="window.svllAdv.renderSystemChecklist()"></div>' +
+            '</div>' +
+            '<div class="nc-check-grid">' +
+            '<label><input type="checkbox" id="ncPermDesktop" checked> Remote Screen</label>' +
+            '<label><input type="checkbox" id="ncPermViewOnly"> View Only (No Input)</label>' +
+            '<label><input type="checkbox" id="ncPermTerminal" checked> Terminal Shell</label>' +
+            '<label><input type="checkbox" id="ncPermFiles" checked> File Transfer</label>' +
+            '<label><input type="checkbox" id="ncPermPower" checked> Power / Wake</label>' +
+            '<label><input type="checkbox" id="ncPermFull"> Full Control</label>' +
+            '</div>' +
+            '<div class="svll-btn-row" style="margin-bottom:12px;">' +
+            '<button type="button" class="nc-btn-green" onclick="window.svllAdv.applySelectedSystems(true)">✓ Approve Checked Systems</button>' +
+            '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.applySelectedSystems(false)">✕ Revoke Checked Systems</button>' +
+            '<button type="button" onclick="window.svllAdv.toggleCheckAllSystems(true)">Check Visible</button>' +
+            '<button type="button" onclick="window.svllAdv.toggleCheckAllSystems(false)">Uncheck All</button>' +
+            '</div>' +
+            '<div style="font-size:12px;font-weight:800;margin:6px 0 4px;">Individual Computers (Approved per User / Team Group)</div>' +
+            '<div id="ncNodeChecklist" class="nc-sys-grid"></div>' +
+            '<div style="font-size:12px;font-weight:800;margin:14px 0 4px;">Entire Device Groups (Grants every computer inside the group)</div>' +
+            '<div id="ncMeshChecklist" class="nc-sys-grid"></div>' +
+            '</div>' +
+            '</div>' +
+
+            /* SUB-PANEL 4: APPEARANCE, BRANDING & SPEED (ALL USERS) */
+            '<div id="ncSub-ui" class="nc-subpanel">' +
+            '<div class="svll-adv-grid">' +
+            '<div class="svll-adv-card">' +
+            '<div class="svll-adv-card-head"><h3>NeonCentral Appearance &amp; Branding</h3><span class="svll-adv-sub">Easy instant UI customization</span></div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Custom Console Brand Name</strong><div class="svll-adv-hint">Updates title bar &amp; header immediately</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<input id="ncCustomBrandInput" style="width:170px;" value="NeonCentral">' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.saveBrandTitle()">Apply</button>' +
+            '</div>' +
             '</div>' +
             '<div class="svll-adv-row">' +
-            '<div><strong>Color Theme Mode</strong><div class="svll-adv-hint">Choose Obsidian Dark, Clean Daylight, or OS Browser Auto</div></div>' +
+            '<div><strong>Color Theme Mode</strong><div class="svll-adv-hint">Obsidian Dark, Clean Daylight, or Auto</div></div>' +
             '<div class="svll-seg" id="svllThemeSeg">' +
             '<button type="button" data-theme="1" onclick="window.svllAdv.setTheme(\'1\')">Dark Mode</button>' +
             '<button type="button" data-theme="2" onclick="window.svllAdv.setTheme(\'2\')">Light Mode</button>' +
@@ -214,7 +442,7 @@
             '</div>' +
             '</div>' +
             '<div class="svll-adv-row">' +
-            '<div><strong>Navigation Layout</strong><div class="svll-adv-hint">Left icon rail, top bar tabs, or centered fixed layout</div></div>' +
+            '<div><strong>Navigation Layout</strong><div class="svll-adv-hint">Left icon rail, top bar tabs, or centered</div></div>' +
             '<div class="svll-seg" id="svllLayoutSeg">' +
             '<button type="button" data-ui="1" onclick="window.svllAdv.setLayout(1)">Left Bar</button>' +
             '<button type="button" data-ui="2" onclick="window.svllAdv.setLayout(2)">Top Bar</button>' +
@@ -222,55 +450,18 @@
             '</div>' +
             '</div>' +
             '<div class="svll-adv-row">' +
-            '<div><strong>Bottom Footer Bar</strong><div class="svll-adv-hint">Show or hide the bottom organization status bar</div></div>' +
-            '<button type="button" id="svllToggleFooter" class="svll-switch" onclick="window.svllAdv.toggleFooter()">ON</button>' +
-            '</div>' +
-            '<div class="svll-adv-row">' +
-            '<div><strong>Show OS Name on Device Tiles</strong><div class="svll-adv-hint">Display OS label below hostnames in My Devices</div></div>' +
-            '<button type="button" id="svllToggleOsName" class="svll-switch" onclick="window.svllAdv.toggleOsNames()">OFF</button>' +
-            '</div>' +
-            '<div class="svll-adv-row">' +
-            '<div><strong>Browser Full Screen &amp; Engine</strong><div class="svll-adv-hint">Toggle fullscreen canvas or alternate Bootstrap 5 mode</div></div>' +
+            '<div><strong>Bottom Footer &amp; OS Labels</strong><div class="svll-adv-hint">Toggle footer bar &amp; OS captions on tiles</div></div>' +
             '<div class="svll-btn-row">' +
-            '<button type="button" onclick="window.svllAdv.toggleFullscreen()">Full Screen</button>' +
-            '<button type="button" onclick="window.svllAdv.toggleBootstrap()">Switch UI Mode</button>' +
+            '<button type="button" id="svllToggleFooter" class="svll-switch" onclick="window.svllAdv.toggleFooter()">ON</button>' +
+            '<button type="button" id="svllToggleOsName" class="svll-switch" onclick="window.svllAdv.toggleOsNames()">OFF</button>' +
             '</div>' +
             '</div>' +
             '</div>' +
 
-            /* Card 2: Fleet & View Productivity Toggles */
             '<div class="svll-adv-card">' +
-            '<div class="svll-adv-card-head">' +
-            '<h3>Fleet &amp; Power Tools</h3>' +
-            '<span class="svll-adv-sub">Quick group actions, live views &amp; tools</span>' +
-            '</div>' +
+            '<div class="svll-adv-card-head"><h3>Remote Speed &amp; Quick Tools</h3><span class="svll-adv-sub">Performance profiles &amp; relay portal</span></div>' +
             '<div class="svll-adv-row">' +
-            '<div><strong>Device List View Mode</strong><div class="svll-adv-hint">Switch how My Devices renders workstations</div></div>' +
-            '<div class="svll-btn-row">' +
-            '<button type="button" onclick="window.svllAdv.openDevicesView(1)">Grid Cards</button>' +
-            '<button type="button" onclick="window.svllAdv.openDevicesView(2)">Table List</button>' +
-            '<button type="button" onclick="window.svllAdv.openDevicesView(3)">Multi-Desktop</button>' +
-            '<button type="button" onclick="window.svllAdv.openDevicesView(4)">Map</button>' +
-            '</div>' +
-            '</div>' +
-            '<div class="svll-adv-row">' +
-            '<div><strong>Device Groups</strong><div class="svll-adv-hint">Expand or collapse all workstation groups at once</div></div>' +
-            '<div class="svll-btn-row">' +
-            '<button type="button" onclick="window.svllAdv.expandAll(1)">Expand All</button>' +
-            '<button type="button" onclick="window.svllAdv.expandAll(2)">Collapse All</button>' +
-            '<button type="button" onclick="window.svllAdv.createGroup()">+ New Group</button>' +
-            '</div>' +
-            '</div>' +
-            '<div class="svll-adv-row">' +
-            '<div><strong>Mesh Tools &amp; Utilities</strong><div class="svll-adv-hint">Launch CLI, TCP port router, or encrypted operator notes</div></div>' +
-            '<div class="svll-btn-row">' +
-            '<button type="button" onclick="window.svllAdv.openNotes()">Personal Notes</button>' +
-            '<button type="button" onclick="window.svllAdv.openMeshCmd()">MeshCmd CLI</button>' +
-            '<button type="button" onclick="window.svllAdv.openRouter()">Mesh Router</button>' +
-            '</div>' +
-            '</div>' +
-            '<div class="svll-adv-row">' +
-            '<div><strong>Remote Desktop Speed Profile</strong><div class="svll-adv-hint">Use fast JPEG encoding &amp; scaling instead of heavy WebP to eliminate remote lag</div></div>' +
+            '<div><strong>Remote Desktop Speed Profile</strong><div class="svll-adv-hint">Low-CPU JPEG streaming eliminates remote lag</div></div>' +
             '<div class="svll-seg" id="svllDeskProfileSeg">' +
             '<button type="button" data-prof="turbo" onclick="window.svllAdv.setDesktopProfile(\'turbo\')">Turbo Low-CPU</button>' +
             '<button type="button" data-prof="balanced" onclick="window.svllAdv.setDesktopProfile(\'balanced\')">Balanced 100%</button>' +
@@ -278,41 +469,25 @@
             '<button type="button" data-prof="webp" onclick="window.svllAdv.setDesktopProfile(\'webp\')">WebP Legacy</button>' +
             '</div>' +
             '</div>' +
-            '<div class="svll-adv-row" id="svllAdminServerRow">' +
-            '<div><strong>Server Diagnostics (Admin)</strong><div class="svll-adv-hint">Jump to live telemetry charts, server console, or session archive</div></div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Device List View Mode</strong><div class="svll-adv-hint">Switch My Devices layout</div></div>' +
             '<div class="svll-btn-row">' +
-            '<button type="button" onclick="window.go(40)">Server Stats</button>' +
-            '<button type="button" onclick="window.go(115)">Server Console</button>' +
-            '<button type="button" onclick="window.go(41)">Live Trace</button>' +
-            '<button type="button" onclick="window.go(52)">Recordings</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(1)">Grid Cards</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(2)">Table List</button>' +
+            '<button type="button" onclick="window.svllAdv.openDevicesView(3)">Multi-Desktop</button>' +
+            '</div>' +
+            '</div>' +
+            '<div class="svll-adv-row">' +
+            '<div><strong>Relay Panel (:5000) &amp; Agent Removal</strong><div class="svll-adv-hint">Open password-gated Agent Removal &amp; Ticket Console</div></div>' +
+            '<div class="svll-btn-row">' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open SVLL Control Panel (:5000)</button>' +
+            '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset Defaults</button>' +
+            '</div>' +
+            '</div>' +
             '</div>' +
             '</div>' +
             '</div>' +
 
-            /* Card 3: SVLL Integration & NEON Agent v2.0 Bridge */
-            '<div class="svll-adv-card svll-adv-wide">' +
-            '<div class="svll-adv-card-head">' +
-            '<h3>SVLL NEON Agent v2.0 &amp; Command Center Bridge (v1.6.2)</h3>' +
-            '<span class="svll-adv-sub" id="svllAdvMeta">Live Fleet Telemetry Connected · Low-CPU Mode</span>' +
-            '</div>' +
-            '<div class="svll-adv-stats">' +
-            '<div class="svll-stat"><span class="svll-stat-k">Signed-In Admin</span><strong id="svllStatUser">-</strong></div>' +
-            '<div class="svll-stat"><span class="svll-stat-k">Total Nodes</span><strong id="svllStatNodes">0</strong></div>' +
-            '<div class="svll-stat"><span class="svll-stat-k">Online Agents</span><strong id="svllStatOnline" style="color:#34d399">0</strong></div>' +
-            '<div class="svll-stat"><span class="svll-stat-k">Device Groups</span><strong id="svllStatGroups">0</strong></div>' +
-            '<div class="svll-stat"><span class="svll-stat-k">NEON / Theme</span><strong id="svllStatTheme">Dark</strong></div>' +
-            '</div>' +
-            '<div class="svll-adv-footer-actions">' +
-            '<div class="svll-btn-row">' +
-            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.openRelayPortal()">Open NEON Fleet Relay (:5000)</button>' +
-            '<button type="button" onclick="window.svllAdv.openDownloadUser()">Download Workstation v1.6.2</button>' +
-            '<button type="button" onclick="window.svllAdv.resetUiDefaults()">Reset UI to SVLL Defaults</button>' +
-            '</div>' +
-            '<span id="svllAdvToast" class="svll-adv-toast"></span>' +
-            '</div>' +
-            '</div>' +
-
-            '</div>' +
             '</div>'
         );
     }
@@ -323,16 +498,199 @@
         el.innerText = txt;
         el.style.opacity = '1';
         clearTimeout(el._t);
-        el._t = setTimeout(function () { el.style.opacity = '0'; }, 2400);
+        el._t = setTimeout(function () { el.style.opacity = '0'; }, 3000);
+    }
+
+    function buildRightsMask() {
+        var full = byId('ncPermFull') && byId('ncPermFull').checked;
+        if (full) return 0xFFFFFFFF;
+        var desktop = byId('ncPermDesktop') && byId('ncPermDesktop').checked;
+        var viewOnly = byId('ncPermViewOnly') && byId('ncPermViewOnly').checked;
+        var terminal = byId('ncPermTerminal') && byId('ncPermTerminal').checked;
+        var files = byId('ncPermFiles') && byId('ncPermFiles').checked;
+        var power = byId('ncPermPower') && byId('ncPermPower').checked;
+
+        var r = 8 | 16 | 128 | 16384 | 131072 | 1048576; // Remote Control base + details/notes/chat
+        if (!desktop && !viewOnly) r |= 65536; // No Desktop
+        if (viewOnly) r |= 256;
+        if (!terminal) r |= 512;
+        if (!files) r |= 1024;
+        if (power) r |= (64 | 262144);
+        r |= (2048 | 4194304 | 8388608); // Keep AMT/Registry/Software disabled unless Full Admin
+        return r;
+    }
+
+    function countApprovedDevicesForTarget(targetId) {
+        var cnt = 0;
+        var nMap = (typeof nodes !== 'undefined' && nodes) ? nodes : {};
+        var mMap = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+        Object.keys(nMap).forEach(function (nid) {
+            var n = nMap[nid];
+            if (n && n.links && n.links[targetId] != null) cnt++;
+        });
+        var meshCnt = 0;
+        Object.keys(mMap).forEach(function (mid) {
+            var m = mMap[mid];
+            if (m && m.links && m.links[targetId] != null) meshCnt++;
+        });
+        return { nodes: cnt, meshes: meshCnt };
+    }
+
+    function refreshDynamicTables() {
+        var admin = isMasterAdminUser();
+        var nMap = (typeof nodes !== 'undefined' && nodes) ? nodes : {};
+        var mMap = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+        var uMap = (typeof users !== 'undefined' && users) ? users : {};
+        var gMap = (typeof usergroups !== 'undefined' && usergroups) ? usergroups : {};
+
+        var allNodes = Object.keys(nMap);
+        var onlineNodes = allNodes.filter(function (k) { return nMap[k] && nMap[k].conn && (nMap[k].conn & 1) !== 0; });
+        var allUsers = Object.keys(uMap);
+        var allGroups = Object.keys(gMap);
+
+        if (byId('svllStatUser')) byId('svllStatUser').innerText = (typeof userinfo !== 'undefined' && userinfo && userinfo.name) ? userinfo.name : 'admin';
+        if (byId('svllStatNodes')) byId('svllStatNodes').innerText = String(allNodes.length);
+        if (byId('svllStatOnline')) byId('svllStatOnline').innerText = String(onlineNodes.length);
+        if (byId('svllStatUsers')) byId('svllStatUsers').innerText = String(allUsers.length);
+        if (byId('svllStatUGroups')) byId('svllStatUGroups').innerText = String(allGroups.length);
+
+        var tabsWrap = byId('ncSubTabs');
+        if (tabsWrap) {
+            Array.prototype.forEach.call(tabsWrap.querySelectorAll('button'), function (btn) {
+                var t = btn.getAttribute('data-nctab');
+                if (t !== 'ui') btn.style.display = admin ? '' : 'none';
+            });
+        }
+        if (!admin && activeSubTab !== 'ui') {
+            window.svllAdv.switchSubTab('ui');
+            return;
+        }
+        if (!admin) return;
+
+        // Render Team Members Table
+        var uBody = byId('ncUsersBody');
+        if (uBody) {
+            if (!allUsers.length) {
+                uBody.innerHTML = '<tr><td colspan="5">No team members found yet. Click Sync List or create one above.</td></tr>';
+            } else {
+                uBody.innerHTML = allUsers.sort().map(function (uid) {
+                    var u = uMap[uid];
+                    var sa = u.siteadmin || 0;
+                    var isAdm = (sa === -1 || sa === 0xFFFFFFFF || (sa & 2) !== 0);
+                    var isLocked = ((sa & 32) !== 0);
+                    var counts = countApprovedDevicesForTarget(u._id);
+                    var accessTxt = isAdm ? '<span class="nc-chip nc-chip-blue">All Systems (Admin)</span>'
+                        : '<span class="nc-chip nc-chip-green">' + counts.nodes + ' PCs, ' + counts.meshes + ' Groups</span>';
+                    return '<tr>' +
+                        '<td><strong>' + esc(u.name) + '</strong>' + (u.email ? '<br><span style="opacity:0.7;font-size:11px;">' + esc(u.email) + '</span>' : '') + '</td>' +
+                        '<td>' + (isAdm ? '<span class="nc-chip nc-chip-blue">Master Admin</span>' : '<span class="nc-chip nc-chip-muted">Team User</span>') + '</td>' +
+                        '<td>' + accessTxt + '</td>' +
+                        '<td>' + (isLocked ? '<span class="nc-chip nc-chip-red">Locked</span>' : '<span class="nc-chip nc-chip-green">Active</span>') + '</td>' +
+                        '<td class="svll-btn-row">' +
+                        '<button type="button" onclick="window.svllAdv.manageUserAccess(\'' + esc(u._id) + '\')">Approved PCs</button>' +
+                        '<button type="button" onclick="window.svllAdv.prefillUserPassword(\'' + esc(u.name) + '\')">Password</button>' +
+                        '<button type="button" onclick="window.svllAdv.toggleLockUser(\'' + esc(u._id) + '\')">' + (isLocked ? 'Unlock' : 'Lock') + '</button>' +
+                        (userinfo && u._id !== userinfo._id ? '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.deleteUser(\'' + esc(u._id) + '\',\'' + esc(u.name) + '\')">Delete</button>' : '') +
+                        '</td></tr>';
+                }).join('');
+            }
+        }
+
+        // Populate Group & User Selects
+        var gSel = byId('ncGroupSelect');
+        if (gSel) {
+            var curG = selectedGroupId || gSel.value;
+            gSel.innerHTML = allGroups.length
+                ? allGroups.map(function (gid) { return '<option value="' + esc(gid) + '">' + esc(gMap[gid].name) + '</option>'; }).join('')
+                : '<option value="">-- No Team Groups --</option>';
+            if (curG && gMap[curG]) gSel.value = curG;
+            selectedGroupId = gSel.value;
+        }
+        var gUserSel = byId('ncGroupAddUserSelect');
+        if (gUserSel) {
+            var prevGU = gUserSel.value;
+            gUserSel.innerHTML = allUsers.sort().map(function (uid) {
+                return '<option value="' + esc(uMap[uid].name) + '">' + esc(uMap[uid].name) + '</option>';
+            }).join('');
+            if (prevGU) gUserSel.value = prevGU;
+        }
+
+        // Render Team Groups Table
+        var gBody = byId('ncGroupsBody');
+        if (gBody) {
+            if (!allGroups.length) {
+                gBody.innerHTML = '<tr><td colspan="4">No team groups created yet. Create one on the left card.</td></tr>';
+            } else {
+                gBody.innerHTML = allGroups.map(function (gid) {
+                    var g = gMap[gid];
+                    var members = [];
+                    if (g.links) {
+                        Object.keys(g.links).forEach(function (lid) {
+                            if (lid.indexOf('user/') === 0) {
+                                var uname = (g.links[lid] && g.links[lid].name) || lid.split('/')[2] || lid;
+                                members.push({ id: lid, name: uname });
+                            }
+                        });
+                    }
+                    var counts = countApprovedDevicesForTarget(g._id);
+                    var memberHtml = members.length
+                        ? members.map(function (m) {
+                            return '<span class="nc-chip nc-chip-blue" style="margin:2px;">' + esc(m.name) +
+                                ' <a href="#" style="color:#ef4444;margin-left:4px;text-decoration:none;" onclick="window.svllAdv.removeMemberFromGroup(\'' + esc(g._id) + '\',\'' + esc(m.id) + '\');return false;">×</a></span>';
+                        }).join('')
+                        : '<span style="opacity:0.7;">No members yet</span>';
+                    return '<tr>' +
+                        '<td><strong>' + esc(g.name) + '</strong>' + (g.desc ? '<br><span style="opacity:0.7;font-size:11px;">' + esc(g.desc) + '</span>' : '') + '</td>' +
+                        '<td>' + memberHtml + '</td>' +
+                        '<td><span class="nc-chip nc-chip-green">' + counts.nodes + ' PCs, ' + counts.meshes + ' Groups</span></td>' +
+                        '<td class="svll-btn-row">' +
+                        '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.manageUserAccess(\'' + esc(g._id) + '\')">Approve PCs</button>' +
+                        '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.deleteTeamGroup(\'' + esc(g._id) + '\',\'' + esc(g.name) + '\')">Delete</button>' +
+                        '</td></tr>';
+                }).join('');
+            }
+        }
+
+        // Populate Approved Systems Target Select
+        var accSel = byId('ncAccessTarget');
+        if (accSel) {
+            var curT = selectedTargetId || accSel.value;
+            var opts = [];
+            if (allGroups.length) {
+                opts.push('<optgroup label="Team Groups">');
+                allGroups.forEach(function (gid) {
+                    opts.push('<option value="' + esc(gMap[gid]._id) + '">👥 Team Group: ' + esc(gMap[gid].name) + '</option>');
+                });
+                opts.push('</optgroup>');
+            }
+            if (allUsers.length) {
+                opts.push('<optgroup label="Individual Team Users">');
+                allUsers.sort().forEach(function (uid) {
+                    var u = uMap[uid];
+                    opts.push('<option value="' + esc(u._id) + '">👤 User: ' + esc(u.name) + '</option>');
+                });
+                opts.push('</optgroup>');
+            }
+            accSel.innerHTML = opts.join('') || '<option value="">No users or groups</option>';
+            if (curT && (uMap[curT] || gMap[curT])) accSel.value = curT;
+            selectedTargetId = accSel.value;
+        }
+
+        window.svllAdv.renderSystemChecklist();
     }
 
     function refreshPanelState() {
+        applyNeonCentralBranding();
+
         var curTheme = '1';
         try { curTheme = typeof getstore === 'function' ? String(getstore('nightMode', '1')) : (localStorage.getItem('nightMode') || '1'); } catch (e) { }
         var isDark = document.body.classList.contains('night');
 
         var pill = byId('svllAdvStatusPill');
         if (pill) pill.innerText = isDark ? 'Obsidian Dark Active' : 'Clean Daylight Active';
+
+        var brandIn = byId('ncCustomBrandInput');
+        if (brandIn && document.activeElement !== brandIn) brandIn.value = getBrandTitle();
 
         var segTheme = byId('svllThemeSeg');
         if (segTheme) {
@@ -364,12 +722,6 @@
             osBtn.classList.toggle('on', realChk.checked);
         }
 
-        var srvRow = byId('svllAdminServerRow');
-        if (srvRow) {
-            var isServerAdmin = (typeof userinfo !== 'undefined' && userinfo && (userinfo.siteadmin === -1 || userinfo.siteadmin === 0xFFFFFFFF || (userinfo.siteadmin & 1) !== 0));
-            srvRow.style.display = isServerAdmin ? '' : 'none';
-        }
-
         var profSeg = byId('svllDeskProfileSeg');
         if (profSeg) {
             var activeProf = detectDesktopProfile();
@@ -378,20 +730,244 @@
             });
         }
 
-        try {
-            var nMap = (typeof nodes !== 'undefined' && nodes) ? nodes : {};
-            var mMap = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
-            var allNodes = Object.keys(nMap);
-            var onlineNodes = allNodes.filter(function (k) { return nMap[k] && nMap[k].conn && (nMap[k].conn & 1) !== 0; });
-            if (byId('svllStatUser')) byId('svllStatUser').innerText = (typeof userinfo !== 'undefined' && userinfo && userinfo.name) ? userinfo.name : 'admin';
-            if (byId('svllStatNodes')) byId('svllStatNodes').innerText = String(allNodes.length);
-            if (byId('svllStatOnline')) byId('svllStatOnline').innerText = String(onlineNodes.length);
-            if (byId('svllStatGroups')) byId('svllStatGroups').innerText = String(Object.keys(mMap).length);
-            if (byId('svllStatTheme')) byId('svllStatTheme').innerText = isDark ? 'Dark' : 'Light';
-        } catch (e) { }
+        refreshDynamicTables();
     }
 
     window.svllAdv = {
+        switchSubTab: function (tab) {
+            activeSubTab = tab;
+            var tabsWrap = byId('ncSubTabs');
+            if (tabsWrap) {
+                Array.prototype.forEach.call(tabsWrap.querySelectorAll('button'), function (b) {
+                    b.classList.toggle('active', b.getAttribute('data-nctab') === tab);
+                });
+            }
+            ['users', 'groups', 'access', 'ui'].forEach(function (k) {
+                var p = byId('ncSub-' + k);
+                if (p) p.classList.toggle('active', k === tab);
+            });
+            refreshPanelState();
+        },
+        syncDirectory: function () {
+            sendWs({ action: 'users' });
+            sendWs({ action: 'usergroups' });
+            setTimeout(refreshDynamicTables, 400);
+            flashMsg('Directory synced');
+        },
+        createUser: function () {
+            var uname = (byId('ncNewUserId').value || '').trim();
+            var pass = byId('ncNewUserPass').value || '';
+            var role = byId('ncNewUserRole').value;
+            var email = (byId('ncNewUserEmail').value || '').trim();
+            if (!uname) { alert('Enter a User ID.'); return; }
+            if (pass.length < 4) { alert('Password must be at least 4 characters.'); return; }
+
+            sendWs({
+                action: 'adduser',
+                username: uname,
+                email: email,
+                pass: pass,
+                resetNextLogin: false,
+                randomPassword: false,
+                removeEvents: false
+            });
+            flashMsg('Creating user "' + uname + '"...');
+            byId('ncNewUserPass').value = '';
+
+            setTimeout(function () {
+                sendWs({ action: 'users' });
+                setTimeout(function () {
+                    var uMap = (typeof users !== 'undefined' && users) ? users : {};
+                    var found = Object.keys(uMap).find(function (k) { return (uMap[k].name || '').toLowerCase() === uname.toLowerCase(); });
+                    if (found && role === 'admin') {
+                        sendWs({ action: 'edituser', id: uMap[found]._id, siteadmin: 0xFFFFFFFF });
+                    }
+                    if (found) selectedTargetId = uMap[found]._id;
+                    refreshDynamicTables();
+                    flashMsg('Team user "' + uname + '" ready! Approve computers in Approved Systems tab.');
+                }, 600);
+            }, 600);
+        },
+        prefillUserPassword: function (username) {
+            window.svllAdv.switchSubTab('users');
+            byId('ncNewUserId').value = username;
+            byId('ncNewUserPass').focus();
+            flashMsg('Enter new password for "' + username + '" and click Update Password');
+        },
+        resetSelectedUserPassword: function () {
+            var uname = (byId('ncNewUserId').value || '').trim();
+            var pass = byId('ncNewUserPass').value || '';
+            if (!uname || pass.length < 4) { alert('Enter User ID and new password (min 4 chars).'); return; }
+            var uMap = (typeof users !== 'undefined' && users) ? users : {};
+            var key = Object.keys(uMap).find(function (k) { return (uMap[k].name || '').toLowerCase() === uname.toLowerCase(); });
+            if (!key) { alert('User "' + uname + '" not found.'); return; }
+            sendWs({ action: 'changeuserpass', userid: uMap[key]._id, pass: pass, removeMultiFactor: false, resetNextLogin: false });
+            byId('ncNewUserPass').value = '';
+            flashMsg('Password updated for "' + uname + '"');
+        },
+        toggleLockUser: function (uid) {
+            var uMap = (typeof users !== 'undefined' && users) ? users : {};
+            var u = uMap[uid];
+            if (!u) return;
+            var sa = u.siteadmin || 0;
+            if ((sa & 32) === 0) sa += 32;
+            else sa -= 32;
+            sendWs({ action: 'edituser', id: uid, siteadmin: sa });
+            flashMsg(((sa & 32) !== 0 ? 'Locked ' : 'Unlocked ') + u.name);
+            setTimeout(function () { sendWs({ action: 'users' }); setTimeout(refreshDynamicTables, 400); }, 400);
+        },
+        deleteUser: function (uid, uname) {
+            if (!confirm('Delete team member "' + uname + '" permanently?')) return;
+            sendWs({ action: 'deleteuser', userid: uid, username: uname });
+            flashMsg('Deleted user "' + uname + '"');
+            setTimeout(function () { sendWs({ action: 'users' }); setTimeout(refreshDynamicTables, 400); }, 400);
+        },
+        createTeamGroup: function () {
+            var name = (byId('ncGroupName').value || '').trim();
+            var desc = (byId('ncGroupDesc').value || '').trim();
+            if (!name) { alert('Enter a Team Group name.'); return; }
+            sendWs({ action: 'createusergroup', name: name, desc: desc });
+            byId('ncGroupName').value = '';
+            byId('ncGroupDesc').value = '';
+            flashMsg('Created Team Group "' + name + '"');
+            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(refreshDynamicTables, 500); }, 500);
+        },
+        deleteTeamGroup: function (ugrpid, gname) {
+            if (!confirm('Delete Team Group "' + gname + '"?')) return;
+            sendWs({ action: 'deleteusergroup', ugrpid: ugrpid });
+            flashMsg('Deleted Team Group "' + gname + '"');
+            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(refreshDynamicTables, 400); }, 400);
+        },
+        onSelectGroupChange: function () {
+            selectedGroupId = byId('ncGroupSelect').value;
+        },
+        addMemberToGroup: function () {
+            var ugrpid = byId('ncGroupSelect').value;
+            var uname = byId('ncGroupAddUserSelect').value;
+            if (!ugrpid || !uname) { alert('Select both a Team Group and a User.'); return; }
+            sendWs({ action: 'addusertousergroup', ugrpid: ugrpid, usernames: [uname] });
+            flashMsg('Added "' + uname + '" to Team Group');
+            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(refreshDynamicTables, 450); }, 450);
+        },
+        removeMemberFromGroup: function (ugrpid, userid) {
+            sendWs({ action: 'removeuserfromusergroup', ugrpid: ugrpid, userid: userid });
+            flashMsg('Removed member from Team Group');
+            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(refreshDynamicTables, 450); }, 450);
+        },
+        openAccessForGroup: function () {
+            var ugrpid = byId('ncGroupSelect').value;
+            if (ugrpid) selectedTargetId = ugrpid;
+            window.svllAdv.switchSubTab('access');
+        },
+        manageUserAccess: function (targetId) {
+            selectedTargetId = targetId;
+            window.svllAdv.switchSubTab('access');
+        },
+        onAccessTargetChange: function () {
+            selectedTargetId = byId('ncAccessTarget').value;
+            window.svllAdv.renderSystemChecklist();
+        },
+        applyPermPreset: function () {
+            var p = byId('ncPermPreset').value;
+            byId('ncPermFull').checked = (p === 'full');
+            byId('ncPermDesktop').checked = (p !== 'none');
+            byId('ncPermViewOnly').checked = (p === 'view');
+            byId('ncPermTerminal').checked = (p === 'support' || p === 'full');
+            byId('ncPermFiles').checked = (p === 'support' || p === 'full');
+            byId('ncPermPower').checked = (p === 'support' || p === 'full');
+        },
+        renderSystemChecklist: function () {
+            var nEl = byId('ncNodeChecklist');
+            var mEl = byId('ncMeshChecklist');
+            if (!nEl || !mEl) return;
+
+            var targetId = selectedTargetId || (byId('ncAccessTarget') ? byId('ncAccessTarget').value : '');
+            var q = (byId('ncSysSearch') ? byId('ncSysSearch').value : '').toLowerCase();
+            var nMap = (typeof nodes !== 'undefined' && nodes) ? nodes : {};
+            var mMap = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+
+            var nKeys = Object.keys(nMap).sort(function (a, b) {
+                return String(nMap[a].name || '').localeCompare(String(nMap[b].name || ''));
+            });
+            var nHtml = [];
+            nKeys.forEach(function (nid) {
+                var n = nMap[nid];
+                if (q && String(n.name || '').toLowerCase().indexOf(q) < 0) return;
+                var link = (n.links && targetId && n.links[targetId] != null) ? n.links[targetId] : null;
+                var approved = (link != null);
+                var meshName = (mMap[n.meshid] && mMap[n.meshid].name) ? mMap[n.meshid].name : 'Group';
+                nHtml.push(
+                    '<label class="nc-sys-item ' + (approved ? 'approved' : '') + '">' +
+                    '<span style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+                    '<input type="checkbox" class="nc-node-chk" value="' + esc(n._id) + '">' +
+                    '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>' + esc(n.name) + '</strong><br><span style="font-size:11px;opacity:0.75;">' + esc(meshName) + '</span></span>' +
+                    '</span>' +
+                    '<span class="nc-chip ' + (approved ? 'nc-chip-green' : 'nc-chip-muted') + '">' + (approved ? esc(describeRights(link.rights)) : 'Not Approved') + '</span>' +
+                    '</label>'
+                );
+            });
+            nEl.innerHTML = nHtml.join('') || '<div style="opacity:0.7;font-size:12px;">No matching computers.</div>';
+
+            var mKeys = Object.keys(mMap);
+            var mHtml = [];
+            mKeys.forEach(function (mid) {
+                var m = mMap[mid];
+                if (q && String(m.name || '').toLowerCase().indexOf(q) < 0) return;
+                var link = (m.links && targetId && m.links[targetId] != null) ? m.links[targetId] : null;
+                var approved = (link != null);
+                mHtml.push(
+                    '<label class="nc-sys-item ' + (approved ? 'approved' : '') + '">' +
+                    '<span style="display:flex;align-items:center;gap:8px;">' +
+                    '<input type="checkbox" class="nc-mesh-chk" value="' + esc(m._id) + '">' +
+                    '<span><strong>' + esc(m.name) + '</strong><br><span style="font-size:11px;opacity:0.75;">Entire Device Group</span></span>' +
+                    '</span>' +
+                    '<span class="nc-chip ' + (approved ? 'nc-chip-green' : 'nc-chip-muted') + '">' + (approved ? esc(describeRights(link.rights)) : 'Not Approved') + '</span>' +
+                    '</label>'
+                );
+            });
+            mEl.innerHTML = mHtml.join('') || '<div style="opacity:0.7;font-size:12px;">No matching device groups.</div>';
+        },
+        toggleCheckAllSystems: function (checked) {
+            Array.prototype.forEach.call(document.querySelectorAll('.nc-node-chk, .nc-mesh-chk'), function (c) {
+                c.checked = !!checked;
+            });
+        },
+        applySelectedSystems: function (approve) {
+            var targetId = selectedTargetId || (byId('ncAccessTarget') ? byId('ncAccessTarget').value : '');
+            if (!targetId) { alert('Select a Team User or Team Group first.'); return; }
+            var rights = approve ? buildRightsMask() : 0;
+            var nMap = (typeof nodes !== 'undefined' && nodes) ? nodes : {};
+            var mMap = (typeof meshes !== 'undefined' && meshes) ? meshes : {};
+
+            var count = 0;
+            Array.prototype.forEach.call(document.querySelectorAll('.nc-node-chk:checked'), function (c) {
+                var n = nMap[c.value];
+                if (n) {
+                    sendWs({ action: 'adddeviceuser', nodeid: n._id, nodename: n.name, userids: [targetId], rights: rights, remove: !approve });
+                    count++;
+                }
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('.nc-mesh-chk:checked'), function (c) {
+                var m = mMap[c.value];
+                if (m) {
+                    if (approve) {
+                        sendWs({ action: 'addmeshuser', meshid: m._id, meshname: m.name, userids: [targetId], meshadmin: rights, remove: false });
+                    } else {
+                        sendWs({ action: 'removemeshuser', meshid: m._id, userid: targetId });
+                    }
+                    count++;
+                }
+            });
+            if (!count) { alert('Check one or more computers or device groups below.'); return; }
+            flashMsg((approve ? 'Approved ' : 'Revoked ') + count + ' system(s) for selected target');
+            setTimeout(refreshDynamicTables, 550);
+        },
+        saveBrandTitle: function () {
+            var v = (byId('ncCustomBrandInput').value || '').trim() || 'NeonCentral';
+            try { localStorage.setItem('nc_brand_title', v); } catch (e) { }
+            applyNeonCentralBranding();
+            flashMsg('Brand updated to "' + v + '"');
+        },
         setTheme: function (mode) {
             try {
                 if (typeof putstore === 'function') putstore('nightMode', mode);
@@ -425,43 +1001,15 @@
             refreshPanelState();
             flashMsg('Device tile OS Name visibility updated');
         },
-        toggleFullscreen: function () {
-            try { if (typeof toggleBrowserFullscreen === 'function') toggleBrowserFullscreen(); } catch (e) { }
-        },
-        toggleBootstrap: function () {
-            try { if (typeof toggleBootstrapUIMode === 'function') toggleBootstrapUIMode(); } catch (e) { }
-        },
         openDevicesView: function (viewIdx) {
             window.go(1);
             try { if (typeof onDeviceViewChange === 'function') onDeviceViewChange(viewIdx); } catch (e) { }
-        },
-        expandAll: function (mode) {
-            window.go(1);
-            try { if (typeof cmexpandaction === 'function') cmexpandaction(mode); } catch (e) { }
-        },
-        createGroup: function () {
-            try { if (typeof account_createMesh === 'function') account_createMesh(); } catch (e) { }
-        },
-        openNotes: function () {
-            try { if (typeof showNotes === 'function') showNotes(false); } catch (e) { }
-        },
-        openMeshCmd: function () {
-            try { if (typeof p10showMeshCmdDialog === 'function') p10showMeshCmdDialog(0); } catch (e) { }
-        },
-        openRouter: function () {
-            try { if (typeof p10showMeshRouterDialog === 'function') p10showMeshRouterDialog(); } catch (e) { }
         },
         openRelayPortal: function () {
             var base = window.location.hostname.indexOf('.ts.net') >= 0
                 ? ('https://' + window.location.hostname + ':8443')
                 : ('http://' + window.location.hostname + ':5000');
             window.open(base + '/panel', '_blank');
-        },
-        openDownloadUser: function () {
-            var base = window.location.hostname.indexOf('.ts.net') >= 0
-                ? ('https://' + window.location.hostname + ':8443')
-                : ('http://' + window.location.hostname + ':5000');
-            window.open(base + '/download/user', '_blank');
         },
         setDesktopProfile: function (key) {
             var prof = DESKTOP_PROFILES[key] || DESKTOP_PROFILES.turbo;
@@ -491,6 +1039,7 @@
         },
         resetUiDefaults: function () {
             try {
+                localStorage.removeItem('nc_brand_title');
                 if (typeof putstore === 'function') {
                     putstore('nightMode', '1');
                     putstore('footerBar', '1');
@@ -501,7 +1050,7 @@
             } catch (e) { }
             window.go(70);
             refreshPanelState();
-            flashMsg('UI & Remote Desktop reset to SVLL Turbo defaults');
+            flashMsg('Reset to NeonCentral defaults');
         }
     };
 

@@ -1030,3 +1030,206 @@ body.login #logincell a {
     }
 }
 
+/* ============================================================================
+   NeonCentral Branding & Team Access Center (#p70)
+   ============================================================================ */
+.nc-badge-brand {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(37, 99, 235, 0.25));
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.nc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.nc-tab-btn {
+    padding: 8px 14px !important;
+    border-radius: 9px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    background: #e2e8f0 !important;
+    color: #1e293b !important;
+    border: 1px solid #cbd5e1 !important;
+    cursor: pointer;
+}
+
+.night .nc-tab-btn {
+    background: #162442 !important;
+    color: #cbd5e1 !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+.nc-tab-btn.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+}
+
+.nc-subpanel {
+    display: none;
+}
+
+.nc-subpanel.active {
+    display: block;
+}
+
+.nc-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.nc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nc-field label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
+}
+
+.night .nc-field label {
+    color: #94a3b8;
+}
+
+.nc-field input,
+.nc-field select {
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 13px !important;
+}
+
+.night .nc-field input,
+.night .nc-field select {
+    border-color: rgba(148, 163, 184, 0.26) !important;
+    background: #080f1d !important;
+    color: #f8fafc !important;
+}
+
+.nc-table-wrap {
+    overflow-x: auto;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    margin-top: 8px;
+}
+
+.nc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.nc-table th {
+    text-align: left;
+    padding: 9px 12px;
+    background: rgba(148, 163, 184, 0.12);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.nc-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    vertical-align: middle;
+}
+
+.nc-table tr:last-child td {
+    border-bottom: none;
+}
+
+.nc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.nc-chip-green { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+.nc-chip-blue { background: rgba(56, 189, 248, 0.16); color: #0284c7; }
+.night .nc-chip-blue { color: #38bdf8; }
+.nc-chip-red { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+.nc-chip-muted { background: rgba(148, 163, 184, 0.16); color: #64748b; }
+.night .nc-chip-muted { color: #94a3b8; }
+
+.nc-check-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin: 8px 0 12px;
+}
+
+.nc-check-grid label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.nc-sys-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 4px 2px;
+}
+
+.nc-sys-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(148, 163, 184, 0.06);
+}
+
+.nc-sys-item.approved {
+    border-color: rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.nc-btn-danger {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #dc2626 !important;
+}
+
+.nc-btn-green {
+    background: #059669 !important;
+    color: #ffffff !important;
+    border-color: #059669 !important;
+}
+
+

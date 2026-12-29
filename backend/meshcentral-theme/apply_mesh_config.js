@@ -14,12 +14,18 @@ const cfg = JSON.parse(raw);
 if (cfg.domains && cfg.domains[''] && typeof cfg.domains[''] === 'object') {
     delete cfg.domains[''].nightMode;
     delete cfg.domains[''].nightmode;
+    cfg.domains[''].title = 'NeonCentral';
+    cfg.domains[''].title2 = 'Shree Vasu Logistics Limited';
+    cfg.domains[''].footer = 'Shree Vasu Logistics Limited &bull; NeonCentral Remote Access';
+    cfg.domains[''].newAccounts = false;
     cfg.domains[''].allowedOrigin = true;
 }
 
 if (!cfg.settings || typeof cfg.settings !== 'object') {
     cfg.settings = {};
 }
+cfg.settings.title = 'NeonCentral (SVLL)';
+cfg.settings.title2 = 'Shree Vasu Logistics Limited';
 // Enable WebRTC direct P2P data channel (post-WebSocket upgrade) with STUN so LAN & NAT peers bypass double DERP hops
 cfg.settings.webrtc = true;
 cfg.settings.webrtcConfig = {
