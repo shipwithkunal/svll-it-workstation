@@ -330,6 +330,31 @@
         p70.innerHTML = buildPanelHtml();
         col.appendChild(p70);
 
+        // 3b. Delegated click handler for all Team Members / Team Groups row buttons
+        p70.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-nc-act]') : null;
+            if (!btn) return;
+            ev.preventDefault();
+            var act = btn.getAttribute('data-nc-act');
+            var uid = btn.getAttribute('data-nc-uid') || '';
+            var uname = btn.getAttribute('data-nc-uname') || '';
+            var gid = btn.getAttribute('data-nc-gid') || '';
+
+            if (act === 'access') {
+                window.svllAdv.manageUserAccess(uid);
+            } else if (act === 'password') {
+                window.svllAdv.openPasswordModal(uid, uname);
+            } else if (act === 'lock') {
+                window.svllAdv.toggleLockUser(uid);
+            } else if (act === 'delete-user') {
+                window.svllAdv.openConfirmModal('user', uid, uname);
+            } else if (act === 'delete-group') {
+                window.svllAdv.openConfirmModal('group', uid, uname);
+            } else if (act === 'remove-member') {
+                window.svllAdv.removeMemberFromGroup(gid, uid);
+            }
+        });
+
         // 4. Wrap window.go cleanly so built-in views 1..6 and 70 interoperate seamlessly
         var origGo = window.go;
         window.go = function (x, event) {
@@ -652,6 +677,30 @@
             '</div>' +
             '</div>' +
 
+            /* MODALS FOR PASSWORD RESET & SAFE DELETE CONFIRMATION */
+            '<div id="ncPassModal" class="nc-modal-bg">' +
+            '<div class="nc-modal">' +
+            '<h3>Reset Team User Password</h3>' +
+            '<p id="ncPassModalDesc"></p>' +
+            '<div class="nc-field"><label>New Password (min 4 characters)</label><input id="ncPassModalInput" type="password" placeholder="Enter new password" autocomplete="new-password"></div>' +
+            '<div class="nc-modal-foot">' +
+            '<button type="button" onclick="window.svllAdv.closeModal(\'ncPassModal\')">Cancel</button>' +
+            '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.submitPasswordModal()">Save Password</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+
+            '<div id="ncConfirmModal" class="nc-modal-bg">' +
+            '<div class="nc-modal">' +
+            '<h3 id="ncConfirmTitle">Confirm Removal</h3>' +
+            '<p id="ncConfirmDesc"></p>' +
+            '<div class="nc-modal-foot">' +
+            '<button type="button" onclick="window.svllAdv.closeModal(\'ncConfirmModal\')">Cancel</button>' +
+            '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.submitConfirmModal()">Delete Permanently</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+
             '</div>'
         );
     }
@@ -754,22 +803,27 @@
                 uBody.innerHTML = allUsers.sort().map(function (uid) {
                     var u = uMap[uid];
                     var sa = u.siteadmin || 0;
-                    var isAdm = (sa === -1 || sa === 0xFFFFFFFF || (sa & 2) !== 0);
-                    var isLocked = ((sa & 32) !== 0);
+                    var isFullAdmin = (sa === -1 || (sa >>> 0) === 0xFFFFFFFF);
+                    var isAdm = isFullAdmin || ((sa & 2) !== 0);
+                    var isSelf = !!(typeof userinfo !== 'undefined' && userinfo && u._id === userinfo._id);
+                    var isLocked = (!isFullAdmin && (sa & 32) !== 0);
                     var counts = countApprovedDevicesForTarget(u._id);
                     var accessTxt = isAdm ? '<span class="nc-chip nc-chip-blue">All Systems (Admin)</span>'
                         : '<span class="nc-chip nc-chip-green">' + counts.nodes + ' PCs, ' + counts.meshes + ' Groups</span>';
+
+                    var actionsHtml = '<button type="button" data-nc-act="access" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">Approved PCs</button>' +
+                        '<button type="button" data-nc-act="password" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">Password</button>';
+                    if (!isFullAdmin && !isSelf) {
+                        actionsHtml += '<button type="button" data-nc-act="lock" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">' + (isLocked ? 'Unlock' : 'Lock') + '</button>';
+                        actionsHtml += '<button type="button" class="nc-btn-danger" data-nc-act="delete-user" data-nc-uid="' + esc(u._id) + '" data-nc-uname="' + esc(u.name) + '">Delete</button>';
+                    }
+
                     return '<tr>' +
                         '<td><strong>' + esc(u.name) + '</strong>' + (u.email ? '<br><span style="opacity:0.7;font-size:11px;">' + esc(u.email) + '</span>' : '') + '</td>' +
                         '<td>' + (isAdm ? '<span class="nc-chip nc-chip-blue">Master Admin</span>' : '<span class="nc-chip nc-chip-muted">Team User</span>') + '</td>' +
                         '<td>' + accessTxt + '</td>' +
                         '<td>' + (isLocked ? '<span class="nc-chip nc-chip-red">Locked</span>' : '<span class="nc-chip nc-chip-green">Active</span>') + '</td>' +
-                        '<td class="svll-btn-row">' +
-                        '<button type="button" onclick="window.svllAdv.manageUserAccess(\'' + esc(u._id) + '\')">Approved PCs</button>' +
-                        '<button type="button" onclick="window.svllAdv.prefillUserPassword(\'' + esc(u.name) + '\')">Password</button>' +
-                        '<button type="button" onclick="window.svllAdv.toggleLockUser(\'' + esc(u._id) + '\')">' + (isLocked ? 'Unlock' : 'Lock') + '</button>' +
-                        (userinfo && u._id !== userinfo._id ? '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.deleteUser(\'' + esc(u._id) + '\',\'' + esc(u.name) + '\')">Delete</button>' : '') +
-                        '</td></tr>';
+                        '<td><div class="svll-btn-row">' + actionsHtml + '</div></td></tr>';
                 }).join('');
             }
         }
@@ -823,17 +877,17 @@
                     var memberHtml = members.length
                         ? members.map(function (m) {
                             return '<span class="nc-chip nc-chip-blue" style="margin:2px;">' + esc(m.name) +
-                                ' <a href="#" style="color:#ef4444;margin-left:4px;text-decoration:none;" onclick="window.svllAdv.removeMemberFromGroup(\'' + esc(g._id) + '\',\'' + esc(m.id) + '\');return false;">×</a></span>';
+                                ' <a href="#" data-nc-act="remove-member" data-nc-gid="' + esc(g._id) + '" data-nc-uid="' + esc(m.id) + '" style="color:#ef4444;margin-left:4px;text-decoration:none;">×</a></span>';
                         }).join('')
                         : '<span style="opacity:0.7;">No members yet</span>';
                     return '<tr>' +
                         '<td><strong>' + esc(g.name) + '</strong>' + (g.desc ? '<br><span style="opacity:0.7;font-size:11px;">' + esc(g.desc) + '</span>' : '') + '</td>' +
                         '<td>' + memberHtml + '</td>' +
                         '<td><span class="nc-chip nc-chip-green">' + counts.nodes + ' PCs, ' + counts.meshes + ' Groups</span></td>' +
-                        '<td class="svll-btn-row">' +
-                        '<button type="button" class="svll-btn-primary" onclick="window.svllAdv.manageUserAccess(\'' + esc(g._id) + '\')">Approve PCs</button>' +
-                        '<button type="button" class="nc-btn-danger" onclick="window.svllAdv.deleteTeamGroup(\'' + esc(g._id) + '\',\'' + esc(g.name) + '\')">Delete</button>' +
-                        '</td></tr>';
+                        '<td><div class="svll-btn-row">' +
+                        '<button type="button" class="svll-btn-primary" data-nc-act="access" data-nc-uid="' + esc(g._id) + '" data-nc-uname="' + esc(g.name) + '">Approve PCs</button>' +
+                        '<button type="button" class="nc-btn-danger" data-nc-act="delete-group" data-nc-uid="' + esc(g._id) + '" data-nc-uname="' + esc(g.name) + '">Delete</button>' +
+                        '</div></td></tr>';
                 }).join('');
             }
         }
@@ -985,11 +1039,58 @@
                 }, 600);
             }, 600);
         },
+        closeModal: function (id) {
+            var el = byId(id);
+            if (el) el.classList.remove('open');
+        },
+        openPasswordModal: function (uid, uname) {
+            window._ncPassTargetUid = uid;
+            window._ncPassTargetName = uname;
+            if (byId('ncPassModalDesc')) byId('ncPassModalDesc').innerText = 'Set a new login password for "' + uname + '":';
+            if (byId('ncPassModalInput')) byId('ncPassModalInput').value = '';
+            if (byId('ncPassModal')) byId('ncPassModal').classList.add('open');
+            setTimeout(function () { if (byId('ncPassModalInput')) byId('ncPassModalInput').focus(); }, 50);
+        },
+        submitPasswordModal: function () {
+            var uid = window._ncPassTargetUid || '';
+            var uname = window._ncPassTargetName || uid;
+            var pass = byId('ncPassModalInput') ? byId('ncPassModalInput').value : '';
+            if (pass.length < 4) { alert('Password must be at least 4 characters.'); return; }
+            sendWs({ action: 'changeuserpass', userid: uid, pass: pass, removeMultiFactor: false, resetNextLogin: false });
+            window.svllAdv.closeModal('ncPassModal');
+            flashMsg('Password updated for "' + uname + '"');
+        },
+        openConfirmModal: function (kind, uid, uname) {
+            window._ncConfirmKind = kind;
+            window._ncConfirmUid = uid;
+            window._ncConfirmName = uname;
+            if (byId('ncConfirmTitle')) byId('ncConfirmTitle').innerText = kind === 'group' ? 'Delete Team Group' : 'Delete Team User';
+            if (byId('ncConfirmDesc')) byId('ncConfirmDesc').innerText = 'Permanently delete "' + uname + '"? Their access to approved systems will end immediately.';
+            if (byId('ncConfirmModal')) byId('ncConfirmModal').classList.add('open');
+        },
+        submitConfirmModal: function () {
+            var kind = window._ncConfirmKind;
+            var uid = window._ncConfirmUid;
+            var uname = window._ncConfirmName;
+            window.svllAdv.closeModal('ncConfirmModal');
+            if (kind === 'group') {
+                sendWs({ action: 'deleteusergroup', ugrpid: uid });
+                try { if (typeof usergroups !== 'undefined' && usergroups) delete usergroups[uid]; } catch (e) { }
+                flashMsg('Deleted Team Group "' + uname + '"');
+                refreshDynamicTables(true);
+                setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 450);
+            } else {
+                sendWs({ action: 'deleteuser', userid: uid, username: uname });
+                try { if (typeof users !== 'undefined' && users) delete users[uid]; } catch (e) { }
+                flashMsg('Deleted team user "' + uname + '"');
+                refreshDynamicTables(true);
+                setTimeout(function () { sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 450);
+            }
+        },
         prefillUserPassword: function (username) {
-            window.svllAdv.switchSubTab('users');
-            byId('ncNewUserId').value = username;
-            byId('ncNewUserPass').focus();
-            flashMsg('Enter new password for "' + username + '" and click Update Password');
+            var uMap = (typeof users !== 'undefined' && users) ? users : {};
+            var key = Object.keys(uMap).find(function (k) { return (uMap[k].name || '').toLowerCase() === String(username || '').toLowerCase(); });
+            if (key) window.svllAdv.openPasswordModal(uMap[key]._id, uMap[key].name);
         },
         resetSelectedUserPassword: function () {
             var uname = (byId('ncNewUserId').value || '').trim();
@@ -1007,17 +1108,17 @@
             var u = uMap[uid];
             if (!u) return;
             var sa = u.siteadmin || 0;
+            if (sa === -1 || (sa >>> 0) === 0xFFFFFFFF) return;
             if ((sa & 32) === 0) sa += 32;
             else sa -= 32;
-            sendWs({ action: 'edituser', id: uid, siteadmin: sa });
+            u.siteadmin = sa;
+            sendWs({ action: 'edituser', id: uid, userid: uid, siteadmin: sa });
+            refreshDynamicTables(true);
             flashMsg(((sa & 32) !== 0 ? 'Locked ' : 'Unlocked ') + u.name);
-            setTimeout(function () { sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 400); }, 400);
+            setTimeout(function () { sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 500);
         },
         deleteUser: function (uid, uname) {
-            if (!confirm('Delete team member "' + uname + '" permanently?')) return;
-            sendWs({ action: 'deleteuser', userid: uid, username: uname });
-            flashMsg('Deleted user "' + uname + '"');
-            setTimeout(function () { sendWs({ action: 'users' }); setTimeout(function () { refreshDynamicTables(true); }, 400); }, 400);
+            window.svllAdv.openConfirmModal('user', uid, uname);
         },
         createTeamGroup: function () {
             var name = (byId('ncGroupName').value || '').trim();
@@ -1030,10 +1131,7 @@
             setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(function () { refreshDynamicTables(true); }, 500); }, 500);
         },
         deleteTeamGroup: function (ugrpid, gname) {
-            if (!confirm('Delete Team Group "' + gname + '"?')) return;
-            sendWs({ action: 'deleteusergroup', ugrpid: ugrpid });
-            flashMsg('Deleted Team Group "' + gname + '"');
-            setTimeout(function () { sendWs({ action: 'usergroups' }); setTimeout(function () { refreshDynamicTables(true); }, 400); }, 400);
+            window.svllAdv.openConfirmModal('group', ugrpid, gname);
         },
         onSelectGroupChange: function () {
             selectedGroupId = byId('ncGroupSelect').value;
@@ -1059,6 +1157,10 @@
         manageUserAccess: function (targetId) {
             selectedTargetId = targetId;
             window.svllAdv.switchSubTab('access');
+            var accSel = byId('ncAccessTarget');
+            if (accSel && targetId) accSel.value = targetId;
+            if (byId('p70')) byId('p70').scrollTop = 0;
+            flashMsg('Managing approved systems for selected target');
         },
         onAccessTargetChange: function () {
             selectedTargetId = byId('ncAccessTarget').value;
