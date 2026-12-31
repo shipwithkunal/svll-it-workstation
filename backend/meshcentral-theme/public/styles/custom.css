@@ -919,25 +919,52 @@ body.fulldesk #ncNativeHost { max-width: none !important; height: 100vh !importa
 .nc-btn, .nc-rail-item, .nc-itab, .nc-tab-btn, .svll-btn-primary, .svll-seg button, .svll-btn-row button {
     touch-action: manipulation;
     user-select: none;
+    cursor: pointer;
     transition: background-color 0.06s ease, border-color 0.06s ease, color 0.06s ease !important;
 }
-.nc-btn:active:not(:disabled), .nc-rail-item:active, .nc-itab:active {
-    transform: translateY(0.5px);
-}
-body.nc-pro-active .nc-native-desktop-mode #p11 {
-    width: 100% !important;
-    height: 100% !important;
+body.nc-pro-active .nc-native-desktop-mode #ncNativeHost.active,
+body.nc-pro-active .nc-native-desktop-mode #column_l {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
     overflow: hidden !important;
 }
-body.nc-pro-active .nc-native-desktop-mode #deskarea0 {
+body.nc-pro-active .nc-native-desktop-mode #ncInspectorBar {
+    flex-shrink: 0 !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #p11 {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
     width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #p11title,
+body.nc-pro-active .nc-native-desktop-mode #p11warning,
+body.nc-pro-active .nc-native-desktop-mode #p11warning2,
+body.nc-pro-active .nc-native-desktop-mode #deskarea1,
+body.nc-pro-active .nc-native-desktop-mode #deskarea2,
+body.nc-pro-active .nc-native-desktop-mode #deskarea4 {
+    flex-shrink: 0 !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #deskarea0 {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
 }
 body.nc-pro-active .nc-native-desktop-mode #deskarea3x {
+    flex: 1 1 0% !important;
+    min-height: 180px !important;
+    height: auto !important;
+    max-height: none !important;
     position: relative !important;
     width: 100% !important;
-    min-height: 360px !important;
-    height: calc(100vh - 208px) !important;
-    max-height: calc(100vh - 188px) !important;
     overflow: hidden !important;
     background: #000000 !important;
     user-select: none !important;
@@ -952,6 +979,10 @@ body.nc-pro-active .nc-native-desktop-mode #DeskParent {
     height: 100% !important;
     display: block !important;
     user-select: none !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #Desk {
+    max-width: 100% !important;
+    max-height: 100% !important;
 }
 body.nc-pro-active .nc-native-desktop-mode #Desk,
 body.nc-pro-active .nc-native-desktop-mode #DeskFocus {

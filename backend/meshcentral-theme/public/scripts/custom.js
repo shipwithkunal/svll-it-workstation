@@ -473,9 +473,15 @@
         if (routeId === 'overview' || routeId === 'devices' || routeId === 'groups') {
             proState.lastPrimary = routeId;
         }
-        if ((typeof window.xxcurrentView !== 'undefined' && Number(window.xxcurrentView) !== 1) && typeof window.go === 'function') {
-            window.go(1);
-        }
+        stopP70AutoRefresh();
+        var p70El = byId('p70');
+        if (p70El) p70El.style.display = 'none';
+        try {
+            if ((typeof window.xxcurrentView === 'undefined' || Number(window.xxcurrentView) !== 1) && typeof window.go === 'function') {
+                window.go(1);
+            }
+        } catch (e) { }
+        try { window.xxcurrentView = 1; } catch (e) { }
         renderProShell(true);
     }
 
@@ -913,26 +919,21 @@
 
         var railEl = byId('ncProRail');
         var topEl = byId('ncProTopbar');
-        var shellSig = [
-            admin ? 'A' : 'S', userinfo.name, nList.length, onCount, mList.length,
-            activeId, xv, proState.railCollapsed ? '1' : '0', proState.accent, isDark ? 'D' : 'L',
-            getBrandTitle(),
-            (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : '',
-            (typeof deskState !== 'undefined' ? deskState : 0)
-        ].join('|');
+        var roleKey = admin ? 'A' : 'S';
 
-        if (force || shellSig !== lastProShellSig) {
-            lastProShellSig = shellSig;
-            if (railEl) {
-                railEl.classList.toggle('collapsed', !!proState.railCollapsed);
+        // 1. Build Left Rail skeleton ONCE per role so buttons are NEVER destroyed while hovering/clicking
+        if (railEl) {
+            railEl.classList.toggle('collapsed', !!proState.railCollapsed);
+            if (railEl.dataset.ncRole !== roleKey) {
+                railEl.dataset.ncRole = roleKey;
                 var secs = getNavSections(admin, nList.length, mList.length);
                 var navHtml = secs.map(function (sec) {
                     return '<div><div class="nc-rail-sec nc-rail-hide">' + esc(sec.title) + '</div>' +
                         sec.items.map(function (it) {
-                            var isAct = (activeId === it.id);
-                            return '<button type="button" class="nc-rail-item ' + (isAct ? 'active' : '') + '" data-pro-nav="' + esc(it.id) + '" title="' + esc(it.label) + '">' +
+                            var badgeId = it.id === 'devices' ? ' id="ncBadgeDevices"' : (it.id === 'groups' ? ' id="ncBadgeGroups"' : '');
+                            return '<button type="button" class="nc-rail-item" data-pro-nav="' + esc(it.id) + '" title="' + esc(it.label) + '">' +
                                 '<span class="nc-rail-item-l">' + svgIcon(it.icon, 15) + '<span class="nc-rail-lbl nc-rail-hide">' + esc(it.label) + '</span></span>' +
-                                (it.badge != null ? '<span class="nc-rail-badge nc-rail-hide">' + esc(it.badge) + '</span>' : '') +
+                                (it.badge != null ? '<span class="nc-rail-badge nc-rail-hide"' + badgeId + '>' + esc(it.badge) + '</span>' : '') +
                                 '</button>';
                         }).join('') + '</div>';
                 }).join('');
@@ -941,32 +942,40 @@
                     '<div class="nc-rail-head">' +
                     '<button type="button" class="nc-brand-btn" data-pro-nav="overview">' +
                     '<span class="nc-brand-ico">' + svgIcon('server', 15) + '</span>' +
-                    '<span class="nc-rail-hide"><span class="nc-brand-title" style="display:block;">' + esc(getBrandTitle()) + '</span><span class="nc-brand-sub" style="display:block;">SVLL Fleet Pro</span></span>' +
+                    '<span class="nc-rail-hide"><span id="ncRailBrand" class="nc-brand-title" style="display:block;"></span><span class="nc-brand-sub" style="display:block;">SVLL Fleet Pro</span></span>' +
                     '</button>' +
-                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-rail" title="Collapse sidebar">' + svgIcon(proState.railCollapsed ? 'chevR' : 'chevL', 14) + '</button>' +
+                    '<button type="button" id="ncRailColBtn" class="nc-icon-btn" data-pro-act="toggle-rail" title="Collapse sidebar"></button>' +
                     '</div>' +
                     '<nav class="nc-rail-nav">' + navHtml + '</nav>' +
                     '<div class="nc-rail-foot nc-rail-hide">' +
                     '<div class="nc-rail-stat">' +
-                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--txt-muted);">Fleet Status</span><span class="nc-dot ' + (onCount > 0 ? 'nc-dot-on' : 'nc-dot-off') + '"></span></div>' +
-                    '<div class="nc-mono" style="font-size:12px;font-weight:600;">' + onCount + ' / ' + nList.length + ' Agents Online</div>' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--txt-muted);">Fleet Status</span><span id="ncFootDot" class="nc-dot nc-dot-off"></span></div>' +
+                    '<div id="ncFootTxt" class="nc-mono" style="font-size:12px;font-weight:600;"></div>' +
                     '</div></div>';
             }
 
-            if (topEl) {
-                var crumbLbl = activeId === 'overview' ? 'Overview'
-                    : activeId === 'devices' ? (xv >= 9 && xv <= 19 && typeof currentNode !== 'undefined' && currentNode ? ('Devices / <strong>' + esc(currentNode.name) + '</strong>') : 'Devices')
-                    : activeId === 'groups' ? 'Device Groups'
-                    : activeId === 'multi' ? 'Multi-Desktop'
-                    : activeId === 'events' ? 'Live Events'
-                    : activeId === 'server' ? 'Server & Files'
-                    : activeId === 'account' ? 'My Account'
-                    : activeId === 'p70:users' ? 'Governance / Team Users'
-                    : activeId === 'p70:groups' ? 'Governance / Team Groups'
-                    : activeId === 'p70:access' ? 'Governance / Approved Systems'
-                    : activeId === 'p70:ui' ? 'Preferences / Display & Speed'
-                    : 'Overview';
+            // In-place property updates only (zero button DOM destruction)
+            if (byId('ncRailBrand') && byId('ncRailBrand').textContent !== getBrandTitle()) {
+                byId('ncRailBrand').textContent = getBrandTitle();
+            }
+            if (byId('ncBadgeDevices')) byId('ncBadgeDevices').textContent = String(nList.length);
+            if (byId('ncBadgeGroups')) byId('ncBadgeGroups').textContent = String(mList.length);
+            if (byId('ncFootDot')) byId('ncFootDot').className = 'nc-dot ' + (onCount > 0 ? 'nc-dot-on' : 'nc-dot-off');
+            if (byId('ncFootTxt')) byId('ncFootTxt').textContent = onCount + ' / ' + nList.length + ' Agents Online';
+            var colBtn = byId('ncRailColBtn');
+            if (colBtn && colBtn.dataset.c !== (proState.railCollapsed ? '1' : '0')) {
+                colBtn.dataset.c = proState.railCollapsed ? '1' : '0';
+                colBtn.innerHTML = svgIcon(proState.railCollapsed ? 'chevR' : 'chevL', 14);
+            }
+            Array.prototype.forEach.call(railEl.querySelectorAll('.nc-rail-item[data-pro-nav]'), function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-pro-nav') === activeId);
+            });
+        }
 
+        // 2. Build Topbar skeleton ONCE per role and update only text/badge in-place
+        if (topEl) {
+            if (topEl.dataset.ncRole !== roleKey) {
+                topEl.dataset.ncRole = roleKey;
                 var swatchColors = [
                     { id: 'cobalt', hex: '#3B82F6', name: 'Cobalt' },
                     { id: 'cyan', hex: '#06B6D4', name: 'Cyan' },
@@ -974,25 +983,62 @@
                     { id: 'violet', hex: '#8B5CF6', name: 'Violet' }
                 ];
                 var swatches = swatchColors.map(function (c) {
-                    return '<button type="button" class="nc-swatch-dot" data-pro-accent="' + c.id + '" title="' + c.name + '" style="background:' + c.hex + ';' + (proState.accent === c.id ? 'outline:2px solid var(--txt-primary);outline-offset:1px;' : '') + '"></button>';
+                    return '<button type="button" class="nc-swatch-dot" data-pro-accent="' + c.id + '" title="' + c.name + '" style="background:' + c.hex + ';"></button>';
                 }).join('');
 
                 topEl.innerHTML =
-                    '<div class="nc-crumb"><span>' + esc(getBrandTitle()) + '</span><span>/</span><span>' + crumbLbl + '</span></div>' +
+                    '<div class="nc-crumb"><span id="ncTopBrand"></span><span>/</span><span id="ncTopCrumb">Overview</span></div>' +
                     '<button type="button" class="nc-cmd-trigger" data-pro-act="open-cmd">' +
                     '<span style="display:flex;align-items:center;gap:7px;">' + svgIcon('search', 13) + '<span>Search devices &amp; jump...</span></span>' +
                     '<span class="nc-mono" style="font-size:10px;padding:1px 5px;border-radius:4px;background:var(--bg-rail);border:1px solid var(--border-default);">Ctrl+K</span>' +
                     '</button>' +
                     '<div class="nc-top-actions">' +
                     '<div class="nc-accent-strip" title="Accent theme">' + swatches + '</div>' +
-                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-theme" title="Toggle Dark / Daylight">' + svgIcon(isDark ? 'sun' : 'moon', 14) + '</button>' +
-                    '<button type="button" class="nc-icon-btn" data-pro-act="toggle-notif" title="Online Agents (' + onCount + ')">' + svgIcon('bell', 14) + '</button>' +
+                    '<button type="button" id="ncThemeBtn" class="nc-icon-btn" data-pro-act="toggle-theme" title="Toggle Dark / Daylight"></button>' +
+                    '<button type="button" id="ncNotifBtn" class="nc-icon-btn" data-pro-act="toggle-notif">' + svgIcon('bell', 14) + '</button>' +
                     (admin ? '<button type="button" class="nc-btn nc-btn-sm" data-pro-nav="relay">' + svgIcon('ext', 12) + ' Relay</button>' : '') +
-                    '<span class="nc-chip ' + (admin ? 'nc-chip-blue' : 'nc-chip-muted') + '">' + esc((admin ? 'Admin · ' : 'User · ') + userinfo.name) + '</span>' +
+                    '<span id="ncTopRoleChip" class="nc-chip ' + (admin ? 'nc-chip-blue' : 'nc-chip-muted') + '"></span>' +
                     '<a class="nc-btn nc-btn-sm" href="/logout" title="Sign Out">' + svgIcon('logout', 12) + ' Sign Out</a>' +
                     '</div>';
             }
 
+            var crumbLbl = activeId === 'overview' ? 'Overview'
+                : activeId === 'devices' ? (xv >= 9 && xv <= 19 && typeof currentNode !== 'undefined' && currentNode ? ('Devices / <strong>' + esc(currentNode.name) + '</strong>') : 'Devices')
+                : activeId === 'groups' ? 'Device Groups'
+                : activeId === 'multi' ? 'Multi-Desktop'
+                : activeId === 'events' ? 'Live Events'
+                : activeId === 'server' ? 'Server & Files'
+                : activeId === 'account' ? 'My Account'
+                : activeId === 'p70:users' ? 'Governance / Team Users'
+                : activeId === 'p70:groups' ? 'Governance / Team Groups'
+                : activeId === 'p70:access' ? 'Governance / Approved Systems'
+                : activeId === 'p70:ui' ? 'Preferences / Display & Speed'
+                : 'Overview';
+
+            if (byId('ncTopBrand') && byId('ncTopBrand').textContent !== getBrandTitle()) byId('ncTopBrand').textContent = getBrandTitle();
+            if (byId('ncTopCrumb') && byId('ncTopCrumb').innerHTML !== crumbLbl) byId('ncTopCrumb').innerHTML = crumbLbl;
+            if (byId('ncTopRoleChip')) byId('ncTopRoleChip').textContent = (admin ? 'Admin · ' : 'User · ') + userinfo.name;
+            if (byId('ncNotifBtn')) byId('ncNotifBtn').title = 'Online Agents (' + onCount + ')';
+            var thBtn = byId('ncThemeBtn');
+            if (thBtn && thBtn.dataset.d !== (isDark ? '1' : '0')) {
+                thBtn.dataset.d = isDark ? '1' : '0';
+                thBtn.innerHTML = svgIcon(isDark ? 'sun' : 'moon', 14);
+            }
+            Array.prototype.forEach.call(topEl.querySelectorAll('.nc-swatch-dot'), function (sw) {
+                var actSw = sw.getAttribute('data-pro-accent') === proState.accent;
+                sw.style.outline = actSw ? '2px solid var(--txt-primary)' : 'none';
+                sw.style.outlineOffset = actSw ? '1px' : '0';
+            });
+        }
+
+        var shellSig = [
+            activeId, xv,
+            (typeof currentNode !== 'undefined' && currentNode) ? currentNode._id + ':' + (currentNode.conn || 0) : '',
+            (typeof desktop !== 'undefined' && desktop) ? desktop.State : 0
+        ].join('|');
+
+        if (force || shellSig !== lastProShellSig) {
+            lastProShellSig = shellSig;
             renderInspectorBar();
         }
 
@@ -1075,20 +1121,32 @@
                 var origUp = window.dmouseup;
 
                 window.dmousemove = function (e) {
+                    var deskEl = byId('Desk');
+                    var savedCursor = deskEl ? deskEl.style.cursor : '';
+                    var restoreCursor = function () {
+                        if (deskEl && savedCursor && savedCursor !== 'not-allowed' && deskEl.style.cursor === '') {
+                            deskEl.style.cursor = savedCursor;
+                        }
+                    };
                     if (typeof desktop === 'undefined' || !desktop || desktop.State !== 3) {
-                        return origMove.call(this, e);
+                        var r0 = origMove.call(this, e);
+                        restoreCursor();
+                        return r0;
                     }
                     var now = Date.now();
                     if ((now - kvmMouseState.lastMoveTs) >= 16) {
                         kvmMouseState.pendingEvent = null;
                         if (kvmMouseState.moveTimer) { clearTimeout(kvmMouseState.moveTimer); kvmMouseState.moveTimer = null; }
                         kvmMouseState.lastMoveTs = now;
-                        return origMove.call(this, e);
+                        var r1 = origMove.call(this, e);
+                        restoreCursor();
+                        return r1;
                     }
                     kvmMouseState.pendingEvent = cloneMouseEvt(e);
                     if (!kvmMouseState.moveTimer) {
                         kvmMouseState.moveTimer = setTimeout(function () {
                             flushPendingMove(origMove);
+                            restoreCursor();
                         }, 16 - (now - kvmMouseState.lastMoveTs));
                     }
                 };
@@ -1143,9 +1201,25 @@
                 window.onDesktopStateChange = function () {
                     var r = origOsc.apply(this, arguments);
                     renderInspectorBar();
+                    if (typeof window.deskAdjust === 'function') setTimeout(window.deskAdjust, 40);
                     return r;
                 };
                 window.onDesktopStateChange._ncWrapped = true;
+            }
+
+            // Re-fit remote desktop canvas automatically whenever #deskarea3x container resizes (preserves bottom taskbar)
+            var dArea = byId('deskarea3x');
+            if (dArea && !dArea._ncResizeObserved && typeof ResizeObserver !== 'undefined') {
+                dArea._ncResizeObserved = true;
+                var dRaf = 0;
+                var ro = new ResizeObserver(function () {
+                    if (dRaf) cancelAnimationFrame(dRaf);
+                    dRaf = requestAnimationFrame(function () {
+                        dRaf = 0;
+                        try { if (typeof window.deskAdjust === 'function' && Number(window.xxcurrentView) === 11) window.deskAdjust(); } catch (e) { }
+                    });
+                });
+                ro.observe(dArea);
             }
 
             if (typeof window.connectDesktop === 'function' && !window.connectDesktop._ncPerfWrapped) {
@@ -1638,8 +1712,11 @@
     function startP70AutoRefresh() {
         stopP70AutoRefresh();
         p70RefreshTimer = setInterval(function () {
+            if (isUiPointerBusy()) return;
             var p70El = byId('p70');
             if (p70El && p70El.style.display !== 'none') {
+                var actEl = document.activeElement;
+                if (actEl && p70El.contains(actEl) && (actEl.tagName === 'BUTTON' || actEl.tagName === 'INPUT' || actEl.tagName === 'SELECT')) return;
                 var sig = computeStateSignature();
                 if (sig !== lastDataSignature) {
                     refreshDynamicTables(false);
