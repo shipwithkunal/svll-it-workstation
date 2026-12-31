@@ -68,13 +68,52 @@ html, body {
    Login Screen (Exact Obsidian Pro Sign-In Card)
    ============================================================================ */
 body.login {
-    background: radial-gradient(circle at 20% 18%, rgba(59, 130, 246, 0.16), transparent 44%), #09090B !important;
+    background: radial-gradient(circle at 50% 20%, rgba(59, 130, 246, 0.16), transparent 48%), #09090B !important;
     color: #F4F4F5 !important;
+    overflow-y: auto !important;
 }
+body.login #backgroundImage { display: none !important; }
+body.login #centralTable {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-height: 100vh !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    border: none !important;
+    background: transparent !important;
+}
+body.login #logincell {
+    width: 100% !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    padding: 32px 16px !important;
+}
+body.login #logincell > div:first-of-type {
+    font-family: var(--nc-font) !important;
+    font-size: 28px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.5px;
+    color: #F4F4F5 !important;
+    text-shadow: none !important;
+    padding-bottom: 18px !important;
+    line-height: 1.2 !important;
+}
+body.login #logincell > div:first-of-type sup {
+    display: block !important;
+    position: static !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: #A1A1AA !important;
+    letter-spacing: 0.04em;
+    margin-top: 6px;
+}
+body.login #welcomeimage { display: none !important; }
 body.login #container,
 body.login #column_l {
     background: transparent !important;
     border: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
 }
 body.login #masthead,
 body.login #footer,
@@ -82,40 +121,58 @@ body.login #topbar,
 body.login #page_leftbar {
     display: none !important;
 }
-#loginpanel, #createpanel, #resetpanel, #tokenpanel, #checkemailpanel, #waitpushpanel {
+#loginpanel, #createpanel, #resetpanel, #tokenpanel, #resettokenpanel, #checkemailpanel, #waitpushpanel {
+    width: min(390px, calc(100vw - 32px)) !important;
+    max-width: 390px !important;
+    margin: 0 auto !important;
     background: #13161D !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 10px !important;
-    padding: 28px !important;
+    padding: 26px !important;
     color: #F4F4F5 !important;
+    text-align: left !important;
+    box-sizing: border-box !important;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.03) !important;
 }
+#loginpanel table, #resetpanel table, #tokenpanel table { width: 100% !important; border-collapse: collapse; }
+#loginpanel td, #resetpanel td, #tokenpanel td { padding: 0 !important; text-align: left !important; }
 #loginpanel input[type="text"], #loginpanel input[type="password"],
 #createpanel input[type="text"], #createpanel input[type="password"],
-#resetpanel input[type="text"], #tokenpanel input[type="text"] {
+#resetpanel input[type="text"], #tokenpanel input[type="text"],
+#resettokenpanel input[type="text"], #resettokenpanel input[type="password"] {
+    width: 100% !important;
+    height: 38px !important;
+    box-sizing: border-box !important;
     background: #09090B !important;
     color: #F4F4F5 !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 6px !important;
-    padding: 9px 12px !important;
+    padding: 8px 12px !important;
     font-size: 13px !important;
-    margin-bottom: 10px;
+    margin-bottom: 10px !important;
 }
 #loginButton, #createpanel input[type="button"], #resetpanel input[type="button"], #tokenpanel input[type="button"] {
+    width: 100% !important;
+    height: 38px !important;
+    box-sizing: border-box !important;
     background: #3B82F6 !important;
     color: #FFFFFF !important;
-    border: 1px solid rgba(255,255,255,0.12) !important;
+    border: 1px solid rgba(255,255,255,0.14) !important;
     border-radius: 6px !important;
-    padding: 9px 14px !important;
+    padding: 8px 14px !important;
     font-size: 13px !important;
     font-weight: 600 !important;
     cursor: pointer !important;
+    margin-top: 2px;
 }
 #loginButton:hover { background: #2563EB !important; }
+body.login #logincell a, body.login #flink a { color: #60A5FA !important; text-decoration: none; font-size: 12px; }
+body.login #logincell a:hover { text-decoration: underline; }
+body.login #flink { margin-top: 16px; color: #71717A; font-size: 11.5px; }
 .nc-badge-brand {
     display: inline-block;
-    margin-bottom: 12px;
-    padding: 3px 9px;
+    margin-bottom: 14px;
+    padding: 4px 10px;
     border-radius: 4px;
     font-size: 10.5px;
     font-weight: 600;
@@ -867,27 +924,33 @@ body.fulldesk #ncNativeHost { max-width: none !important; height: 100vh !importa
 .nc-btn:active:not(:disabled), .nc-rail-item:active, .nc-itab:active {
     transform: translateY(0.5px);
 }
-body.nc-pro-active .nc-native-desktop-mode #p11,
-body.nc-pro-active .nc-native-desktop-mode #deskarea0 {
-    display: flex !important;
-    flex-direction: column !important;
+body.nc-pro-active .nc-native-desktop-mode #p11 {
+    width: 100% !important;
     height: 100% !important;
-    min-height: 0 !important;
+    overflow: hidden !important;
+}
+body.nc-pro-active .nc-native-desktop-mode #deskarea0 {
+    width: 100% !important;
 }
 body.nc-pro-active .nc-native-desktop-mode #deskarea3x {
-    flex: 1 1 auto !important;
+    position: relative !important;
+    width: 100% !important;
     min-height: 360px !important;
     height: calc(100vh - 208px) !important;
-    max-height: calc(100vh - 180px) !important;
+    max-height: calc(100vh - 188px) !important;
     overflow: hidden !important;
+    background: #000000 !important;
     user-select: none !important;
 }
 body.nc-pro-active .nc-native-desktop-mode #DeskParent {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
     width: 100% !important;
     height: 100% !important;
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
+    display: block !important;
     user-select: none !important;
 }
 body.nc-pro-active .nc-native-desktop-mode #Desk,
@@ -896,3 +959,4 @@ body.nc-pro-active .nc-native-desktop-mode #DeskFocus {
     user-select: none !important;
     -webkit-user-select: none !important;
 }
+#dialog { z-index: 2000 !important; }

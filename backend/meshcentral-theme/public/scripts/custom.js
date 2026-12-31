@@ -416,7 +416,13 @@
         nativeHost.classList.toggle('active', !isProCanvas);
 
         var desktopLock = (!isProCanvas && (xv === 11 || xv === 12));
-        if (scrollEl) scrollEl.classList.toggle('nc-native-desktop-mode', desktopLock);
+        if (scrollEl) {
+            var wasLocked = scrollEl.classList.contains('nc-native-desktop-mode');
+            scrollEl.classList.toggle('nc-native-desktop-mode', desktopLock);
+            if (desktopLock && !wasLocked && xv === 11 && typeof window.deskAdjust === 'function') {
+                setTimeout(function () { try { window.deskAdjust(); } catch (e) { } }, 40);
+            }
+        }
 
         var selKeys = Object.keys(proState.bulkNodes).filter(function (k) { return !!proState.bulkNodes[k]; });
         if (bulkDock) {
@@ -494,7 +500,7 @@
             var canFiles = isFull || ((r & 8) !== 0 && (r & 1024) === 0);
             var canConsole = isFull || ((r & 16) !== 0 && (r & 8) !== 0);
             var canApps = isFull || ((r & 8) !== 0 && (r & 8388608) === 0);
-            var isKvmRunning = (xv === 11 && typeof deskState !== 'undefined' && deskState > 0);
+            var isKvmRunning = (xv === 11 && ((typeof desktop !== 'undefined' && desktop && desktop.State > 0) || (typeof deskState !== 'undefined' && deskState > 0)));
 
             var tabs = [
                 { v: 10, lbl: 'Overview', show: true },
@@ -1044,8 +1050,12 @@
         var cloneMouseEvt = function (e) {
             return {
                 pageX: e.pageX, pageY: e.pageY, clientX: e.clientX, clientY: e.clientY,
+                offsetX: e.offsetX || 0, offsetY: e.offsetY || 0,
                 which: e.which, button: e.button, buttons: e.buttons,
-                addx: e.addx || 0, addy: e.addy || 0
+                addx: e.addx || 0, addy: e.addy || 0,
+                target: e.target,
+                preventDefault: function () {},
+                stopPropagation: function () {}
             };
         };
 
@@ -1065,6 +1075,9 @@
                 var origUp = window.dmouseup;
 
                 window.dmousemove = function (e) {
+                    if (typeof desktop === 'undefined' || !desktop || desktop.State !== 3) {
+                        return origMove.call(this, e);
+                    }
                     var now = Date.now();
                     if ((now - kvmMouseState.lastMoveTs) >= 16) {
                         kvmMouseState.pendingEvent = null;
@@ -1125,22 +1138,21 @@
                 });
             }
 
+            if (typeof window.onDesktopStateChange === 'function' && !window.onDesktopStateChange._ncWrapped) {
+                var origOsc = window.onDesktopStateChange;
+                window.onDesktopStateChange = function () {
+                    var r = origOsc.apply(this, arguments);
+                    renderInspectorBar();
+                    return r;
+                };
+                window.onDesktopStateChange._ncWrapped = true;
+            }
+
             if (typeof window.connectDesktop === 'function' && !window.connectDesktop._ncPerfWrapped) {
                 var origCd = window.connectDesktop;
                 window.connectDesktop = function () {
                     syncDesktopPerfGlobals();
-                    var res = origCd.apply(this, arguments);
-                    setTimeout(function () {
-                        try {
-                            if (typeof desktop !== 'undefined' && desktop && desktop.State !== 0 && desktop.m && desktop.m.SendCompressionLevel) {
-                                desktop.m.SendCompressionLevel(desktopsettings.agentencoding, desktopsettings.quality, desktopsettings.scaling, desktopsettings.framerate);
-                            }
-                            if (typeof webRtcDesktop !== 'undefined' && webRtcDesktop && webRtcDesktop.softdesktop && webRtcDesktop.softdesktop.m && webRtcDesktop.softdesktop.m.SendCompressionLevel) {
-                                webRtcDesktop.softdesktop.m.SendCompressionLevel(desktopsettings.agentencoding, desktopsettings.quality, desktopsettings.scaling, desktopsettings.framerate);
-                            }
-                        } catch (e) { }
-                    }, 350);
-                    return res;
+                    return origCd.apply(this, arguments);
                 };
                 window.connectDesktop._ncPerfWrapped = true;
             }
@@ -1172,9 +1184,10 @@
         } catch (e) { }
     }
 
+    var kvmPerfAppliedOnce = false;
     function syncRoleExperience() {
         if (!document.body || document.body.classList.contains('login')) return;
-        syncDesktopPerfGlobals();
+        if (!kvmPerfAppliedOnce) { kvmPerfAppliedOnce = true; syncDesktopPerfGlobals(); }
         installKvmMouseGuardOnce();
         hookDeviceViewSelectorOnce();
         var hasUser = (typeof userinfo !== 'undefined' && userinfo && userinfo.name);
@@ -1389,9 +1402,10 @@
                 } else if (act === 'inspector-kvm') {
                     var cb = byId('connectbutton1');
                     if (cb && typeof connectDesktop === 'function') {
-                        if (typeof deskState !== 'undefined' && deskState > 0 && typeof deskDisconnect === 'function') deskDisconnect();
+                        var isConnectedNow = (typeof desktop !== 'undefined' && desktop && desktop.State > 0) || (typeof deskState !== 'undefined' && deskState > 0);
+                        if (isConnectedNow) connectDesktop(null, 0);
                         else connectDesktop(null, 3);
-                        setTimeout(function () { renderProShell(true); }, 250);
+                        setTimeout(function () { renderInspectorBar(); }, 150);
                     } else if (typeof currentNode !== 'undefined' && currentNode && window.svllAdv) {
                         window.svllAdv.openNodeTab(currentNode._id, 11, true);
                     }
@@ -2804,7 +2818,8 @@
                     var tryConnect = function () {
                         try {
                             var cb = byId('connectbutton1');
-                            if (cb && !cb.disabled && typeof connectDesktop === 'function' && (typeof deskState === 'undefined' || deskState === 0)) {
+                            var isConn = (typeof desktop !== 'undefined' && desktop && desktop.State > 0);
+                            if (cb && !cb.disabled && !isConn && typeof connectDesktop === 'function') {
                                 connectDesktop(null, 3);
                                 return;
                             }
